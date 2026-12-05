@@ -59,6 +59,8 @@ A checked box means **closed for this queue**, not necessarily implemented. Keep
 
 **Done when:** fixture tests cover changed preimages, no-op writes, partial failure and resume; a changed remote body is not silently overwritten.
 
+**Implementation (#492, open PR, not merged):** [investigation and limits](agents/tracker-publication.md); checked publisher `scripts/tracker-publish.mjs` with fake-remote fixtures in `scripts/tracker-publish.test.mjs`. The race is narrowed, not closed: no platform compare-and-swap was verified.
+
 ### R05 — [ ] Open: provide one scoped verification workflow with a complete receipt
 
 **Owner:** shared tooling maintainer. **Sources:** A6, B5–B6, C4, C6.
