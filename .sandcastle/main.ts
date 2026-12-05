@@ -20,8 +20,16 @@
 //   SANDCASTLE_ISSUES=493 SANDCASTLE_TYPE=feat SANDCASTLE_VARIANT=v2 pnpm sandcastle
 
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as sandcastle from '@ai-hero/sandcastle';
@@ -140,6 +148,9 @@ const copyToWorktree: string[] = [];
 
 // Optional manual mode (see Usage above).
 const MANUAL_ISSUES = (process.env.SANDCASTLE_ISSUES ?? '').split(',').filter(Boolean);
+if (MANUAL_ISSUES.some((id: string) => !/^\d+$/.test(id))) {
+  throw new Error(`SANDCASTLE_ISSUES must be comma-separated issue numbers`);
+}
 const MANUAL_TYPE = z.enum(BRANCH_TYPES).parse(process.env.SANDCASTLE_TYPE ?? 'feat');
 const VARIANT = process.env.SANDCASTLE_VARIANT ?? '';
 if (VARIANT && !/^[a-z0-9-]+$/.test(VARIANT)) {
@@ -176,6 +187,77 @@ const isAheadOfBase = async (branch: string): Promise<boolean> => {
     () => '0',
   );
   return Number(count) > 0;
+};
+
+// Security: this repo is public, so anyone can open or comment on an issue.
+// Agents only ever see text from these authors, and only issues they opened
+// are worked. The prompts apply the same rule inside their `gh` commands.
+const TRUSTED_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR'];
+const TRUSTED_BOTS = ['findeg-claude', 'findeg-codex'];
+
+const isTrustedIssue = async (id: string): Promise<boolean> => {
+  const out = await run('gh', [
+    'api',
+    'graphql',
+    '-F',
+    'owner={owner}',
+    '-F',
+    'name={repo}',
+    '-F',
+    `number=${id}`,
+    '-f',
+    'query=query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){authorAssociation author{login __typename}}}}',
+    '--jq',
+    '.data.repository.issue',
+  ]);
+  const issue = JSON.parse(out) as {
+    authorAssociation: string;
+    author: { login: string; __typename: string } | null;
+  };
+  return (
+    TRUSTED_ASSOCIATIONS.includes(issue.authorAssociation) ||
+    (issue.author?.__typename === 'Bot' && TRUSTED_BOTS.includes(issue.author.login))
+  );
+};
+
+// Prompt arguments are substituted before Sandcastle runs the prompt's
+// !`command` blocks, so text from an issue must never carry a backtick (or a
+// {{placeholder}}) into a prompt.
+const promptSafe = (text: string): string => text.replace(/[`{}]/g, "'");
+
+// Security: the planner runs with the host checkout mounted, and the host
+// later runs git (which runs hooks) and this script from that checkout. Any
+// change an agent makes to hooks, git config or the Sandcastle files there
+// stops the run before the host acts on it.
+const gitCommonDir = await run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+// Only small folders are walked recursively. .sandcastle is read one level
+// deep: its logs/ and worktrees/ (gigabytes of node_modules) are agent output.
+const filesUnder = (dir: string, recursive: boolean): string[] =>
+  existsSync(dir)
+    ? readdirSync(dir, { recursive, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name))
+        .sort()
+    : [];
+const hostFingerprint = (): string => {
+  const hash = createHash('sha256');
+  for (const path of [
+    ...filesUnder('.husky', true),
+    ...filesUnder('.sandcastle', false),
+    ...filesUnder(join(gitCommonDir, 'hooks'), true),
+    join(gitCommonDir, 'config'),
+  ]) {
+    hash.update(path).update(existsSync(path) ? readFileSync(path) : '');
+  }
+  return hash.digest('hex');
+};
+const HOST_FINGERPRINT = hostFingerprint();
+const assertHostUnchanged = (when: string): void => {
+  if (hostFingerprint() !== HOST_FINGERPRINT) {
+    throw new Error(
+      `Host hooks, git config or .sandcastle files changed ${when}. Stopping before the host runs git. Inspect the checkout.`,
+    );
+  }
 };
 
 // Issue numbers that an open pull request closes. The planner is told to skip
@@ -258,6 +340,7 @@ const plannedIssues = async (): Promise<Issue[]> => {
     output: sandcastle.Output.object({ tag: 'plan', schema: planSchema }),
   });
 
+  assertHostUnchanged('during planning');
   const withOpenPr = await issuesWithOpenPr();
   for (const issue of plan.output.issues) {
     if (withOpenPr.has(issue.id)) {
@@ -265,6 +348,17 @@ const plannedIssues = async (): Promise<Issue[]> => {
     }
   }
   return plan.output.issues.filter((i) => !withOpenPr.has(i.id));
+};
+
+// Drops any issue not opened by a trusted author (fail closed).
+const trustedOnly = async (issues: Issue[]): Promise<Issue[]> => {
+  const trusted = await Promise.all(issues.map((issue) => isTrustedIssue(issue.id)));
+  return issues.filter((issue, i) => {
+    if (!trusted[i]) {
+      console.log(`  skip ${issue.id}: not opened by a maintainer`);
+    }
+    return trusted[i];
+  });
 };
 
 // A variant gets its own local and remote branch, so it never touches the
@@ -277,7 +371,15 @@ const remoteBranch = (issue: Issue) =>
 const publish = async (issue: Issue, body: string): Promise<string> => {
   const local = localBranch(issue);
   const remote = remoteBranch(issue);
-  await run('git', ['push', 'origin', `${local}:refs/heads/${remote}`]);
+  // Hooks are off: an agent must never be able to run code on the host via git.
+  await run('git', [
+    '-c',
+    'core.hooksPath=/dev/null',
+    'push',
+    '--no-verify',
+    'origin',
+    `${local}:refs/heads/${remote}`,
+  ]);
 
   const existing = await run('gh', [
     'pr',
@@ -329,7 +431,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   console.log(`\n=== Iteration ${iteration}/${MAX_ITERATIONS} ===\n`);
 
   // Phase 1: Plan
-  const issues = await plannedIssues();
+  const issues = await trustedOnly(await plannedIssues());
   if (issues.length === 0) {
     console.log('No unblocked issues to work on. Exiting.');
     break;
@@ -357,7 +459,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
           agent: AGENTS.implementer,
           idleTimeoutSeconds: AGENT_IDLE_TIMEOUT_SECONDS,
           promptFile: './.sandcastle/implement-prompt.md',
-          promptArgs: { TASK_ID: issue.id, ISSUE_TITLE: issue.title, BRANCH: branch },
+          promptArgs: { TASK_ID: issue.id, ISSUE_TITLE: promptSafe(issue.title), BRANCH: branch },
         });
 
         if (!(await isAheadOfBase(branch))) {
@@ -402,6 +504,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   );
 
   // Phase 3: Publish each finished branch as its own PR.
+  assertHostUnchanged('while the agents ran');
   for (const [i, issue] of issues.entries()) {
     const outcome = settled[i];
     if (outcome?.status === 'rejected') {

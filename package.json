@@ -27,7 +27,7 @@
     "wt:rm": "node scripts/worktree.mjs remove",
     "wt:prune": "node scripts/worktree.mjs prune",
     "wt:list": "node scripts/worktree.mjs list",
-    "sandcastle": "npx tsx .sandcastle/main.ts"
+    "sandcastle": "tsx .sandcastle/main.ts"
   },
   "devDependencies": {
     "@ai-hero/sandcastle": "^0.18.0",
@@ -37,6 +37,7 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",
     "prettier": "^3.9.10",
+    "tsx": "^4.23.15",
     "turbo": "^2.11.9",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "zod": "^4.6.7"
