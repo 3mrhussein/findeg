@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   closeSync,
+  existsSync,
   fsyncSync,
   mkdtempSync,
   openSync,
@@ -22,7 +23,6 @@ import {
   rmSync,
   writeFileSync,
   writeSync,
-  existsSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -140,7 +140,7 @@ export async function publish({ plan, client, journalPath, dryRun = false }) {
     const target = { repo: entry.repo, number: entry.number };
 
     if (done.get(entry.key) === sha256(entry.body)) {
-      results.push({ key: entry.key, outcome: 'resumed-skip' });
+      finish(entry, 'resumed-skip');
       continue;
     }
 

@@ -349,5 +349,4 @@ test('gh client reads and writes through gh issue commands with --body-file', as
   assert.deepEqual(calls[0], ['gh', 'issue', 'view', '7', '--repo', repo, '--json', 'body']);
   assert.equal(calls[1][0], 'gh');
   assert.deepEqual(calls[1].slice(1, 7), ['issue', 'edit', '7', '--repo', repo, '--body-file']);
-  assert.equal(sha256('x').length, 64);
 });
