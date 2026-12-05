@@ -26,7 +26,7 @@ Default five canonical roles (`needs-triage`, `needs-info`, `ready-for-agent`, `
 
 ### Domain docs
 
-Single-context layout (root `GLOSSARY.md` + `docs/adr/`) when those files exist. See `docs/agents/domain.md`.
+Multi-context layout: root `GLOSSARY-MAP.md` points to the Shared root `GLOSSARY.md` and one `packages/<context>/GLOSSARY.md` per bounded context; system-wide ADRs in `docs/adr/`. See `docs/agents/domain.md`.
 
 ### Next.js version
 

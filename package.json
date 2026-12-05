@@ -29,8 +29,8 @@
     "wt:list": "node scripts/worktree.mjs list"
   },
   "devDependencies": {
-    "@commitlint/cli": "^19.8.1",
     "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/cli": "^21.2.4",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",
     "prettier": "^3.9.10",
