@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as schema from '@findeg/domain';
 
 /**
- * Pinned domain values. A change here is a business decision: update GLOSSARY.md and the
+ * Pinned domain values. A change here is a business decision: update the context GLOSSARY.md and the
  * related ADR in the same change, then update these expectations.
  */
 describe('pinned business values', () => {
