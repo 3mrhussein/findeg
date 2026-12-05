@@ -9,6 +9,8 @@ lerna-debug.log*
 
 # Dependencies
 **/node_modules
+# pnpm content-addressable store, created when pnpm cannot use the global one
+.pnpm-store/
 
 # Build outputs
 **/dist/**
