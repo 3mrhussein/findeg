@@ -21,7 +21,7 @@
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as sandcastle from '@ai-hero/sandcastle';
@@ -198,6 +198,44 @@ const issuesWithOpenPr = async (): Promise<Set<string>> => {
   return new Set((JSON.parse(out) as number[]).map(String));
 };
 
+// Sandcastle reuses an existing worktree for the branch and first runs
+// `git fetch origin <branch>` inside a fixed 30 s limit; on a slow link that
+// timed out (WorktreeTimeoutError). A worktree with no commits ahead of base
+// and no uncommitted changes holds no work, so remove it (and its branch) and
+// let Sandcastle fork a fresh one from origin/develop without a fetch.
+const dropEmptyWorktree = async (branch: string): Promise<void> => {
+  const path = join('.sandcastle', 'worktrees', branch.replaceAll('/', '-'));
+  if (!existsSync(path) || (await isAheadOfBase(branch))) {
+    return;
+  }
+  if ((await run('git', ['-C', path, 'status', '--porcelain'])) !== '') {
+    return;
+  }
+  await run('git', ['worktree', 'remove', '--force', path]);
+  await run('git', ['branch', '-D', branch]);
+  console.log(`  removed empty worktree for ${branch}`);
+};
+
+// Worktree setup can still hit the 30 s limit on a slow link; try once more.
+const createSandboxWithRetry = async (branch: string) => {
+  const options = {
+    branch,
+    baseBranch: `origin/${BASE_BRANCH}`,
+    sandbox: installSandbox(),
+    hooks: installHooks,
+    copyToWorktree,
+  };
+  try {
+    return await sandcastle.createSandbox(options);
+  } catch (error) {
+    if (!String(error).includes('WorktreeTimeoutError')) {
+      throw error;
+    }
+    console.log(`  worktree setup for ${branch} timed out; retrying once`);
+    return sandcastle.createSandbox(options);
+  }
+};
+
 const plannedIssues = async (): Promise<Issue[]> => {
   if (MANUAL_ISSUES.length > 0) {
     return Promise.all(
@@ -309,13 +347,8 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   const settled = await Promise.allSettled(
     issues.map(async (issue) => {
       const branch = localBranch(issue);
-      const sandbox = await sandcastle.createSandbox({
-        branch,
-        baseBranch: `origin/${BASE_BRANCH}`,
-        sandbox: installSandbox(),
-        hooks: installHooks,
-        copyToWorktree,
-      });
+      await dropEmptyWorktree(branch);
+      const sandbox = await createSandboxWithRetry(branch);
 
       try {
         await sandbox.run({
