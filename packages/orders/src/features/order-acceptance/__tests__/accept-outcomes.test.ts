@@ -104,7 +104,7 @@ describe('acceptance outcomes', () => {
     storage.lock.mockResolvedValue([{ variantId: 1, warehouseId: 1, onHand: 5, reserved: 0 }]);
   });
 
-  it.each([
+  it.each<[Error, number, string]>([
     [new ListUnavailableError(), 409, 'list-unavailable'],
     [new SelectionInvalidError([4]), 422, 'selection-invalid'],
     [new UnavailableVariantError(), 400, 'unavailable-variant'],
