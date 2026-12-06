@@ -77,6 +77,9 @@ const PNPM_STORE_SANDBOX = '/home/agent/.pnpm-store';
 // turbo's cache persists on the host and is shared by every sandbox, so an
 // unchanged package hits the cache in a later sandbox or run. Entries are keyed
 // by content hash, and every worktree is mounted at the same sandbox path.
+// Trust: agents can write to it, as to the shared pnpm store, so a gate that
+// replays the cache is evidence, not proof. CI, on a clean runner, is the
+// authoritative gate.
 const TURBO_CACHE_HOST = join(homedir(), '.cache', 'sandcastle', 'turbo-cache');
 const TURBO_CACHE_SANDBOX = '/home/agent/.cache/turbo';
 
@@ -151,12 +154,14 @@ const minutesAndSeconds = (ms: number): string => {
 // a resumed session's prompt is inline and takes no prompt arguments.
 const GATE_FIX_PROMPT = readFileSync('./.sandcastle/gate-fix-prompt.md', 'utf8');
 
+// Replacer functions, not strings: a string replacement reads `$&`, `$'` and
+// `$$` in the gate's output as patterns.
 const gateFixPrompt = (task: Task, gate: GateResult): string =>
-  GATE_FIX_PROMPT.replaceAll('{{TASK_ID}}', String(task.issue))
-    .replaceAll('{{BRANCH}}', task.branch)
-    .replaceAll('{{GATE_COMMAND}}', gate.command)
-    .replaceAll('{{GATE_EXIT_CODE}}', String(gate.exitCode))
-    .replaceAll('{{GATE_OUTPUT}}', factSafe(gate.output));
+  GATE_FIX_PROMPT.replaceAll('{{TASK_ID}}', () => String(task.issue))
+    .replaceAll('{{BRANCH}}', () => task.branch)
+    .replaceAll('{{GATE_COMMAND}}', () => gate.command)
+    .replaceAll('{{GATE_EXIT_CODE}}', () => String(gate.exitCode))
+    .replaceAll('{{GATE_OUTPUT}}', () => factSafe(gate.output));
 
 // Install hooks only for worktree sandboxes. The type classifier bind-mounts
 // the real checkout (no branch), so a `pnpm install` there would rewrite the
@@ -286,7 +291,9 @@ export const sandcastleSandboxes = (
       // failed gate, which the orchestrator feeds back; only a sandbox error throws.
       runGate: async () => {
         const started = Date.now();
-        const { exitCode, stdout, stderr } = await sandbox.exec(GATE_COMMAND);
+        // 2>&1: one stream in the order it was written, so the tail keeps the
+        // failing tasks' logs rather than whichever stream came last.
+        const { exitCode, stdout, stderr } = await sandbox.exec(`${GATE_COMMAND} 2>&1`);
         return {
           passed: exitCode === 0,
           command: GATE_COMMAND,

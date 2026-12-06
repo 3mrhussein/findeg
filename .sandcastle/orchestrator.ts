@@ -138,6 +138,8 @@ export type RunRecord =
       readonly branch: string;
       readonly outcome: Outcome;
       readonly detail: string;
+      /** For a published PR: whether its last gate passed. */
+      readonly gatePassed?: boolean;
     };
 
 export interface RunLog {
@@ -427,13 +429,20 @@ export const runSandcastle = async ({
     const settledIssue = settled[i];
     // A PR whose gate still fails is published, so the work is visible, but the
     // run fails.
-    const record = async (outcome: Outcome, detail: string, gatePassed = true) => {
-      const ok = outcome !== 'failed' && gatePassed;
+    const record = async (outcome: Outcome, detail: string, gatePassed?: boolean) => {
+      const ok = outcome !== 'failed' && gatePassed !== false;
       if (!ok) failed++;
       print(
-        `  ${ok ? '✓' : '✗'} #${issue.number} (${branch}): ${outcome} ${detail}${gatePassed ? '' : ' (gate failed)'}`,
+        `  ${ok ? '✓' : '✗'} #${issue.number} (${branch}): ${outcome} ${detail}${gatePassed === false ? ' (gate failed)' : ''}`,
       );
-      await runLog.append({ kind: 'outcome', issue: issue.number, branch, outcome, detail });
+      await runLog.append({
+        kind: 'outcome',
+        issue: issue.number,
+        branch,
+        outcome,
+        detail,
+        ...(gatePassed === undefined ? {} : { gatePassed }),
+      });
     };
     if (settledIssue?.status !== 'fulfilled') {
       await record('failed', String(settledIssue?.reason));

@@ -504,6 +504,7 @@ describe('publishing', () => {
       branch: 'feat/60-sandcastle',
       outcome: 'opened-pr',
       detail: 'https://github.test/pull/1',
+      gatePassed: true,
     });
   });
 
@@ -524,6 +525,7 @@ describe('publishing', () => {
       branch: 'feat/61-sandcastle',
       outcome: 'updated-pr',
       detail: 'https://github.test/pull/97',
+      gatePassed: true,
     });
   });
 
@@ -641,7 +643,14 @@ describe('the gate', () => {
     ]);
     assert.equal(ran.at(-1), 'pr-body');
     assert.match(prs[0]?.body ?? '', /--affected: failed/);
-    assert.equal(records.at(-1)?.kind, 'outcome');
+    assert.deepEqual(records.at(-1), {
+      kind: 'outcome',
+      issue: 73,
+      branch: 'feat/73-sandcastle',
+      outcome: 'opened-pr',
+      detail: 'https://github.test/pull/1',
+      gatePassed: false,
+    });
   });
 
   it('takes a configured iteration cap', async () => {
