@@ -1,8 +1,15 @@
 // The run orchestrator: one Sandcastle run, driven through three ports.
 //
 //   Tracker    GitHub: the ready-for-agent issues and their PRs.
-//   Sandboxes  Sandcastle plus the host's git: agents, sandboxes and pushes.
-//   RunLog     A JSONL file: one record per decision.
+//   Sandboxes  Sandcastle plus the host's git: agents, the gate, sandboxes and pushes.
+//   RunLog     A JSONL file: one record per decision and per gate.
+//
+// Agents write code; the harness runs the gate. Per issue: the implementer
+// works the issue, the reviewer refines the branch, then the gate (type-check,
+// lint and unit tests of the affected packages) runs as a plain command with no
+// model. A failed gate goes back to the implementer's session as a follow-up,
+// and the reviewer and the gate run again, within the implementer's iteration
+// cap. The PR writer gets the last gate's result as facts.
 //
 // This module decides; the ports act. It reads no files, environment or network,
 // so its tests drive whole runs with in-memory fakes.
@@ -72,13 +79,35 @@ export interface Sandboxes {
   push(branch: string): Promise<void>;
 }
 
+/** What one implementer call did. */
+export interface AgentRun {
+  /** The iterations it ran: each counts against the implementer's cap. */
+  readonly iterations: number;
+}
+
+/** The gate's result: the harness runs it as a plain command, with no model. */
+export interface GateResult {
+  readonly passed: boolean;
+  /** The command, as the PR's Evidence quotes it. */
+  readonly command: string;
+  readonly exitCode: number;
+  /** The end of the command's output: enough to see what failed. */
+  readonly output: string;
+  readonly durationMs: number;
+}
+
 export interface IssueSandbox {
-  implement(task: Task): Promise<void>;
+  /** Runs the implementer for at most `maxIterations` iterations. */
+  implement(task: Task, maxIterations: number): Promise<AgentRun>;
+  /** Resumes the implementer's last session for one iteration, with the failed gate. */
+  followUp(task: Task, gate: GateResult): Promise<AgentRun>;
   /** True when the branch has commits the base branch doesn't. */
   hasWork(): Promise<boolean>;
   review(task: Task): Promise<void>;
-  /** Returns the PR body the PR writer wrote. */
-  writePrBody(task: Task): Promise<string>;
+  /** Runs the gate inside the sandbox. A failed gate is a result, not an error. */
+  runGate(): Promise<GateResult>;
+  /** Returns the PR body the PR writer wrote from the branch and the gate's result. */
+  writePrBody(task: Task, gate: GateResult): Promise<string>;
   close(): Promise<void>;
 }
 
@@ -89,6 +118,19 @@ export type RunRecord =
       readonly issue: number;
       readonly branch: string;
       readonly typeFrom: TypeSource;
+    }
+  | {
+      readonly kind: 'gate';
+      readonly issue: number;
+      readonly branch: string;
+      /** 1 for the first gate of the issue in this run, then 2, 3, ... */
+      readonly pass: number;
+      readonly passed: boolean;
+      readonly command: string;
+      readonly exitCode: number;
+      readonly durationMs: number;
+      /** Implementer iterations used so far in this run, against the cap. */
+      readonly implementerIterations: number;
     }
   | {
       readonly kind: 'outcome';
@@ -111,6 +153,16 @@ export type RunMode =
   | { readonly kind: 'frontier' }
   | { readonly kind: 'manual'; readonly issues: readonly number[]; readonly type: string };
 
+/** Runaway and resource limits of a run. */
+export interface RunLimits {
+  /** Implementer iterations per issue per run, gate follow-ups included. */
+  readonly implementerIterations: number;
+  /** Issue sandboxes that run at once. */
+  readonly parallelSandboxes: number;
+}
+
+export const DEFAULT_LIMITS: RunLimits = { implementerIterations: 5, parallelSandboxes: 2 };
+
 export interface RunOptions {
   readonly mode: RunMode;
   /** Names an independent attempt with its own branch and PR, e.g. `v2`. */
@@ -118,6 +170,8 @@ export interface RunOptions {
   readonly tracker: Tracker;
   readonly sandboxes: Sandboxes;
   readonly runLog: RunLog;
+  /** Defaults to DEFAULT_LIMITS. */
+  readonly limits?: Partial<RunLimits> | undefined;
   /** Progress lines for the person watching the run. */
   readonly print?: (line: string) => void;
 }
@@ -128,6 +182,12 @@ type Outcome = 'opened-pr' | 'updated-pr' | 'no-commits' | 'failed';
 interface Selected {
   readonly issue: TrackedIssue;
   readonly branch: string;
+}
+
+/** What an issue's sandbox produced: the PR body and the last gate's result. */
+interface Worked {
+  readonly body: string;
+  readonly gate: GateResult;
 }
 
 /** Every Sandcastle PR targets, and every branch forks from, this branch. */
@@ -207,14 +267,51 @@ const frontierSkipReason = (issue: TrackedIssue): string | undefined => {
   return undefined;
 };
 
+const resolveLimits = (overrides: Partial<RunLimits> = {}): RunLimits => {
+  const limits = { ...DEFAULT_LIMITS, ...overrides };
+  for (const [name, value] of Object.entries(limits)) {
+    if (!Number.isInteger(value) || value < 1) {
+      throw new Error(`The ${name} limit must be a positive integer, not ${String(value)}.`);
+    }
+  }
+  return limits;
+};
+
+/**
+ * Runs `work` on every item, at most `limit` at a time, and settles each like
+ * Promise.allSettled, in the items' order.
+ */
+const settleEach = async <T, R>(
+  items: readonly T[],
+  limit: number,
+  work: (item: T) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> => {
+  const settled: PromiseSettledResult<R>[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      try {
+        settled[index] = { status: 'fulfilled', value: await work(items[index] as T) };
+      } catch (reason) {
+        settled[index] = { status: 'rejected', reason };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return settled;
+};
+
 export const runSandcastle = async ({
   mode,
   variant,
   tracker,
   sandboxes,
   runLog,
+  limits: limitOverrides,
   print = console.log,
 }: RunOptions): Promise<{ exitCode: number }> => {
+  const limits = resolveLimits(limitOverrides);
   const selected: Selected[] = [];
   let failed = 0;
   const skip = async (issue: number, reason: string) => {
@@ -284,35 +381,57 @@ export const runSandcastle = async ({
     return { outcome: 'opened-pr' as const, url };
   };
 
+  // Implement, then review and gate until the gate passes or the implementer's
+  // iterations run out. Undefined when the branch has no commits.
+  const work = async ({ issue, branch }: Selected): Promise<Worked | undefined> => {
+    const task: Task = { issue: issue.number, title: issue.title, branch, variant };
+    const cap = limits.implementerIterations;
+    const sandbox = await sandboxes.open(branch);
+    try {
+      let iterations = (await sandbox.implement(task, cap)).iterations;
+      if (!(await sandbox.hasWork())) return undefined;
+      for (let pass = 1; ; pass++) {
+        await sandbox.review(task);
+        const gate = await sandbox.runGate();
+        const { command, exitCode, durationMs, passed } = gate;
+        print(
+          `  gate #${issue.number} pass ${pass}: ${passed ? 'passed' : `failed (exit ${exitCode})`}, ${iterations}/${cap} implementer iterations`,
+        );
+        await runLog.append({
+          kind: 'gate',
+          issue: issue.number,
+          branch,
+          pass,
+          passed,
+          command,
+          exitCode,
+          durationMs,
+          implementerIterations: iterations,
+        });
+        if (passed || iterations >= cap) {
+          return { body: await sandbox.writePrBody(task, gate), gate };
+        }
+        iterations += (await sandbox.followUp(task, gate)).iterations;
+      }
+    } finally {
+      await sandbox.close();
+    }
+  };
+
   await sandboxes.fetchBase();
 
-  const settled = await Promise.allSettled(
-    selected.map(async ({ issue, branch }) => {
-      const task: Task = {
-        issue: issue.number,
-        title: issue.title,
-        branch,
-        variant,
-      };
-      const sandbox = await sandboxes.open(branch);
-      try {
-        await sandbox.implement(task);
-        if (!(await sandbox.hasWork())) return undefined;
-        await sandbox.review(task);
-        return await sandbox.writePrBody(task);
-      } finally {
-        await sandbox.close();
-      }
-    }),
-  );
+  const settled = await settleEach(selected, limits.parallelSandboxes, work);
 
   // Publishing is sequential, in issue order, so every run writes the same way.
   for (const [i, { issue, branch }] of selected.entries()) {
     const settledIssue = settled[i];
-    const record = async (outcome: Outcome, detail: string) => {
-      if (outcome === 'failed') failed++;
+    // A PR whose gate still fails is published, so the work is visible, but the
+    // run fails.
+    const record = async (outcome: Outcome, detail: string, gatePassed = true) => {
+      const ok = outcome !== 'failed' && gatePassed;
+      if (!ok) failed++;
       print(
-        `  ${outcome === 'failed' ? '✗' : '✓'} #${issue.number} (${branch}): ${outcome} ${detail}`,
+        `  ${ok ? '✓' : '✗'} #${issue.number} (${branch}): ${outcome} ${detail}${gatePassed ? '' : ' (gate failed)'}`,
       );
       await runLog.append({ kind: 'outcome', issue: issue.number, branch, outcome, detail });
     };
@@ -324,9 +443,10 @@ export const runSandcastle = async ({
       await record('no-commits', `nothing ahead of ${BASE_BRANCH}`);
       continue;
     }
+    const { body, gate } = settledIssue.value;
     try {
-      const published = await publish(issue, branch, settledIssue.value);
-      await record(published.outcome, published.url);
+      const published = await publish(issue, branch, body);
+      await record(published.outcome, published.url, gate.passed);
     } catch (error) {
       await record('failed', `publish failed: ${String(error)}`);
     }

@@ -66,6 +66,10 @@
     "test": {
       "dependsOn": ["transit"],
       "env": ["FINDEG_VITEST_MEASURE"],
+      // Sandcastle caps Vitest's workers to fit its sandboxes' memory. Passed
+      // through, so it reaches Vitest in strict env mode without changing the
+      // task's hash.
+      "passThroughEnv": ["VITEST_MAX_WORKERS"],
       "outputs": ["coverage/**"]
     },
     "test:unit": {

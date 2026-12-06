@@ -8,6 +8,7 @@ import { describe, it } from 'node:test';
 import { decidePrTitle } from '../.github/scripts/ci-policy.mjs';
 import {
   runSandcastle,
+  type GateResult,
   type IssueSandbox,
   type RunMode,
   type RunRecord,
@@ -43,18 +44,40 @@ const fakeTracker = (issues: TrackedIssue[], openPrs: Record<string, string> = {
   return { tracker, prs };
 };
 
+const GATE_COMMAND = 'turbo run type-check lint test --affected';
+
+const gateResult = (passed: boolean): GateResult => ({
+  passed,
+  command: GATE_COMMAND,
+  exitCode: passed ? 0 : 1,
+  output: passed ? 'Tasks: 6 successful' : 'src/index.ts(3,7): error TS2322',
+  durationMs: 1000,
+});
+
+// Each branch's sandbox records what ran in it, in order: `implement:<max>`
+// (the iterations it was allowed), `follow-up:<gate output>`, `review`,
+// `gate` and `pr-body`.
 const fakeSandboxes = ({
   answers = {},
   failing = [],
   empty = [],
+  gates = {},
+  implementerIterations = 1,
 }: {
   answers?: Record<string, string>;
   failing?: string[];
   empty?: string[];
+  /** Each branch's gate results, in order; the last repeats. Default: it passes. */
+  gates?: Record<string, boolean[]>;
+  /** Iterations the first implementer call uses (at most the cap). */
+  implementerIterations?: number;
 } = {}) => {
   const classified: string[] = [];
   const ran: string[] = [];
   const pushed: string[] = [];
+  const events: Record<string, string[]> = {};
+  let open = 0;
+  let mostOpen = 0;
   const sandboxes: Sandboxes = {
     classifyType: async (title) => {
       classified.push(title);
@@ -65,14 +88,38 @@ const fakeSandboxes = ({
     fetchBase: async () => {},
     open: async (branch) => {
       ran.push(branch);
+      open++;
+      mostOpen = Math.max(mostOpen, open);
+      const log = (events[branch] = [] as string[]);
+      const results = gates[branch] ?? [true];
+      let gateRuns = 0;
       const sandbox: IssueSandbox = {
-        implement: async () => {
+        implement: async (_task, maxIterations) => {
+          log.push(`implement:${maxIterations}`);
+          // Yields, so other issues' sandboxes can open meanwhile.
+          await new Promise((resolve) => setTimeout(resolve, 1));
           if (failing.includes(branch)) throw new Error('agent exited with code 1');
+          return { iterations: Math.min(implementerIterations, maxIterations) };
+        },
+        followUp: async (_task, gate) => {
+          log.push(`follow-up:${gate.output}`);
+          return { iterations: 1 };
         },
         hasWork: async () => !empty.includes(branch),
-        review: async () => {},
-        writePrBody: async (task) => `## Summary\n\nWork for #${task.issue}.`,
-        close: async () => {},
+        review: async () => {
+          log.push('review');
+        },
+        runGate: async () => {
+          log.push('gate');
+          return gateResult(results[Math.min(gateRuns++, results.length - 1)] ?? true);
+        },
+        writePrBody: async (task, gate) => {
+          log.push('pr-body');
+          return `## Summary\n\nWork for #${task.issue}.\n\n## Evidence\n\n${gate.command}: ${gate.passed ? 'passed' : 'failed'}`;
+        },
+        close: async () => {
+          open--;
+        },
       };
       return sandbox;
     },
@@ -80,7 +127,7 @@ const fakeSandboxes = ({
       pushed.push(branch);
     },
   };
-  return { sandboxes, classified, ran, pushed };
+  return { sandboxes, classified, ran, pushed, events, mostOpen: () => mostOpen };
 };
 
 const memoryRunLog = () => {
@@ -96,13 +143,28 @@ const run = async ({
   tracker,
   sandboxes,
   runLog = memoryRunLog().runLog,
+  limits,
 }: {
   mode?: RunMode;
   variant?: string;
   tracker: Tracker;
   sandboxes: Sandboxes;
   runLog?: { append: (record: RunRecord) => void };
-}) => runSandcastle({ mode, variant, tracker, sandboxes, runLog, print: () => {} });
+  limits?: Parameters<typeof runSandcastle>[0]['limits'];
+}) => runSandcastle({ mode, variant, tracker, sandboxes, runLog, limits, print: () => {} });
+
+const gateRecords = (records: RunRecord[]) =>
+  records.flatMap((record) =>
+    record.kind === 'gate'
+      ? [
+          {
+            pass: record.pass,
+            passed: record.passed,
+            implementerIterations: record.implementerIterations,
+          },
+        ]
+      : [],
+  );
 
 describe('the frontier', () => {
   it('runs every eligible issue, in issue-number order, with no model choosing them', async () => {
@@ -430,6 +492,10 @@ describe('publishing', () => {
     assert.match(prs[0]?.body ?? '', /^## Summary\n\nWork for #60\./);
     assert.match(
       prs[0]?.body ?? '',
+      /## Evidence\n\nturbo run type-check lint test --affected: passed/,
+    );
+    assert.match(
+      prs[0]?.body ?? '',
       /BEGIN_COMMIT_OVERRIDE\nfeat: add dispatch button\nEND_COMMIT_OVERRIDE/,
     );
     assert.deepEqual(records.at(-1), {
@@ -489,5 +555,143 @@ describe('publishing', () => {
       records.filter((record) => record.kind === 'outcome').map((record) => record.outcome),
       ['failed', 'opened-pr'],
     );
+  });
+});
+
+describe('the gate', () => {
+  it('runs once after the reviewer, with no model, and its result is logged', async () => {
+    const { tracker } = fakeTracker([issue(70)]);
+    const { sandboxes, events } = fakeSandboxes();
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(events['feat/70-sandcastle'], ['implement:5', 'review', 'gate', 'pr-body']);
+    assert.deepEqual(
+      records.filter((record) => record.kind === 'gate'),
+      [
+        {
+          kind: 'gate',
+          issue: 70,
+          branch: 'feat/70-sandcastle',
+          pass: 1,
+          passed: true,
+          command: GATE_COMMAND,
+          exitCode: 0,
+          durationMs: 1000,
+          implementerIterations: 1,
+        },
+      ],
+    );
+  });
+
+  it('does not run for a branch with no commits', async () => {
+    const { tracker } = fakeTracker([issue(71)]);
+    const { sandboxes, events } = fakeSandboxes({ empty: ['feat/71-sandcastle'] });
+
+    await run({ tracker, sandboxes });
+
+    assert.deepEqual(events['feat/71-sandcastle'], ['implement:5']);
+  });
+
+  it("sends a failed gate back to the implementer's session, then reviews and gates again", async () => {
+    const { tracker, prs } = fakeTracker([issue(72)]);
+    const { sandboxes, events } = fakeSandboxes({ gates: { 'feat/72-sandcastle': [false, true] } });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(events['feat/72-sandcastle'], [
+      'implement:5',
+      'review',
+      'gate',
+      'follow-up:src/index.ts(3,7): error TS2322',
+      'review',
+      'gate',
+      'pr-body',
+    ]);
+    assert.deepEqual(gateRecords(records), [
+      { pass: 1, passed: false, implementerIterations: 1 },
+      { pass: 2, passed: true, implementerIterations: 2 },
+    ]);
+    assert.match(prs[0]?.body ?? '', /--affected: passed/);
+  });
+
+  it('stops the implementer at its iteration cap, publishes the work and fails the run', async () => {
+    const { tracker, prs } = fakeTracker([issue(73)]);
+    const { sandboxes, events } = fakeSandboxes({
+      implementerIterations: 2,
+      gates: { 'feat/73-sandcastle': [false] },
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    const ran = events['feat/73-sandcastle'] ?? [];
+    assert.equal(ran[0], 'implement:5');
+    assert.equal(ran.filter((event) => event.startsWith('follow-up')).length, 3);
+    assert.deepEqual(gateRecords(records), [
+      { pass: 1, passed: false, implementerIterations: 2 },
+      { pass: 2, passed: false, implementerIterations: 3 },
+      { pass: 3, passed: false, implementerIterations: 4 },
+      { pass: 4, passed: false, implementerIterations: 5 },
+    ]);
+    assert.equal(ran.at(-1), 'pr-body');
+    assert.match(prs[0]?.body ?? '', /--affected: failed/);
+    assert.equal(records.at(-1)?.kind, 'outcome');
+  });
+
+  it('takes a configured iteration cap', async () => {
+    const { tracker } = fakeTracker([issue(74)]);
+    const { sandboxes, events } = fakeSandboxes({
+      implementerIterations: 5,
+      gates: { 'feat/74-sandcastle': [false] },
+    });
+
+    const result = await run({ tracker, sandboxes, limits: { implementerIterations: 2 } });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(events['feat/74-sandcastle'], ['implement:2', 'review', 'gate', 'pr-body']);
+  });
+});
+
+describe('parallelism', () => {
+  const issues = [80, 81, 82, 83, 84].map((n) => issue(n));
+
+  it('runs at most 2 issue sandboxes at once by default, and still runs every issue', async () => {
+    const { tracker, prs } = fakeTracker(issues);
+    const { sandboxes, mostOpen } = fakeSandboxes();
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 0);
+    assert.equal(mostOpen(), 2);
+    assert.deepEqual(
+      prs.map((pr) => pr.head),
+      issues.map((tracked) => `feat/${tracked.number}-sandcastle`),
+    );
+  });
+
+  it('takes a configured limit', async () => {
+    const { tracker } = fakeTracker(issues);
+    const { sandboxes, mostOpen } = fakeSandboxes();
+
+    await run({ tracker, sandboxes, limits: { parallelSandboxes: 3 } });
+
+    assert.equal(mostOpen(), 3);
+  });
+
+  it('refuses a limit that is not a positive integer, before any sandbox opens', async () => {
+    const { tracker } = fakeTracker(issues);
+    const { sandboxes, ran } = fakeSandboxes();
+
+    await assert.rejects(
+      run({ tracker, sandboxes, limits: { parallelSandboxes: 0 } }),
+      /parallelSandboxes limit must be a positive integer/,
+    );
+    assert.deepEqual(ran, []);
   });
 });
