@@ -493,14 +493,16 @@ const runLocked = async (
   const specs = new Map<number, SpecChoice>();
   const specBranchFor = async (number: number): Promise<SpecChoice> => {
     const spec = await tracker.issue(number);
-    if (spec === undefined)
+    if (spec === undefined) {
       return { ok: false, reason: `its spec #${number} was not found`, error: false };
+    }
     if (!isTrusted(spec.author)) {
       return { ok: false, reason: `its spec #${number} is ${UNTRUSTED_AUTHOR}`, error: false };
     }
     const type = await chooseType(spec, sandboxes);
-    if (!type.ok)
+    if (!type.ok) {
       return { ok: false, reason: `its spec #${number}: ${type.reason}`, error: type.error };
+    }
     return { ok: true, spec: { number, branch: `${type.type}/${number}-sandcastle` } };
   };
   // A ticket is an issue whose native parent is an open spec. A variant run
