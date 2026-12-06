@@ -1,7 +1,16 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, resolve } from 'node:path';
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+} from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 
 const ALLOWED_BRANCH_TYPES = [
   'feat',
@@ -102,6 +111,34 @@ function isWorktreeDirty(path) {
   return Boolean(status && status.trim().length > 0);
 }
 
+// Sandcastle reads its sandbox tokens from .sandcastle/.env in the checkout it
+// runs in. One shared file outside every checkout holds them, so each new
+// worktree gets a link to it instead of its own copy, and rotating a token is
+// one edit. The token wizard creates the file; FINDEG_SANDCASTLE_ENV overrides
+// its path.
+function linkSandcastleEnv(worktreePath) {
+  const sandcastleDir = join(worktreePath, '.sandcastle');
+  if (!existsSync(sandcastleDir)) return;
+  const sharedEnv =
+    process.env.FINDEG_SANDCASTLE_ENV || join(homedir(), '.config', 'findeg', 'sandcastle.env');
+  const envPath = join(sandcastleDir, '.env');
+  const hasEnv = (() => {
+    try {
+      lstatSync(envPath);
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  if (hasEnv) return;
+  if (!existsSync(sharedEnv)) {
+    console.log(`  No shared Sandcastle env at ${sharedEnv}; .sandcastle/.env not linked.`);
+    return;
+  }
+  symlinkSync(sharedEnv, envPath);
+  console.log(`  Linked .sandcastle/.env → ${sharedEnv}`);
+}
+
 function createWorktree(branchName, customPath) {
   if (!branchName) {
     console.error('Error: branch name is required.');
@@ -147,7 +184,9 @@ function createWorktree(branchName, customPath) {
   console.log(`\n✓ Worktree created successfully!`);
   console.log(`  Path:   ${targetPath}`);
   console.log(`  Branch: ${branchName}`);
-  console.log(`  Base:   origin/develop (${developSha})\n`);
+  console.log(`  Base:   origin/develop (${developSha})`);
+  linkSandcastleEnv(targetPath);
+  console.log('');
 }
 
 function removeWorktree(identifier, ...flags) {

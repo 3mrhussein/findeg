@@ -4,7 +4,15 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -247,6 +255,51 @@ test('worktree.mjs refuses fallback removal when target overlaps a registered wo
         return true;
       },
     );
+  } finally {
+    rmSync(fixtureDir, { recursive: true, force: true });
+  }
+});
+
+function createSandcastleFixture() {
+  const fixtureDir = createGitFixture();
+  mkdirSync(join(fixtureDir, '.sandcastle'));
+  writeFileSync(join(fixtureDir, '.sandcastle', '.env.example'), 'GH_TOKEN=\n');
+  execFileSync('git', ['-C', fixtureDir, 'add', '.']);
+  execFileSync('git', ['-C', fixtureDir, 'commit', '-m', 'sandcastle']);
+  execFileSync('git', ['-C', fixtureDir, 'fetch', 'origin', 'develop']);
+  return fixtureDir;
+}
+
+test('worktree.mjs links a new worktree to the shared Sandcastle env when it exists', () => {
+  const fixtureDir = createSandcastleFixture();
+  const sharedEnv = join(fixtureDir, 'shared-sandcastle.env');
+  writeFileSync(sharedEnv, 'GH_TOKEN=x\n');
+  try {
+    const output = execFileSync('node', [worktreeScript, 'create', 'feat/linked'], {
+      cwd: fixtureDir,
+      encoding: 'utf8',
+      env: { ...process.env, FINDEG_SANDCASTLE_ENV: sharedEnv },
+    });
+    const linked = join(fixtureDir, '.worktrees', 'feat-linked', '.sandcastle', '.env');
+    assert.ok(lstatSync(linked).isSymbolicLink());
+    assert.equal(readlinkSync(linked), sharedEnv);
+    assert.match(output, /Linked \.sandcastle\/\.env/);
+  } finally {
+    rmSync(fixtureDir, { recursive: true, force: true });
+  }
+});
+
+test('worktree.mjs leaves .sandcastle/.env alone when there is no shared Sandcastle env', () => {
+  const fixtureDir = createSandcastleFixture();
+  try {
+    const output = execFileSync('node', [worktreeScript, 'create', 'feat/unlinked'], {
+      cwd: fixtureDir,
+      encoding: 'utf8',
+      env: { ...process.env, FINDEG_SANDCASTLE_ENV: join(fixtureDir, 'missing.env') },
+    });
+    const envPath = join(fixtureDir, '.worktrees', 'feat-unlinked', '.sandcastle', '.env');
+    assert.equal(existsSync(envPath), false);
+    assert.match(output, /No shared Sandcastle env/);
   } finally {
     rmSync(fixtureDir, { recursive: true, force: true });
   }
