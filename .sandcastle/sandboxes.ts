@@ -32,6 +32,12 @@ const AGENTS = {
 const PNPM_STORE_HOST = join(homedir(), '.cache', 'sandcastle', 'pnpm-store');
 const PNPM_STORE_SANDBOX = '/home/agent/.pnpm-store';
 
+// Sandcastle 0.19 runArgs. --init: an init process is PID 1, so the image's
+// `sleep infinity` receives signals and the container stops at once instead
+// of after Docker's 10 s grace period. no-new-privileges: no process can gain
+// privileges (setuid, file capabilities).
+const HARDENING_RUN_ARGS = ['--init', '--security-opt', 'no-new-privileges'];
+
 // The env applies to the agent's own commands too, not only the hook:
 // - pnpm_config_store_dir: an agent's own `pnpm install` uses the shared store.
 //   Without it pnpm put a store inside the worktree (.pnpm-store/).
@@ -40,6 +46,7 @@ const PNPM_STORE_SANDBOX = '/home/agent/.pnpm-store';
 //   resolved its cache under /Users/... and failed with an IO error.
 const installSandbox = () =>
   docker({
+    runArgs: HARDENING_RUN_ARGS,
     mounts: [{ hostPath: PNPM_STORE_HOST, sandboxPath: PNPM_STORE_SANDBOX }],
     env: {
       pnpm_config_store_dir: PNPM_STORE_SANDBOX,
@@ -191,7 +198,7 @@ export const sandcastleSandboxes = (host: Host): Sandboxes => {
   return {
     classifyType: async (title, types) => {
       const result = await sandcastle.run({
-        sandbox: docker(),
+        sandbox: docker({ runArgs: HARDENING_RUN_ARGS }),
         name: 'type-classifier',
         agent: AGENTS.typeClassifier,
         promptFile: './.sandcastle/classify-prompt.md',
