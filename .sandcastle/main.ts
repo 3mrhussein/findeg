@@ -4,6 +4,9 @@
 //   Choose:  one GitHub query returns the ready-for-agent frontier (no model
 //            chooses the work). Each issue's branch type comes from its
 //            `type:<type>` label, or from a cheap model that sees its title.
+//   Prepare: fetch develop and bring the golden install (golden.ts) up to date
+//            with it, so each new worktree starts with a clone of its Linux
+//            node_modules (ADR-0021). Setup and troubleshooting: README.md.
 //   Execute: per issue, in one sandbox on `<type>/<id>-sandcastle`, forked from
 //            origin/develop, at most 2 sandboxes at once: the implementer works
 //            the issue, running only targeted checks; if the branch has commits,
