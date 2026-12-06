@@ -4,6 +4,8 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+// CI's `PR title` check, which every PR the run opens must pass.
+import { decidePrTitle } from '../.github/scripts/ci-policy.mjs';
 import {
   runSandcastle,
   type IssueSandbox,
@@ -408,6 +410,7 @@ describe('manual mode', () => {
         },
       ],
     );
+    for (const pr of prs) assert.equal(decidePrTitle(pr).ok, true, decidePrTitle(pr).reason);
   });
 });
 
@@ -423,6 +426,7 @@ describe('publishing', () => {
     assert.equal(prs.length, 1);
     assert.equal(prs[0]?.base, 'develop');
     assert.equal(prs[0]?.title, 'Feature | #60 | Add dispatch button');
+    for (const pr of prs) assert.equal(decidePrTitle(pr).ok, true, decidePrTitle(pr).reason);
     assert.match(prs[0]?.body ?? '', /^## Summary\n\nWork for #60\./);
     assert.match(
       prs[0]?.body ?? '',

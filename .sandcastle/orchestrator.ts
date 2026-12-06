@@ -267,9 +267,10 @@ export const runSandcastle = async ({
     await sandboxes.push(branch);
     const existing = await tracker.openPrFor(branch);
     if (existing !== undefined) return { outcome: 'updated-pr' as const, url: existing };
+    // A variant's title names it, in the commit override too, so CI's title check passes.
     const suggestion = decidePrTitleSuggestion({
       head: branch,
-      issueTitle: issue.title,
+      issueTitle: variant ? `${issue.title} (${variant})` : issue.title,
       commitSubject: undefined,
       currentTitle: undefined,
     });
@@ -277,7 +278,7 @@ export const runSandcastle = async ({
     const url = await tracker.openPr({
       head: branch,
       base: BASE_BRANCH,
-      title: variant ? `${suggestion.title} (${variant})` : suggestion.title,
+      title: suggestion.title,
       body: `${body.trim()}\n\n${suggestion.body}`,
     });
     return { outcome: 'opened-pr' as const, url };
