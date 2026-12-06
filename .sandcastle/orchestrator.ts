@@ -867,33 +867,30 @@ const runLocked = async (
     branch: string,
     worked: Worked,
   ): Promise<Published> => {
-    if (worked.body === undefined) {
-      const reason = worked.draftReason ?? 'it is not ready';
-      const existing = await tracker.openPrFor(branch);
-      const url =
-        existing ??
-        (await tracker.openPr({
-          head: branch,
-          base: BASE_BRANCH,
-          ...prTitleAndBody(issue, branch, `Closes #${issue.number}`),
-          draft: true,
-        }));
-      return { outcome: 'draft', detail: `${url} stays a draft: ${reason}` };
-    }
-    const { title, body } = prTitleAndBody(issue, branch, worked.body);
-    const url = await tracker.openPrFor(branch);
-    if (url === undefined) {
+    const ready = worked.body !== undefined;
+    const { title, body } = prTitleAndBody(
+      issue,
+      branch,
+      worked.body ?? `Closes #${issue.number}`,
+    );
+    const draft = (url: string): Published => ({
+      outcome: 'draft',
+      detail: `${url} stays a draft: ${worked.draftReason ?? 'it is not ready'}`,
+    });
+    const existing = await tracker.openPrFor(branch);
+    if (existing === undefined) {
       const opened = await tracker.openPr({
         head: branch,
         base: BASE_BRANCH,
         title,
         body,
-        draft: false,
+        draft: !ready,
       });
-      return { outcome: 'opened-pr', detail: opened };
+      return ready ? { outcome: 'opened-pr', detail: opened } : draft(opened);
     }
-    await tracker.markReady(url, body);
-    return { outcome: worked.prOpened ? 'opened-pr' : 'updated-pr', detail: url };
+    if (!ready) return draft(existing);
+    await tracker.markReady(existing, body);
+    return { outcome: worked.prOpened ? 'opened-pr' : 'updated-pr', detail: existing };
   };
 
   // Every branch the run works on, and each spec branch's one-time setup. A

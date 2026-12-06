@@ -35,13 +35,15 @@ const issue = (number: number, overrides: Partial<TrackedIssue> = {}): TrackedIs
   ...overrides,
 });
 
-// The PRs opened, and the ones marked ready, by URL. Each PR's events (`open-draft`,
-// `open-pr`, `ready`) go to the branch's log, shared with fakeSandboxes.
-// `specLog` collects the spec flow's steps in order, across the tracker and the sandboxes.
 // CI's result for a head: green passes, red fails, unknown gives no result in time.
+const CI_CONCLUSIONS: Record<CiResult['state'], string> = {
+  green: 'success',
+  red: 'failure',
+  unknown: 'no result in time',
+};
 const ciResult = (state: CiResult['state']): CiResult => ({
   state,
-  conclusion: state === 'green' ? 'success' : state === 'red' ? 'failure' : 'no result in time',
+  conclusion: CI_CONCLUSIONS[state],
   url: 'https://github.test/runs/1',
   summary: state === 'red' ? 'Gate: 2 tests failed' : '',
 });
@@ -51,8 +53,9 @@ const ciResult = (state: CiResult['state']): CiResult => ({
 const branchOfHead = (head: string): string => head.slice(0, head.lastIndexOf('@'));
 
 // The PRs opened, and the ones marked ready, by URL. Each PR's events (`open-draft`,
-// `open-pr`, `ready`) go to the branch's log, shared with fakeSandboxes. `ci` scripts
-// each branch's CI results, in order; the last repeats. Default: green.
+// `open-pr`, `ready`) go to the branch's log, shared with fakeSandboxes.
+// `specLog` collects the spec flow's steps in order, across the tracker and the sandboxes.
+// `ci` scripts each branch's CI results, in order; the last repeats. Default: green.
 // `checked` lists the heads CI was asked about.
 const fakeTracker = (
   issues: TrackedIssue[],
