@@ -8,6 +8,7 @@ import { describe, it } from 'node:test';
 import { decidePrTitle } from '../.github/scripts/ci-policy.mjs';
 import {
   runSandcastle,
+  type CiResult,
   type GateResult,
   type IssueSandbox,
   type MergerSandbox,
@@ -34,21 +35,53 @@ const issue = (number: number, overrides: Partial<TrackedIssue> = {}): TrackedIs
   ...overrides,
 });
 
+// CI's result for a head: green passes, red fails, unknown gives no result in time.
+const CI_CONCLUSIONS: Record<CiResult['state'], string> = {
+  green: 'success',
+  red: 'failure',
+  unknown: 'no result in time',
+};
+const ciResult = (state: CiResult['state']): CiResult => ({
+  state,
+  conclusion: CI_CONCLUSIONS[state],
+  url: 'https://github.test/runs/1',
+  summary: state === 'red' ? 'Gate: 2 tests failed' : '',
+});
+
+// The fake sandboxes' heads read `<branch>@<commits made so far>`, so a head names
+// the branch it is on and moves with each commit.
+const branchOfHead = (head: string): string => head.slice(0, head.lastIndexOf('@'));
+
 // The PRs opened, and the ones marked ready, by URL. Each PR's events (`open-draft`,
 // `open-pr`, `ready`) go to the branch's log, shared with fakeSandboxes.
 // `specLog` collects the spec flow's steps in order, across the tracker and the sandboxes.
+// `ci` scripts each branch's CI results, in order; the last repeats. Default: green.
+// `checked` lists the heads CI was asked about.
 const fakeTracker = (
   issues: TrackedIssue[],
   openPrs: Record<string, string> = {},
   events: Record<string, string[]> = {},
   specLog: string[] = [],
+  ci: Record<string, CiResult['state'][]> = {},
 ) => {
   const prs: { head: string; base: string; title: string; body: string; draft: boolean }[] = [];
   const ready: { url: string; body: string }[] = [];
   const closed: { number: number; comment: string }[] = [];
+  const checked: string[] = [];
+  const ciRuns: Record<string, number> = {};
   // A PR opened in this run is open for the rest of it, as on GitHub.
   const urlOf = (index: number) => `https://github.test/pull/${index + 1}`;
   const tracker: Tracker = {
+    ciGate: async (head) => {
+      checked.push(head);
+      const branch = branchOfHead(head);
+      const results = ci[branch] ?? ['green'];
+      const runs = ciRuns[branch] ?? 0;
+      ciRuns[branch] = runs + 1;
+      const state = results[Math.min(runs, results.length - 1)] ?? 'green';
+      events[branch]?.push(`ci:${state}`);
+      return ciResult(state);
+    },
     readyIssues: async () => issues,
     issue: async (number) => issues.find((candidate) => candidate.number === number),
     openPrFor: async (branch) => {
@@ -70,7 +103,7 @@ const fakeTracker = (
       specLog.push(`close:#${number}`);
     },
   };
-  return { tracker, prs, ready, closed };
+  return { tracker, prs, ready, closed, checked };
 };
 
 const GATE_COMMAND = 'turbo run type-check lint test --affected';
@@ -125,6 +158,10 @@ const fakeSandboxes = ({
   const prepared: (readonly string[])[] = [];
   const ran: string[] = [];
   const pushed: string[] = [];
+  // Commits each branch has made, and the head each push sent to GitHub.
+  const made: Record<string, number> = {};
+  const pushedHeads: string[] = [];
+  const headOf = (branch: string) => `${branch}@${made[branch] ?? 0}`;
   let open = 0;
   let mostOpen = 0;
   const sandboxes: Sandboxes = {
@@ -149,6 +186,7 @@ const fakeSandboxes = ({
       const sandbox: IssueSandbox = {
         implementIteration: async () => {
           iterations++;
+          made[branch] = (made[branch] ?? 0) + 1;
           log.push('implement');
           // Yields, so other issues' sandboxes can open meanwhile.
           await new Promise((resolve) => setTimeout(resolve, 1));
@@ -159,7 +197,13 @@ const fakeSandboxes = ({
           return { completed: iterations >= implementerIterations };
         },
         followUp: async (_task, gate) => {
+          made[branch] = (made[branch] ?? 0) + 1;
           log.push(`follow-up:${gate.output}`);
+          return { iterations: 1 };
+        },
+        followUpCi: async (_task, ci) => {
+          made[branch] = (made[branch] ?? 0) + 1;
+          log.push(`follow-up-ci:${ci.summary}`);
           return { iterations: 1 };
         },
         hasWork: async () => !empty.includes(branch) && iterations > 0,
@@ -170,9 +214,9 @@ const fakeSandboxes = ({
           log.push('gate');
           return gateResult(results[Math.min(gateRuns++, results.length - 1)] ?? true);
         },
-        writePrBody: async (task, gate) => {
+        writePrBody: async (task, gate, ci) => {
           log.push('pr-body');
-          return `## Summary\n\nWork for #${task.issue}.\n\n## Evidence\n\n${gate.command}: ${gate.passed ? 'passed' : 'failed'}`;
+          return `## Summary\n\nWork for #${task.issue}.\n\n## Evidence\n\n${gate.command}: ${gate.passed ? 'passed' : 'failed'}\n\nCI / Gate: ${ci.conclusion} ${ci.url}`;
         },
         close: async () => {
           open--;
@@ -183,6 +227,7 @@ const fakeSandboxes = ({
     push: async (branch) => {
       // Pushes after each iteration repeat; the list names each branch pushed.
       if (!pushed.includes(branch)) pushed.push(branch);
+      pushedHeads.push(headOf(branch));
       events[branch]?.push('push');
       // The spec flow's log names only spec branch pushes.
       if (ensured.includes(branch)) specLog.push(`push:${branch}`);
@@ -221,7 +266,7 @@ const fakeSandboxes = ({
       return merger;
     },
     isMerged: async (branch) => merged.has(branch),
-    commitOf: async (branch) => commits[branch] ?? `origin-${branch}`,
+    commitOf: async (branch) => commits[branch] ?? headOf(branch),
     resetToOrigin: async (branch) => {
       specLog.push(`reset:${branch}`);
     },
@@ -239,6 +284,7 @@ const fakeSandboxes = ({
     mostOpen: () => mostOpen,
     opened,
     ensured,
+    pushedHeads,
   };
 };
 
@@ -712,8 +758,9 @@ describe('pushing progress', () => {
       'push',
       'review',
       'gate',
-      'pr-body',
       'push',
+      'ci:green',
+      'pr-body',
       'ready',
     ]);
     assert.equal(prs.length, 1);
@@ -847,8 +894,9 @@ describe('the gate', () => {
       'open-draft',
       'review',
       'gate',
-      'pr-body',
       'push',
+      'ci:green',
+      'pr-body',
       'ready',
     ]);
     assert.deepEqual(
@@ -898,8 +946,9 @@ describe('the gate', () => {
       'push',
       'review',
       'gate',
-      'pr-body',
       'push',
+      'ci:green',
+      'pr-body',
       'ready',
     ]);
     assert.deepEqual(gateRecords(records), [
@@ -909,7 +958,7 @@ describe('the gate', () => {
     assert.match(ready[0]?.body ?? '', /--affected: passed/);
   });
 
-  it('stops the implementer at its iteration cap, publishes the work and fails the run', async () => {
+  it('stops the implementer at its iteration cap, leaves the PR a draft with the reason, and fails the run', async () => {
     const events: Record<string, string[]> = {};
     const { tracker, prs, ready } = fakeTracker([issue(73)], {}, events);
     const { sandboxes } = fakeSandboxes({
@@ -931,14 +980,20 @@ describe('the gate', () => {
       { pass: 3, passed: false, implementerIterations: 4 },
       { pass: 4, passed: false, implementerIterations: 5 },
     ]);
-    assert.ok(ran.includes('pr-body'));
-    assert.match(ready[0]?.body ?? '', /--affected: failed/);
+    // A failed gate: no CI run and no PR writer, and the PR is not marked ready.
+    assert.equal(
+      ran.some((event) => event.startsWith('ci:')),
+      false,
+    );
+    assert.equal(ran.includes('pr-body'), false);
+    assert.deepEqual(ready, []);
+    assert.equal(prs[0]?.draft, true);
     assert.deepEqual(records.at(-1), {
       kind: 'outcome',
       issue: 73,
       branch: 'feat/73-sandcastle',
-      outcome: 'opened-pr',
-      detail: 'https://github.test/pull/1',
+      outcome: 'draft',
+      detail: 'https://github.test/pull/1 stays a draft: its gate failed (exit 1)',
       gatePassed: false,
     });
   });
@@ -963,10 +1018,154 @@ describe('the gate', () => {
       'push',
       'review',
       'gate',
-      'pr-body',
+    ]);
+  });
+});
+
+const ciRecords = (records: RunRecord[]) =>
+  records.flatMap((record) =>
+    record.kind === 'ci'
+      ? [
+          {
+            pass: record.pass,
+            state: record.state,
+            implementerIterations: record.implementerIterations,
+          },
+        ]
+      : [],
+  );
+
+describe('the CI check', () => {
+  it("sends red CI back to the implementer's session, then reviews, gates and checks CI again, and marks the PR ready once CI is green", async () => {
+    const events: Record<string, string[]> = {};
+    const { tracker, ready, checked } = fakeTracker([issue(110)], {}, events, [], {
+      'feat/110-sandcastle': ['red', 'green'],
+    });
+    const { sandboxes, pushedHeads } = fakeSandboxes({ events });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(events['feat/110-sandcastle'], [
+      'implement',
       'push',
+      'open-draft',
+      'review',
+      'gate',
+      'push',
+      'ci:red',
+      'follow-up-ci:Gate: 2 tests failed',
+      'push',
+      'review',
+      'gate',
+      'push',
+      'ci:green',
+      'pr-body',
       'ready',
     ]);
+    // CI checked the head each gate pass pushed: the first, then the one after the fix.
+    assert.deepEqual(checked, [pushedHeads[1], pushedHeads[3]]);
+    assert.deepEqual(ciRecords(records), [
+      { pass: 1, state: 'red', implementerIterations: 1 },
+      { pass: 2, state: 'green', implementerIterations: 2 },
+    ]);
+    assert.equal(ready.length, 1);
+    assert.match(ready[0]?.body ?? '', /CI \/ Gate: success/);
+  });
+
+  it('leaves a PR with a green gate and red CI a draft, with the reason in the run log, and fails the run', async () => {
+    const events: Record<string, string[]> = {};
+    const { tracker, prs, ready } = fakeTracker([issue(111)], {}, events, [], {
+      'feat/111-sandcastle': ['red'],
+    });
+    const { sandboxes } = fakeSandboxes({ events });
+    const { runLog, records } = memoryRunLog();
+
+    // One iteration: the red CI has no iterations left to be fixed in.
+    const result = await run({ tracker, sandboxes, runLog, limits: { implementerIterations: 1 } });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(events['feat/111-sandcastle'], [
+      'implement',
+      'push',
+      'open-draft',
+      'review',
+      'gate',
+      'push',
+      'ci:red',
+    ]);
+    assert.deepEqual(ready, []);
+    assert.equal(prs[0]?.draft, true);
+    assert.deepEqual(records.at(-1), {
+      kind: 'outcome',
+      issue: 111,
+      branch: 'feat/111-sandcastle',
+      outcome: 'draft',
+      detail: 'https://github.test/pull/1 stays a draft: CI / Gate is red (failure)',
+      gatePassed: true,
+    });
+  });
+
+  it('marks a PR ready only when the review, the gate and CI all hold on the same head', async () => {
+    // A failed gate: CI never runs, and the PR stays a draft.
+    const gateEvents: Record<string, string[]> = {};
+    const gateRun = fakeTracker([issue(112)], {}, gateEvents, [], {
+      'feat/112-sandcastle': ['green'],
+    });
+    const gateSandboxes = fakeSandboxes({
+      gates: { 'feat/112-sandcastle': [false] },
+      events: gateEvents,
+    });
+    const gateLog = memoryRunLog();
+    await run({
+      tracker: gateRun.tracker,
+      sandboxes: gateSandboxes.sandboxes,
+      runLog: gateLog.runLog,
+      limits: { implementerIterations: 1 },
+    });
+    assert.deepEqual(gateRun.checked, []);
+    assert.deepEqual(gateRun.ready, []);
+    assert.deepEqual(gateLog.records.at(-1), {
+      kind: 'outcome',
+      issue: 112,
+      branch: 'feat/112-sandcastle',
+      outcome: 'draft',
+      detail: 'https://github.test/pull/1 stays a draft: its gate failed (exit 1)',
+      gatePassed: false,
+    });
+
+    // CI that gives no result in time: the implementer is not sent back, and the PR stays a draft.
+    const ciEvents: Record<string, string[]> = {};
+    const ciRun = fakeTracker([issue(113)], {}, ciEvents, [], {
+      'feat/113-sandcastle': ['unknown'],
+    });
+    const ciSandboxes = fakeSandboxes({ events: ciEvents });
+    const ciLog = memoryRunLog();
+    const result = await run({
+      tracker: ciRun.tracker,
+      sandboxes: ciSandboxes.sandboxes,
+      runLog: ciLog.runLog,
+    });
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ciEvents['feat/113-sandcastle'], [
+      'implement',
+      'push',
+      'open-draft',
+      'review',
+      'gate',
+      'push',
+      'ci:unknown',
+    ]);
+    assert.deepEqual(ciRun.ready, []);
+    assert.deepEqual(ciLog.records.at(-1), {
+      kind: 'outcome',
+      issue: 113,
+      branch: 'feat/113-sandcastle',
+      outcome: 'draft',
+      detail: 'https://github.test/pull/1 stays a draft: CI / Gate is unknown (no result in time)',
+      gatePassed: true,
+    });
   });
 });
 

@@ -1,3 +1,5 @@
 .env
 logs/
 worktrees/
+# The PR writer writes the PR body here, for the host to read.
+pr-body.md

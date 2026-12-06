@@ -46,6 +46,16 @@ The first run on a host builds the golden install at `~/.cache/sandcastle/golden
 
 A run takes the host-wide lock at `~/.cache/sandcastle/run.lock` before it touches the tracker or any branch, and releases it when it ends. A second run stops at once, naming the lock.
 
+## Ready for review
+
+A standalone issue's draft PR is marked ready only when all three hold on the same head:
+
+- **Review and gate.** The reviewer has run, and the harness's gate passes (type-check, lint and unit tests of the affected packages).
+- **CI.** After the gate passes, the branch is pushed, and the required check `CI / Gate` on that commit passes. A red check goes back to the implementer's session as a follow-up, and the reviewer, the gate and CI run again, within the iteration cap.
+- **Body.** The PR writer writes the body to `.sandcastle/pr-body.md` in the worktree, quoting the gate's and CI's results. The host reads that file as data and puts it in the PR, then marks the PR ready. The body is passed as a file, never in a command.
+
+A PR that does not meet all three stays a draft, and the run log names the reason: a failed gate, or CI that is red or gives no result in time (an hour). The run then fails.
+
 ## Specs and tickets
 
 A spec is an issue with sub-issues. It is never picked. Its tickets are: each open, ready issue whose native parent is an open spec.

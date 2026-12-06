@@ -1,7 +1,7 @@
 // The Sandboxes port on Sandcastle and the host's git. Prompts and models live
 // here, behind the port; the orchestrator only says which role runs when.
 
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import * as sandcastle from '@ai-hero/sandcastle';
 import { defaultImageName, docker } from '@ai-hero/sandcastle/sandboxes/docker';
@@ -11,6 +11,8 @@ import type { Host } from './host.ts';
 import { retryOnce } from './retry.ts';
 import {
   BASE_BRANCH,
+  type AgentRun,
+  type CiResult,
   type GateResult,
   type IssueSandbox,
   type MergeTask,
@@ -47,7 +49,7 @@ const AGENTS = {
   // The merger merges one reviewed ticket into its spec branch and resolves any
   // conflict, which takes judgment across two branches' intent.
   merger: agent('claude-sonnet-5-5', { maxTurns: 80, maxBudgetUsd: 3 }, { effort: 'high' }),
-  // The PR writer summarises one reviewed branch and the gate's result. It
+  // The PR writer summarises one reviewed branch, the gate's and CI's results. It
   // runs no checks, so it needs few turns.
   prWriter: agent('claude-sonnet-5-5', { maxTurns: 30, maxBudgetUsd: 1 }),
 };
@@ -161,6 +163,7 @@ const fillPrompt = (template: string, values: Readonly<Record<string, string>>):
 // The follow-ups for a failed gate, filled in here rather than by Sandcastle:
 // a resumed session's prompt is inline and takes no prompt arguments.
 const GATE_FIX_PROMPT = readFileSync('./.sandcastle/gate-fix-prompt.md', 'utf8');
+const CI_FIX_PROMPT = readFileSync('./.sandcastle/ci-fix-prompt.md', 'utf8');
 const MERGE_FIX_PROMPT = readFileSync('./.sandcastle/merge-fix-prompt.md', 'utf8');
 
 const gateFixPrompt = (task: Task, gate: GateResult): string =>
@@ -171,6 +174,18 @@ const gateFixPrompt = (task: Task, gate: GateResult): string =>
     GATE_EXIT_CODE: String(gate.exitCode),
     GATE_OUTPUT: factSafe(gate.output),
   });
+
+const ciFixPrompt = (task: Task, ci: CiResult): string =>
+  fillPrompt(CI_FIX_PROMPT, {
+    TASK_ID: String(task.issue),
+    BRANCH: task.branch,
+    CI_CONCLUSION: factSafe(ci.conclusion),
+    CI_URL: factSafe(ci.url ?? '(no link)'),
+    CI_SUMMARY: factSafe(ci.summary) || '(no summary)',
+  });
+
+// The PR writer's body: a gitignored file in the worktree, read by the host as data.
+const PR_BODY_FILE = join('.sandcastle', 'pr-body.md');
 
 const mergeFixPrompt = (task: MergeTask, gate: GateResult): string =>
   fillPrompt(MERGE_FIX_PROMPT, {
@@ -287,9 +302,24 @@ export const sandcastleSandboxes = (
     );
   };
 
+  // The host's path of the worktree `branch` is checked out in: the sandbox's
+  // files, as the host sees them.
+  const worktreeFile = async (branch: string, file: string): Promise<string> => {
+    const worktree = worktreeOf(await host.run('git', ['worktree', 'list', '--porcelain']), branch);
+    if (worktree === undefined) throw new Error(`No worktree is checked out on ${branch}.`);
+    return join(worktree, file);
+  };
+
   const issueSandbox = (sandbox: WorktreeSandbox, branch: string, base: string): IssueSandbox => {
-    // The implementer's latest run: a failed gate resumes its session.
+    // The implementer's latest run: a failed gate or CI check resumes its session.
     let implementer: sandcastle.SandboxRunResult | undefined;
+    const resumeImplementer = async (prompt: string, name: string): Promise<AgentRun> => {
+      if (implementer?.resume === undefined) {
+        throw new Error(`The implementer's session for ${branch} cannot be resumed.`);
+      }
+      implementer = await implementer.resume(prompt, { name });
+      return { iterations: implementer.iterations.length };
+    };
     return {
       // One iteration per call: the orchestrator pushes between iterations.
       // The completion signal is what stops Sandcastle's own loop, so it is
@@ -308,15 +338,10 @@ export const sandcastleSandboxes = (
         });
         return { completed: implementer.completionSignal !== undefined };
       },
-      followUp: async (task: Task, gate: GateResult) => {
-        if (implementer?.resume === undefined) {
-          throw new Error(`The implementer's session for ${branch} cannot be resumed.`);
-        }
-        implementer = await implementer.resume(gateFixPrompt(task, gate), {
-          name: 'implementer (gate follow-up)',
-        });
-        return { iterations: implementer.iterations.length };
-      },
+      followUp: async (task: Task, gate: GateResult) =>
+        resumeImplementer(gateFixPrompt(task, gate), 'implementer (gate follow-up)'),
+      followUpCi: async (task: Task, ci: CiResult) =>
+        resumeImplementer(ciFixPrompt(task, ci), 'implementer (CI follow-up)'),
       hasWork: () => isAheadOf(branch, base),
       review: async (task: Task) => {
         await sandbox.run({
@@ -328,8 +353,11 @@ export const sandcastleSandboxes = (
         });
       },
       runGate: () => runGateIn(sandbox, base),
-      writePrBody: async (task: Task, gate: GateResult) => {
-        const pr = await sandbox.run({
+      writePrBody: async (task: Task, gate: GateResult, ci: CiResult) => {
+        // A file left by an earlier run must not stand in for this one's body.
+        const file = await worktreeFile(branch, PR_BODY_FILE);
+        rmSync(file, { force: true });
+        await sandbox.run({
           name: 'pr-writer',
           maxIterations: 1,
           agent: AGENTS.prWriter,
@@ -342,16 +370,19 @@ export const sandcastleSandboxes = (
               ? `This is the "${task.variant}" version of #${task.issue}: an independent attempt to compare with any other open PR for the same issue. Say so at the top of the Summary.`
               : '',
             GATE_COMMAND: factSafe(gate.command),
-            GATE_RESULT: gate.passed
-              ? `passed (exit code 0) in ${minutesAndSeconds(gate.durationMs)}`
-              : `FAILED (exit code ${gate.exitCode}) in ${minutesAndSeconds(gate.durationMs)}, and the implementer reached its iteration cap`,
+            GATE_RESULT: `passed (exit code 0) in ${minutesAndSeconds(gate.durationMs)}`,
             GATE_OUTPUT: factSafe(gate.output) || '(no output)',
+            CI_RESULT: factSafe(
+              `${ci.conclusion} for the required check "CI / Gate"${ci.url ? `, at ${ci.url}` : ''}`,
+            ),
+            PR_BODY_FILE,
           },
         });
-        // sandbox.run() has no structured output, so read the last <pr-body>
-        // block from the agent's output.
-        const body = [...pr.stdout.matchAll(/<pr-body>([\s\S]*?)<\/pr-body>/g)].at(-1)?.[1];
-        if (!body?.trim()) throw new Error('PR writer emitted no <pr-body> block');
+        // The body is data the PR writer wrote to a file: the host reads it, and
+        // no stdout is parsed.
+        if (!existsSync(file)) throw new Error(`The PR writer wrote no ${PR_BODY_FILE}`);
+        const body = readFileSync(file, 'utf8');
+        if (!body.trim()) throw new Error(`The PR writer's ${PR_BODY_FILE} is empty`);
         return body;
       },
       close: async () => {
