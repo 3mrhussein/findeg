@@ -3,6 +3,9 @@
   "globalDependencies": [
     "configs/**",
     "!configs/**/node_modules/**",
+    // turbo's own task logs: every run rewrites them, which changed the global
+    // hash and made every task miss the cache on the next run in the same checkout.
+    "!configs/**/.turbo/**",
     // The shared domain-copy guard reads these files outside the dependency graph.
     "packages/domain/package.json",
     "packages/domain/src/**",
@@ -66,6 +69,10 @@
     "test": {
       "dependsOn": ["transit"],
       "env": ["FINDEG_VITEST_MEASURE"],
+      // Sandcastle caps Vitest's workers to fit its sandboxes' memory. Passed
+      // through, so it reaches Vitest in strict env mode without changing the
+      // task's hash.
+      "passThroughEnv": ["VITEST_MAX_WORKERS"],
       "outputs": ["coverage/**"]
     },
     "test:unit": {
