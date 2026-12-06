@@ -20,7 +20,9 @@
 // Once its gate passes, a merger agent merges it into the spec branch, the
 // harness runs the gate on the spec branch (no model), and only then is the
 // spec branch pushed and the ticket closed at the merge commit. A failed merge
-// leaves the ticket open, and the next run retries it.
+// leaves the ticket open, and the next run retries it. After each merge, the
+// spec's draft PR (branch to develop) is opened by the first and updated by the
+// rest: its body starts `Closes #<spec>` and lists the tickets with their state.
 //
 // Before any of that, the lock and the preflight port come first: a run that
 // cannot work stops before the tracker is read or any sandbox starts.
@@ -65,6 +67,13 @@ export interface IssueAuthor {
   readonly association: string;
 }
 
+/** A sub-issue of a spec: one of its tickets, open or closed. */
+export interface SubIssue {
+  readonly number: number;
+  readonly title: string;
+  readonly state: 'OPEN' | 'CLOSED';
+}
+
 export interface ClosingPr {
   readonly number: number;
   readonly state: 'OPEN' | 'CLOSED' | 'MERGED';
@@ -88,6 +97,10 @@ export interface Tracker {
   }): Promise<string>;
   /** Replaces an open PR's body and marks it ready for review. A ready PR stays ready. */
   markReady(url: string, body: string): Promise<void>;
+  /** Replaces an open PR's body, and leaves its draft state as it is. */
+  updatePrBody(url: string, body: string): Promise<void>;
+  /** A spec's sub-issues, with their states. */
+  subIssues(number: number): Promise<readonly SubIssue[]>;
   /**
    * Waits for the required `CI / Gate` check on commit `head` and returns its
    * result. A check that gives no result in time is `unknown`, not red.
@@ -290,6 +303,14 @@ export type RunRecord =
       readonly implementerIterations: number;
     }
   | {
+      readonly kind: 'spec-pr';
+      readonly spec: number;
+      readonly branch: string;
+      readonly action: 'opened' | 'updated' | 'failed';
+      /** The PR's URL, or why it could not be written. */
+      readonly detail: string;
+    }
+  | {
       readonly kind: 'outcome';
       readonly issue: number;
       readonly branch: string;
@@ -350,6 +371,7 @@ type Outcome = 'opened-pr' | 'updated-pr' | 'draft' | 'merged' | 'no-commits' | 
 /** A spec: the branch its tickets are built on and merged into. */
 interface Spec {
   readonly number: number;
+  readonly title: string;
   readonly branch: string;
 }
 
@@ -575,7 +597,10 @@ const runLocked = async (
     if (!type.ok) {
       return { ok: false, reason: `its spec #${number}: ${type.reason}`, error: type.error };
     }
-    return { ok: true, spec: { number, branch: `${type.type}/${number}-sandcastle` } };
+    return {
+      ok: true,
+      spec: { number, title: spec.title, branch: `${type.type}/${number}-sandcastle` },
+    };
   };
   // A ticket is an issue whose native parent is an open spec. A variant run
   // opens PRs, which a ticket never has.
@@ -642,11 +667,11 @@ const runLocked = async (
 
   // The PR's title and commit override, from the shared PR-title policy. The
   // body given is kept; the policy's override block follows it.
-  const prTitleAndBody = (issue: TrackedIssue, branch: string, body: string) => {
+  const prTitleAndBody = (issueTitle: string, branch: string, body: string) => {
     // A variant's title names it, in the commit override too, so CI's title check passes.
     const suggestion = decidePrTitleSuggestion({
       head: branch,
-      issueTitle: variant ? `${issue.title} (${variant})` : issue.title,
+      issueTitle: variant ? `${issueTitle} (${variant})` : issueTitle,
       commitSubject: undefined,
       currentTitle: undefined,
     });
@@ -673,7 +698,7 @@ const runLocked = async (
       if (!(await sandbox.hasWork())) return;
       await sandboxes.push(branch);
       if (standalone && (await tracker.openPrFor(branch)) === undefined) {
-        const { title, body } = prTitleAndBody(issue, branch, `Closes #${issue.number}`);
+        const { title, body } = prTitleAndBody(issue.title, branch, `Closes #${issue.number}`);
         await tracker.openPr({ head: branch, base: BASE_BRANCH, title, body, draft: true });
         prOpened = true;
       }
@@ -858,6 +883,65 @@ const runLocked = async (
     return { merged: true, commit };
   };
 
+  // A spec's draft PR, from its branch to develop: opened by its first merged
+  // ticket, and its body (`Closes #<spec>` and the ticket list, with each
+  // ticket's state) rewritten after every later merge. One PR per spec: an open
+  // PR for the spec branch is updated, never duplicated.
+  const specPrBody = (spec: Spec, tickets: readonly SubIssue[]): string => {
+    const lines = tickets.map((ticket) => {
+      const closed = ticket.state === 'CLOSED';
+      return `- [${closed ? 'x' : ' '}] #${ticket.number} ${ticket.title}: ${closed ? 'closed' : 'open'}`;
+    });
+    return [`Closes #${spec.number}`, '', '## Tickets', '', ...lines].join('\n');
+  };
+  const writeSpecPr = async (
+    spec: Spec,
+  ): Promise<{ action: 'opened' | 'updated'; url: string }> => {
+    const tickets = await tracker.subIssues(spec.number);
+    const { title, body } = prTitleAndBody(spec.title, spec.branch, specPrBody(spec, tickets));
+    const existing = await tracker.openPrFor(spec.branch);
+    if (existing !== undefined) {
+      await tracker.updatePrBody(existing, body);
+      return { action: 'updated', url: existing };
+    }
+    const url = await tracker.openPr({
+      head: spec.branch,
+      base: BASE_BRANCH,
+      title,
+      body,
+      draft: true,
+    });
+    return { action: 'opened', url };
+  };
+  // Called after a ticket merges. A failure is recorded and fails the run; the
+  // ticket itself stays merged and closed.
+  const publishSpec = async (spec: Spec): Promise<boolean> => {
+    try {
+      const { action, url } = await writeSpecPr(spec);
+      print(
+        `  spec #${spec.number}: ${action === 'opened' ? 'draft PR opened' : 'PR updated'} ${url}`,
+      );
+      await runLog.append({
+        kind: 'spec-pr',
+        spec: spec.number,
+        branch: spec.branch,
+        action,
+        detail: url,
+      });
+      return true;
+    } catch (error) {
+      print(`  ✗ spec #${spec.number}: could not write its PR: ${reasonOf(error)}`);
+      await runLog.append({
+        kind: 'spec-pr',
+        spec: spec.number,
+        branch: spec.branch,
+        action: 'failed',
+        detail: reasonOf(error),
+      });
+      return false;
+    }
+  };
+
   // A standalone issue. Its branch was pushed with the gate's head, which CI
   // checked. Ready only when the PR writer has a body: the PR is marked ready
   // with it. Otherwise it stays a draft, with the reason. A PR that is gone is
@@ -869,7 +953,7 @@ const runLocked = async (
   ): Promise<Published> => {
     const ready = worked.body !== undefined;
     const { title, body } = prTitleAndBody(
-      issue,
+      issue.title,
       branch,
       worked.body ?? `Closes #${issue.number}`,
     );
@@ -941,8 +1025,12 @@ const runLocked = async (
     const { gate } = worked;
     if (spec !== undefined) {
       const merge = await mergeTicket(selection, spec, gate);
-      if (merge.merged) await record('merged', `${spec.branch} at ${merge.commit}`, gate.passed);
-      else await record('failed', merge.reason, gate.passed);
+      if (merge.merged) {
+        await record('merged', `${spec.branch} at ${merge.commit}`, gate.passed);
+        if (!(await publishSpec(spec))) failed++;
+      } else {
+        await record('failed', merge.reason, gate.passed);
+      }
       continue;
     }
     try {

@@ -38,7 +38,8 @@
 //            runs the gate on the spec branch, then the spec branch is pushed,
 //            the ticket is closed at the merge commit and its branch is deleted.
 //            One ticket merges at a time. A failure leaves the ticket open for
-//            the next run.
+//            the next run. After each merge the spec's draft PR is opened (the
+//            first merge) or updated: its body lists the spec's tickets.
 // Every skip, gate and outcome is appended to .sandcastle/logs/run-<time>.jsonl.
 //
 // Usage:

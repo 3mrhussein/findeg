@@ -65,6 +65,7 @@ A spec is an issue with sub-issues. It is never picked. Its tickets are: each op
 - **Merging.** When a ticket's gate passes, a merger agent in a sandbox on the spec branch merges the ticket branch and resolves any conflict. The harness then runs the gate on the spec branch, with no model. A failed gate goes back to the merger, within its cap of 3 iterations.
 - **Closing.** Once that gate passes, the host pushes the spec branch, closes the ticket as completed with a comment that names the merge commit, and deletes the ticket branch. Its dependents are then eligible for the next run.
 - **Failure.** A ticket whose gate or merge fails stays open, with the reason in the run log. The next run retries it from the updated spec branch.
+- **Spec PR.** After the first ticket merges, the host opens one draft PR from the spec branch to `develop`, titled by the PR-title policy, with a body that starts `Closes #<spec-id>` and lists the spec's tickets with their state. Each later merge rewrites that list. A re-run finds the open PR and updates it, so it never opens a second one.
 
 Tickets of one spec merge one at a time. A run with `SANDCASTLE_VARIANT` skips spec tickets, because a variant opens a PR and a ticket has none.
 

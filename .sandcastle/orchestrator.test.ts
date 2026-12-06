@@ -68,6 +68,7 @@ const fakeTracker = (
   const ready: { url: string; body: string }[] = [];
   const closed: { number: number; comment: string }[] = [];
   const checked: string[] = [];
+  const bodies: { url: string; body: string }[] = [];
   const ciRuns: Record<string, number> = {};
   // A PR opened in this run is open for the rest of it, as on GitHub.
   const urlOf = (index: number) => `https://github.test/pull/${index + 1}`;
@@ -102,8 +103,20 @@ const fakeTracker = (
       closed.push({ number, comment });
       specLog.push(`close:#${number}`);
     },
+    // A spec's sub-issues are the issues whose native parent it is; one is closed once the run closed it.
+    subIssues: async (number) =>
+      issues
+        .filter((candidate) => candidate.parent?.number === number)
+        .map((candidate) => ({
+          number: candidate.number,
+          title: candidate.title,
+          state: closed.some((close) => close.number === candidate.number) ? 'CLOSED' : 'OPEN',
+        })),
+    updatePrBody: async (url, body) => {
+      bodies.push({ url, body });
+    },
   };
-  return { tracker, prs, ready, closed, checked };
+  return { tracker, prs, ready, closed, checked, bodies };
 };
 
 const GATE_COMMAND = 'turbo run type-check lint test --affected';
@@ -839,9 +852,13 @@ describe('pushing progress', () => {
       'review',
       'gate',
     ]);
-    assert.deepEqual(prs, []);
+    // No PR for the ticket: the only one is its spec's draft.
+    assert.deepEqual(
+      prs.map((pr) => pr.head),
+      ['feat/100-sandcastle'],
+    );
     assert.deepEqual(ready, []);
-    assert.deepEqual(records.at(-1), {
+    assert.deepEqual(outcomeRecords(records).at(-1), {
       kind: 'outcome',
       issue: 101,
       branch: 'feat/101-sandcastle',
@@ -1293,6 +1310,9 @@ const specAndTickets = (): TrackedIssue[] => [
   issue(102, { parent: { number: 100, state: 'OPEN' } }),
 ];
 
+const outcomeRecords = (records: RunRecord[]) =>
+  records.filter((record) => record.kind === 'outcome');
+
 const mergeGateRecords = (records: RunRecord[]) =>
   records.flatMap((record) =>
     record.kind === 'merge-gate'
@@ -1337,7 +1357,11 @@ describe('spec tickets', () => {
     assert.deepEqual(closed, [
       { number: 101, comment: 'Merged into feat/100-sandcastle at merge-commit-of-101.' },
     ]);
-    assert.deepEqual(prs, []);
+    // The ticket opens no PR; its first merge opens its spec's draft PR.
+    assert.deepEqual(
+      prs.map((pr) => pr.head),
+      ['feat/100-sandcastle'],
+    );
   });
 
   it('runs the after-merge gate before closing the ticket, and sends a failure back to the merger as a follow-up', async () => {
@@ -1570,6 +1594,101 @@ describe('spec tickets', () => {
         reason: 'a variant run opens PRs, and a spec ticket has no PR',
       },
     ]);
+  });
+});
+
+describe('the spec PR', () => {
+  // Spec #100 with tickets #101 and #102; #102 is blocked, so only #101 merges in the run.
+  const oneMergeable = (): TrackedIssue[] => [
+    issue(100, { title: 'Spec: a big change', subIssues: { total: 2, completed: 0 } }),
+    issue(101, { parent: { number: 100, state: 'OPEN' } }),
+    issue(102, { parent: { number: 100, state: 'OPEN' }, openBlockers: 1 }),
+  ];
+
+  it('opens one draft PR from the spec branch to develop on the first merged ticket, its body starting with Closes #<spec>, listing its tickets', async () => {
+    const { tracker, prs, bodies } = fakeTracker(oneMergeable());
+    const { sandboxes } = fakeSandboxes();
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 0);
+    assert.equal(prs.length, 1);
+    const [pr] = prs;
+    assert.equal(pr?.head, 'feat/100-sandcastle');
+    assert.equal(pr?.base, 'develop');
+    assert.equal(pr?.draft, true);
+    assert.equal(decidePrTitle({ title: pr?.title ?? '', body: pr?.body ?? '' }).ok, true);
+    assert.ok(pr?.title.includes('Spec: a big change'));
+    assert.match(pr?.body ?? '', /^Closes #100\n/);
+    assert.ok(pr?.body.includes('- [x] #101 Issue 101: closed'));
+    assert.ok(pr?.body.includes('- [ ] #102 Issue 102: open'));
+    assert.deepEqual(bodies, []);
+  });
+
+  it("updates the PR body's ticket list after each later merge, and never opens a second PR", async () => {
+    const { tracker, prs, bodies } = fakeTracker(specAndTickets());
+    const { sandboxes } = fakeSandboxes();
+
+    await run({ tracker, sandboxes });
+
+    assert.equal(prs.length, 1);
+    assert.equal(bodies.length, 1);
+    assert.equal(bodies[0]?.url, 'https://github.test/pull/1');
+    assert.ok(bodies[0]?.body.startsWith('Closes #100\n'));
+    assert.ok(bodies[0]?.body.includes('- [x] #101 Issue 101: closed'));
+    assert.ok(bodies[0]?.body.includes('- [x] #102 Issue 102: closed'));
+  });
+
+  it('re-running updates the open spec PR and opens no second one', async () => {
+    const { tracker, prs, bodies } = fakeTracker(specAndTickets(), {
+      'feat/100-sandcastle': 'https://github.test/pull/7',
+    });
+    const { sandboxes } = fakeSandboxes();
+
+    await run({ tracker, sandboxes });
+
+    assert.deepEqual(prs, []);
+    assert.deepEqual(
+      bodies.map((update) => update.url),
+      ['https://github.test/pull/7', 'https://github.test/pull/7'],
+    );
+  });
+
+  it('a failed PR write leaves the ticket merged and closed, and fails the run with the reason', async () => {
+    const { tracker, closed } = fakeTracker(oneMergeable());
+    const failing: Tracker = {
+      ...tracker,
+      openPr: async () => {
+        throw new Error('gh: rate limited');
+      },
+    };
+    const { sandboxes } = fakeSandboxes();
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker: failing, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(
+      closed.map((close) => close.number),
+      [101],
+    );
+    assert.deepEqual(records.at(-1), {
+      kind: 'spec-pr',
+      spec: 100,
+      branch: 'feat/100-sandcastle',
+      action: 'failed',
+      detail: 'gh: rate limited',
+    });
+  });
+
+  it('opens no spec PR while none of its tickets has merged', async () => {
+    const { tracker, prs, bodies } = fakeTracker(oneMergeable());
+    const { sandboxes } = fakeSandboxes({ mergeFailing: ['feat/101-sandcastle'] });
+
+    await run({ tracker, sandboxes });
+
+    assert.deepEqual(prs, []);
+    assert.deepEqual(bodies, []);
   });
 });
 
