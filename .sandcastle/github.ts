@@ -70,8 +70,15 @@ const toTrackedIssue = (node: IssueNode): TrackedIssue => ({
     state: pr.state,
     head: pr.headRefName,
   })),
-  parent: node.parent ? { number: node.parent.number, state: node.parent.state } : undefined,
+  parent: node.parent ? { number: node.parent.number, state: node.parent.state } : null,
 });
+
+// Writes a PR body to a fresh file, for `gh --body-file`.
+const writeBodyFile = (body: string): string => {
+  const file = join(mkdtempSync(join(tmpdir(), 'sandcastle-pr-')), 'body.md');
+  writeFileSync(file, body);
+  return file;
+};
 
 // `gh` fills {owner} and {repo} from the checkout's remote.
 const REPO_FIELDS = ['-F', 'owner={owner}', '-F', 'name={repo}'];
@@ -145,9 +152,8 @@ export const githubTracker = (host: Host): Tracker => ({
   },
 
   // The body is passed as a file, never interpolated into a command.
-  openPr: async ({ head, base, title, body }) => {
-    const bodyFile = join(mkdtempSync(join(tmpdir(), 'sandcastle-pr-')), 'body.md');
-    writeFileSync(bodyFile, body);
+  openPr: async ({ head, base, title, body, draft }) => {
+    const bodyFile = writeBodyFile(body);
     return host.run('gh', [
       'pr',
       'create',
@@ -159,6 +165,22 @@ export const githubTracker = (host: Host): Tracker => ({
       title,
       '--body-file',
       bodyFile,
+      ...(draft ? ['--draft'] : []),
     ]);
+  },
+
+  // A ready PR is left ready; only its body changes.
+  markReady: async (url, body) => {
+    await host.run('gh', ['pr', 'edit', url, '--body-file', writeBodyFile(body)]);
+    const draft = await host.run('gh', [
+      'pr',
+      'view',
+      url,
+      '--json',
+      'isDraft',
+      '--jq',
+      '.isDraft',
+    ]);
+    if (draft === 'true') await host.run('gh', ['pr', 'ready', url]);
   },
 });

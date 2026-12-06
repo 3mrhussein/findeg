@@ -17,21 +17,23 @@
 //            node_modules (ADR-0021).
 //   Execute: per issue, in one sandbox on `<type>/<id>-sandcastle`, forked from
 //            origin/develop (a ticket: from its spec branch), at most 2 sandboxes
-//            at once: the implementer works the issue, running only targeted
-//            checks; if the branch has commits, the reviewer refines them, then
-//            the harness runs the gate (type-check, lint and unit tests of the
+//            at once: the implementer works the issue one iteration at a time,
+//            running only targeted checks. After each iteration the host pushes
+//            the new commits, and a standalone issue's first push opens its draft
+//            PR. If the branch has commits, the reviewer refines them, then the
+//            harness runs the gate (type-check, lint and unit tests of the
 //            affected packages) with no model. A failed gate goes back to the
 //            implementer's session, then the reviewer and the gate run again,
 //            within the implementer's cap of 5 iterations. The PR writer writes
-//            the pull request body from the gate's result.
-//   Publish: per issue, on the host. A standalone issue: push the branch under
-//            the same name and open a PR against develop (or leave the open one).
-//            Nothing is merged locally, so every issue can be accepted or
-//            rejected alone. A ticket: no PR. A merger agent merges its branch
-//            into the spec branch, the harness runs the gate on the spec branch,
-//            then the spec branch is pushed, the ticket is closed at the merge
-//            commit and its branch is deleted. One ticket merges at a time. A
-//            failure leaves the ticket open for the next run.
+//            a standalone issue's pull request body from the gate's result.
+//   Publish: per issue, on the host. A standalone issue: push what is left and
+//            mark its draft PR ready with that body. Nothing is merged locally,
+//            so every issue can be accepted or rejected alone. A ticket: no PR.
+//            A merger agent merges its branch into the spec branch, the harness
+//            runs the gate on the spec branch, then the spec branch is pushed,
+//            the ticket is closed at the merge commit and its branch is deleted.
+//            One ticket merges at a time. A failure leaves the ticket open for
+//            the next run.
 // Every skip, gate and outcome is appended to .sandcastle/logs/run-<time>.jsonl.
 //
 // Usage:
