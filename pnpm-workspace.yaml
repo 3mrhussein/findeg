@@ -22,3 +22,10 @@ allowBuilds:
   msw: false
   sharp: false
   unrs-resolver: false
+# TEMPORARY: remove when spec #569 (the Sandcastle setup series) is merged.
+# pnpm 11 refuses packages published less than 24 h ago (minimumReleaseAge),
+# to dodge hijacked releases. The maintainer exempts Sandcastle so the series
+# can build on a fresh release without waiting a day. Every other package
+# still waits.
+minimumReleaseAgeExclude:
+  - '@ai-hero/sandcastle'
