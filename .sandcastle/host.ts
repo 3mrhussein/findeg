@@ -14,9 +14,17 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Runs a command on the host and returns its stdout. Its stderr streams to the
-// console as it runs; a non-zero exit throws with the end of it.
-const exec = async (command: string, args: string[]): Promise<string> => {
-  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+// console as it runs; a non-zero exit throws with the end of it. `env` adds to
+// the host's environment for this command only.
+const exec = async (
+  command: string,
+  args: string[],
+  env: Readonly<Record<string, string>> | undefined,
+): Promise<string> => {
+  const child = spawn(command, args, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: env === undefined ? process.env : { ...process.env, ...env },
+  });
   const closed = once(child, 'close');
   let out = '';
   let err = '';
@@ -45,18 +53,21 @@ const filesUnder = (dir: string, recursive: boolean): string[] =>
     : [];
 
 export interface Host {
-  /** Runs a command on the host, once the host is known to be unchanged. */
-  run(command: string, args: string[]): Promise<string>;
+  /**
+   * Runs a command on the host, once the host is known to be unchanged. `env`
+   * adds variables for this command only, e.g. an agent's token for its check.
+   */
+  run(command: string, args: string[], env?: Readonly<Record<string, string>>): Promise<string>;
   /** Throws if hooks, git config or the files this script runs changed since the start. */
   assertUnchanged(): void;
 }
 
 export const createHost = async (): Promise<Host> => {
-  const gitCommonDir = await exec('git', [
-    'rev-parse',
-    '--path-format=absolute',
-    '--git-common-dir',
-  ]);
+  const gitCommonDir = await exec(
+    'git',
+    ['rev-parse', '--path-format=absolute', '--git-common-dir'],
+    undefined,
+  );
   const fingerprint = (): string => {
     const hash = createHash('sha256');
     for (const path of [
@@ -80,9 +91,9 @@ export const createHost = async (): Promise<Host> => {
   };
   return {
     assertUnchanged,
-    run: async (command, args) => {
+    run: async (command, args, env) => {
       assertUnchanged();
-      return exec(command, args);
+      return exec(command, args, env);
     },
   };
 };

@@ -10,6 +10,7 @@ import {
   runSandcastle,
   type GateResult,
   type IssueSandbox,
+  type Preflight,
   type RunMode,
   type RunRecord,
   type Sandboxes,
@@ -73,6 +74,7 @@ const fakeSandboxes = ({
   implementerIterations?: number;
 } = {}) => {
   const classified: string[] = [];
+  const prepared: (readonly string[])[] = [];
   const ran: string[] = [];
   const pushed: string[] = [];
   const events: Record<string, string[]> = {};
@@ -85,7 +87,9 @@ const fakeSandboxes = ({
       if (answer === undefined) throw new Error(`no scripted answer for "${title}"`);
       return answer;
     },
-    prepareBase: async () => {},
+    prepareBase: async (branches) => {
+      prepared.push(branches);
+    },
     open: async (branch) => {
       ran.push(branch);
       open++;
@@ -127,7 +131,7 @@ const fakeSandboxes = ({
       pushed.push(branch);
     },
   };
-  return { sandboxes, classified, ran, pushed, events, mostOpen: () => mostOpen };
+  return { sandboxes, classified, prepared, ran, pushed, events, mostOpen: () => mostOpen };
 };
 
 const memoryRunLog = () => {
@@ -137,21 +141,30 @@ const memoryRunLog = () => {
 
 const FRONTIER: RunMode = { kind: 'frontier' };
 
+// Every check passes unless it is given the problems to report.
+const passingPreflight = (problems: string[] = []): Preflight => ({
+  check: async () => problems,
+});
+
 const run = async ({
   mode = FRONTIER,
   variant,
   tracker,
   sandboxes,
+  preflight = passingPreflight(),
   runLog = memoryRunLog().runLog,
   limits,
+  print = () => {},
 }: {
   mode?: RunMode;
   variant?: string;
   tracker: Tracker;
   sandboxes: Sandboxes;
+  preflight?: Preflight;
   runLog?: { append: (record: RunRecord) => void };
   limits?: Parameters<typeof runSandcastle>[0]['limits'];
-}) => runSandcastle({ mode, variant, tracker, sandboxes, runLog, limits, print: () => {} });
+  print?: (line: string) => void;
+}) => runSandcastle({ mode, variant, tracker, sandboxes, preflight, runLog, limits, print });
 
 const gateRecords = (records: RunRecord[]) =>
   records.flatMap((record) =>
@@ -702,5 +715,84 @@ describe('parallelism', () => {
       /parallelSandboxes limit must be a positive integer/,
     );
     assert.deepEqual(ran, []);
+  });
+});
+
+describe('preflight', () => {
+  // The messages the host's checks report, one per failed check: a missing
+  // token, a GitHub credential that fails or lacks a permission, an agents'
+  // token that cannot read, a small VM and a stale image.
+  const failures = [
+    'CLAUDE_CODE_OAUTH_TOKEN is empty. Set it in .sandcastle/.env.',
+    'The host GitHub credential is missing. Run `gh auth login`.',
+    'The host GitHub credential failed authentication: HTTP 401.',
+    'The host GitHub credential cannot push to 3mrhussein/findeg.',
+    'GH_TOKEN (the agents) cannot read issues. Grant Issues: read.',
+    'The Colima VM has 2 CPUs and 4 GiB. Resize it: colima stop && colima start --cpu 6 --memory 12',
+    'Image sandcastle:findeg does not match .sandcastle/Dockerfile. Rebuild it: pnpm sandcastle:image',
+  ];
+
+  for (const problem of failures) {
+    it(`stops before any sandbox starts when a check fails, and names it: ${problem.slice(0, 40)}`, async () => {
+      const { tracker } = fakeTracker([issue(90), issue(91)]);
+      const { sandboxes, ran, prepared, classified } = fakeSandboxes({
+        answers: { 'Issue 90': 'feat', 'Issue 91': 'feat' },
+      });
+      const { runLog, records } = memoryRunLog();
+      const printed: string[] = [];
+
+      const result = await run({
+        tracker,
+        sandboxes,
+        runLog,
+        preflight: passingPreflight([problem]),
+        print: (line) => printed.push(line),
+      });
+
+      assert.equal(result.exitCode, 1);
+      assert.deepEqual(ran, []);
+      assert.deepEqual(prepared, []);
+      assert.deepEqual(classified, []);
+      assert.ok(printed.some((line) => line.includes(problem)));
+      assert.deepEqual(records, [{ kind: 'preflight', problems: [problem] }]);
+    });
+  }
+
+  it('reads no tracker and opens no sandbox when several checks fail, and reports each', async () => {
+    let reads = 0;
+    const { tracker } = fakeTracker([issue(92)]);
+    const counted: Tracker = {
+      ...tracker,
+      readyIssues: async () => {
+        reads++;
+        return tracker.readyIssues();
+      },
+    };
+    const { sandboxes, ran } = fakeSandboxes();
+    const printed: string[] = [];
+    const problems = [failures[0] as string, failures[5] as string];
+
+    const result = await run({
+      tracker: counted,
+      sandboxes,
+      preflight: passingPreflight(problems),
+      print: (line) => printed.push(line),
+    });
+
+    assert.equal(result.exitCode, 1);
+    assert.equal(reads, 0);
+    assert.deepEqual(ran, []);
+    for (const problem of problems) assert.ok(printed.some((line) => line.includes(problem)));
+  });
+
+  it('runs as usual when every check passes, preparing the base for the selected branches first', async () => {
+    const { tracker, prs } = fakeTracker([issue(93), issue(94, { labels: ['type:fix'] })]);
+    const { sandboxes, prepared } = fakeSandboxes();
+
+    const result = await run({ tracker, sandboxes, preflight: passingPreflight() });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(prepared, [['feat/93-sandcastle', 'fix/94-sandcastle']]);
+    assert.equal(prs.length, 2);
   });
 });

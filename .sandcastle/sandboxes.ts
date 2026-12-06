@@ -1,12 +1,14 @@
 // The Sandboxes port on Sandcastle and the host's git. Prompts and models live
 // here, behind the port; the orchestrator only says which role runs when.
 
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as sandcastle from '@ai-hero/sandcastle';
 import { defaultImageName, docker } from '@ai-hero/sandcastle/sandboxes/docker';
 import { CACHE_HOST, HARDENING_RUN_ARGS, PNPM_STORE_SANDBOX, prepareGolden } from './golden.ts';
+import { fetchForRun } from './fetch.ts';
 import type { Host } from './host.ts';
+import { retryOnce } from './retry.ts';
 import {
   BASE_BRANCH,
   type GateResult,
@@ -205,22 +207,9 @@ export const sandcastleSandboxes = (
     return Number(count) > 0;
   };
 
-  // Sandcastle reuses an existing worktree for the branch and first runs
-  // `git fetch origin <branch>` inside a fixed 30 s limit; on a slow link that
-  // timed out (WorktreeTimeoutError). A worktree with no commits ahead of base
-  // and no uncommitted changes holds no work, so remove it (and its branch) and
-  // let Sandcastle fork a fresh one from origin/develop without a fetch.
-  const dropEmptyWorktree = async (branch: string): Promise<void> => {
-    const path = join('.sandcastle', 'worktrees', branch.replaceAll('/', '-'));
-    if (!existsSync(path) || (await isAheadOfBase(branch))) return;
-    if ((await host.run('git', ['-C', path, 'status', '--porcelain'])) !== '') return;
-    await host.run('git', ['worktree', 'remove', '--force', path]);
-    await host.run('git', ['branch', '-D', branch]);
-    console.log(`  removed empty worktree for ${branch}`);
-  };
-
-  // Worktree setup can still hit the 30 s limit on a slow link; try once more.
-  // Sandcastle runs git on the host here, so the host is checked first.
+  // Sandcastle runs git on the host to create a worktree, under a fixed 30 s
+  // limit. The host's fetches run first and fail fast on a slow link (fetch.ts),
+  // and a worktree setup that still times out is retried once (retry.ts).
   const createSandboxWithRetry = async (branch: string) => {
     if (clone === undefined) throw new Error('prepareBase must run before a sandbox opens.');
     const options = {
@@ -230,15 +219,14 @@ export const sandcastleSandboxes = (
       hooks: issueHooks(clone),
       copyToWorktree,
     };
-    host.assertUnchanged();
-    try {
-      return await sandcastle.createSandbox(options);
-    } catch (error) {
-      if (!String(error).includes('WorktreeTimeoutError')) throw error;
-      console.log(`  worktree setup for ${branch} timed out; retrying once`);
-      host.assertUnchanged();
-      return sandcastle.createSandbox(options);
-    }
+    return retryOnce(
+      () => {
+        host.assertUnchanged();
+        return sandcastle.createSandbox(options);
+      },
+      (error) => String(error).includes('WorktreeTimeoutError'),
+      () => console.log(`  worktree setup for ${branch} timed out; retrying once`),
+    );
   };
 
   const issueSandbox = (
@@ -347,18 +335,15 @@ export const sandcastleSandboxes = (
     // New branches fork from the latest develop, not from the current branch,
     // and start from the golden install of that same commit. The prepare
     // container uses the sandbox image, which Sandcastle names after this checkout.
-    prepareBase: async () => {
-      await host.run('git', ['fetch', 'origin', BASE_BRANCH]);
+    prepareBase: async (branches) => {
+      await fetchForRun(host, BASE_BRANCH, branches, console.log);
       clone = await prepareGolden(host, {
         image: defaultImageName(process.cwd()),
         ...resources,
       });
     },
 
-    open: async (branch) => {
-      await dropEmptyWorktree(branch);
-      return issueSandbox(await createSandboxWithRetry(branch), branch);
-    },
+    open: async (branch) => issueSandbox(await createSandboxWithRetry(branch), branch),
 
     // Hooks are off: an agent must never be able to run code on the host via git.
     push: async (branch) => {
