@@ -10,6 +10,11 @@ describe('ValidationError', () => {
     expect(error.invalidValue).toBe('nope');
     expect(error.getClientMessage()).toBe('Email must be valid');
   });
+
+  it('reports HTTP 400 Bad Request', () => {
+    const error = new ValidationError('email', 'Email must be valid', 'nope');
+    expect(error.getStatusCode()).toBe(400);
+  });
 });
 
 describe('ValidationErrors', () => {
@@ -28,5 +33,10 @@ describe('ValidationErrors', () => {
         ['password', ['Too short']],
       ]),
     );
+  });
+
+  it('reports HTTP 400 Bad Request', () => {
+    const error = new ValidationErrors([{ field: 'email', message: 'Invalid email' }]);
+    expect(error.getStatusCode()).toBe(400);
   });
 });
