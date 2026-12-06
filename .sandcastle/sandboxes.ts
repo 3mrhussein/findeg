@@ -2,11 +2,10 @@
 // here, behind the port; the orchestrator only says which role runs when.
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import * as sandcastle from '@ai-hero/sandcastle';
 import { defaultImageName, docker } from '@ai-hero/sandcastle/sandboxes/docker';
-import { PNPM_STORE_SANDBOX, prepareGolden } from './golden.ts';
+import { CACHE_HOST, HARDENING_RUN_ARGS, PNPM_STORE_SANDBOX, prepareGolden } from './golden.ts';
 import type { Host } from './host.ts';
 import {
   BASE_BRANCH,
@@ -77,14 +76,8 @@ const nodeHeapMiB = ({ memoryGiB, turboConcurrency }: SandboxResources): number 
 // Trust: agents can write to it, so a gate that
 // replays the cache is evidence, not proof. CI, on a clean runner, is the
 // authoritative gate.
-const TURBO_CACHE_HOST = join(homedir(), '.cache', 'sandcastle', 'turbo-cache');
+const TURBO_CACHE_HOST = join(CACHE_HOST, 'turbo-cache');
 const TURBO_CACHE_SANDBOX = '/home/agent/.cache/turbo';
-
-// Sandcastle 0.19 runArgs. --init: an init process is PID 1, so the image's
-// `sleep infinity` receives signals and the container stops at once instead
-// of after Docker's 10 s grace period. no-new-privileges: no process can gain
-// privileges (setuid, file capabilities).
-const HARDENING_RUN_ARGS = ['--init', '--security-opt', 'no-new-privileges'];
 
 // The type classifier's sandbox: capped like the others, with nothing mounted.
 const cappedSandbox = (resources: SandboxResources) =>
@@ -168,13 +161,15 @@ const gateFixPrompt = (task: Task, gate: GateResult): string =>
 //   its own.
 // - In the sandbox: an offline, frozen-lockfile install only confirms the
 //   clone, in seconds. A branch whose lockfile differs from develop's fails
-//   offline and falls back to an online install.
+//   offline and falls back to an online install. That fallback has no shared
+//   store, so a longer fetch timeout and more retries cover a slow registry.
 const issueHooks = (clone: string) => ({
   host: { onWorktreeReady: [{ command: clone, timeoutMs: 300_000 }] },
   sandbox: {
     onSandboxReady: [
       {
-        command: `pnpm install --offline --frozen-lockfile || pnpm install --frozen-lockfile`,
+        command:
+          'pnpm install --offline --frozen-lockfile || pnpm install --frozen-lockfile --fetch-timeout 300000 --fetch-retries 5',
         timeoutMs: 1_200_000,
       },
     ],
@@ -356,8 +351,7 @@ export const sandcastleSandboxes = (
       await host.run('git', ['fetch', 'origin', BASE_BRANCH]);
       clone = await prepareGolden(host, {
         image: defaultImageName(process.cwd()),
-        cpus: resources.cpus,
-        memoryGiB: resources.memoryGiB,
+        ...resources,
       });
     },
 

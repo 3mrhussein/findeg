@@ -24,15 +24,17 @@ export const SANDBOX_WORKSPACE = '/home/agent/workspace';
 /** The pnpm store path inside a container. node_modules/.modules.yaml records it. */
 export const PNPM_STORE_SANDBOX = '/home/agent/.pnpm-store';
 
-const CACHE_HOST = join(homedir(), '.cache', 'sandcastle');
-/** The golden install, shared by every checkout of the repo on this host. */
+/** Sandcastle's caches on the host. */
+export const CACHE_HOST = join(homedir(), '.cache', 'sandcastle');
+/** The golden install, shared by every worktree of this repo on this host. */
 export const GOLDEN_HOST = join(CACHE_HOST, 'golden');
 /** Only the prepare container mounts the store: sandboxes get a complete node_modules. */
 export const PNPM_STORE_HOST = join(CACHE_HOST, 'pnpm-store');
 // Held while a run prepares the golden install, so two runs never install into it at once.
 const LOCK_HOST = join(CACHE_HOST, 'golden.lock');
 
-// Folders never searched for node_modules: git's own, and build output.
+// Folders never searched for node_modules: git's own, build output, and
+// Sandcastle's issue worktrees.
 const SKIPPED = new Set(['.git', '.next', '.turbo', '.sandcastle']);
 
 /** Every node_modules folder under `root` that is not inside another one, sorted. */
@@ -81,6 +83,11 @@ export const cloneCommand = (
     .join(' && ');
 };
 
+// --init: an init process is PID 1, so the container stops at once on a signal
+// instead of after Docker's 10 s grace period. no-new-privileges: no process
+// can gain privileges (setuid, file capabilities). Every container uses them.
+export const HARDENING_RUN_ARGS = ['--init', '--security-opt', 'no-new-privileges'];
+
 export interface PrepareOptions {
   readonly golden: string;
   readonly store: string;
@@ -105,9 +112,7 @@ export const prepareDockerArgs = ({
 }: PrepareOptions): string[] => [
   'run',
   '--rm',
-  '--init',
-  '--security-opt',
-  'no-new-privileges',
+  ...HARDENING_RUN_ARGS,
   '--cpus',
   String(cpus),
   '--memory',
@@ -152,12 +157,12 @@ export const prepareGolden = async (
   try {
     const started = Date.now();
     const commit = await host.run('git', ['rev-parse', `origin/${BASE_BRANCH}^{commit}`]);
-    const git = ['-c', 'core.hooksPath=/dev/null'];
+    const noHooks = ['-c', 'core.hooksPath=/dev/null'];
     if (existsSync(join(GOLDEN_HOST, '.git'))) {
       await host.run('git', [
         '-C',
         GOLDEN_HOST,
-        ...git,
+        ...noHooks,
         'checkout',
         '--quiet',
         '--detach',
@@ -167,7 +172,7 @@ export const prepareGolden = async (
     } else {
       // --force: a golden folder deleted by hand leaves its registration behind.
       await host.run('git', [
-        ...git,
+        ...noHooks,
         'worktree',
         'add',
         '--force',
