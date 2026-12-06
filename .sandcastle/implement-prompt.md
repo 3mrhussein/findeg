@@ -44,7 +44,7 @@ If applicable, use RGR to complete the task.
 Run only targeted feedback, and keep each command small:
 
 - the tests you write or change, e.g. `pnpm --filter <package> exec vitest --run <file>`;
-- one check at a time for the packages your change affects: `pnpm exec turbo run <task> --affected`, where `<task>` is `type-check`, `lint` or `test`. `TURBO_SCM_BASE` is already `origin/develop` in this sandbox. To apply lint auto-fixes, run `pnpm exec turbo run lint --affected -- --fix` and include them in your commit.
+- one check at a time for the packages your change affects: `pnpm exec turbo run <task> --affected`, where `<task>` is `type-check`, `lint` or `test`. `TURBO_SCM_BASE` is already set to this sandbox's base (`origin/develop`, or the spec branch this ticket is built on). To apply lint auto-fixes, run `pnpm exec turbo run lint --affected -- --fix` and include them in your commit.
 
 Never run repo-wide `pnpm type-check`, `pnpm lint` or `pnpm test`, or a turbo run without `--affected`. They exceed this sandbox's limits. After the reviewer, the harness runs the full gate itself and sends you any failure. This rule wins over any other file that asks for repo-wide checks.
 

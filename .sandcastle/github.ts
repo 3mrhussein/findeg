@@ -8,7 +8,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Host } from './host.ts';
-import type { ClosingPr, Tracker, TrackedIssue } from './orchestrator.ts';
+import type { ClosingPr, ParentIssue, Tracker, TrackedIssue } from './orchestrator.ts';
 
 const ISSUE_FACTS = `fragment facts on Issue {
   number
@@ -18,9 +18,9 @@ const ISSUE_FACTS = `fragment facts on Issue {
   author { login __typename }
   issueDependenciesSummary { blockedBy }
   subIssuesSummary { total completed }
-  parent { number }
   assignees { totalCount }
   closedByPullRequestsReferences(first: 20) { nodes { number state headRefName } }
+  parent { number state }
 }`;
 
 const READY_ISSUES = `query($owner: String!, $name: String!, $endCursor: String) {
@@ -46,11 +46,11 @@ interface IssueNode {
   author: { login: string; __typename: string } | null;
   issueDependenciesSummary: { blockedBy: number };
   subIssuesSummary: { total: number; completed: number };
-  parent: { number: number } | null;
   assignees: { totalCount: number };
   closedByPullRequestsReferences: {
     nodes: { number: number; state: ClosingPr['state']; headRefName: string }[];
   };
+  parent: { number: number; state: ParentIssue['state'] } | null;
 }
 
 const toTrackedIssue = (node: IssueNode): TrackedIssue => ({
@@ -64,13 +64,13 @@ const toTrackedIssue = (node: IssueNode): TrackedIssue => ({
   },
   openBlockers: node.issueDependenciesSummary.blockedBy,
   subIssues: node.subIssuesSummary,
-  parent: node.parent?.number ?? null,
   assignees: node.assignees.totalCount,
   closingPrs: node.closedByPullRequestsReferences.nodes.map((pr) => ({
     number: pr.number,
     state: pr.state,
     head: pr.headRefName,
   })),
+  parent: node.parent ? { number: node.parent.number, state: node.parent.state } : null,
 });
 
 // Writes a PR body to a fresh file, for `gh --body-file`.
@@ -135,6 +135,20 @@ export const githubTracker = (host: Host): Tracker => ({
       '.[0].url // ""',
     ]);
     return url || undefined;
+  },
+
+  // Closed as completed, once its work is in the spec branch. The comment is an
+  // argument, not part of a shell command.
+  closeIssue: async (number, comment) => {
+    await host.run('gh', [
+      'issue',
+      'close',
+      String(number),
+      '--reason',
+      'completed',
+      '--comment',
+      comment,
+    ]);
   },
 
   // The body is passed as a file, never interpolated into a command.

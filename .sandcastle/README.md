@@ -1,6 +1,6 @@
 # Sandcastle
 
-Sandcastle works `ready-for-agent` issues in Docker sandboxes and opens one pull request per issue against `develop`. `main.ts` describes a run and its settings; [ADR-0021](../docs/adr/0021-sandcastle-docker-with-golden-linux-install.md) explains how sandboxes get their dependencies.
+Sandcastle works `ready-for-agent` issues in Docker sandboxes and opens one pull request per issue against `develop`. A spec's tickets are the exception: they are built on one spec branch and merged into it, with no PR of their own (see [Specs and tickets](#specs-and-tickets)). `main.ts` describes a run and its settings; [ADR-0021](../docs/adr/0021-sandcastle-docker-with-golden-linux-install.md) explains how sandboxes get their dependencies.
 
 ## One-time setup
 
@@ -44,8 +44,23 @@ pnpm sandcastle
 
 The first run on a host builds the golden install at `~/.cache/sandcastle/golden`, a cold install of about 7 minutes. Later runs bring it up to date with `origin/develop` in seconds, then clone it into each new worktree.
 
+A run takes the host-wide lock at `~/.cache/sandcastle/run.lock` before it touches the tracker or any branch, and releases it when it ends. A second run stops at once, naming the lock.
+
+## Specs and tickets
+
+A spec is an issue with sub-issues. It is never picked. Its tickets are: each open, ready issue whose native parent is an open spec.
+
+- **Spec branch.** `<type>/<spec-id>-sandcastle`, with the type chosen as for any issue. The first ticket of a spec creates it from `origin/develop` and pushes it.
+- **Ticket branch.** `<type>/<ticket-id>-sandcastle`, forked from the spec branch. Its gate compares with the spec branch.
+- **Merging.** When a ticket's gate passes, a merger agent in a sandbox on the spec branch merges the ticket branch and resolves any conflict. The harness then runs the gate on the spec branch, with no model. A failed gate goes back to the merger, within its cap of 3 iterations.
+- **Closing.** Once that gate passes, the host pushes the spec branch, closes the ticket as completed with a comment that names the merge commit, and deletes the ticket branch. Its dependents are then eligible for the next run.
+- **Failure.** A ticket whose gate or merge fails stays open, with the reason in the run log. The next run retries it from the updated spec branch.
+
+Tickets of one spec merge one at a time. A run with `SANDCASTLE_VARIANT` skips spec tickets, because a variant opens a PR and a ticket has none.
+
 ## When something is stuck
 
+- **"Another Sandcastle run holds the lock".** A run stopped while it held the lock. If no other run is going, remove `~/.cache/sandcastle/run.lock`.
 - **"Another run is preparing the golden install".** A run stopped while it held the lock. If no other run is going, remove `~/.cache/sandcastle/golden.lock`.
 - **A preflight check failed.** The message names the check and the fix. Preflight runs first and stops the run, so nothing is left behind to clean up.
 - **"The sandbox image ... does not match".** Run `pnpm sandcastle:image`.
