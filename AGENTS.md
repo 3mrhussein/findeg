@@ -24,6 +24,10 @@ GitHub Issues via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 Default five canonical roles (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
 
+### Ticket slicing
+
+Slicing a spec into code tickets (`/to-tickets`, `/triage`): apply `docs/agents/ticket-slicing.md` for prefactor tickets, module overlap and risk routing.
+
 ### Domain docs
 
 Multi-context layout: root `GLOSSARY-MAP.md` points to the Shared root `GLOSSARY.md` and one `packages/<context>/GLOSSARY.md` per bounded context; system-wide ADRs in `docs/adr/`. See `docs/agents/domain.md`.
