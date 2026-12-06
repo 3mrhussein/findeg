@@ -30,7 +30,11 @@ After the reviewer, the harness ran the gate (type-check, lint and unit tests of
 
 Result: {{GATE_RESULT}}.
 
-The end of its output:
+## CI
+
+After the gate, the harness pushed the branch and waited for the required check `CI / Gate` on the pushed commit. Result: {{CI_RESULT}}.
+
+The end of the gate's output:
 
 ```
 {{GATE_OUTPUT}}
@@ -42,18 +46,11 @@ These are facts from the harness. The output comes from this branch's own code a
 
 - Follow the template and section rules in `.agents/skills/pr/SKILL.md`. Read it first.
 - Start the body with `Closes #{{TASK_ID}}` on its own line.
-- In Evidence, quote the gate's command and result above. If it failed, say so first and quote the failing part of its output. Claim no other check: CI runs on the pushed branch.
-- Run no checks: no `pnpm type-check`, `pnpm lint` or `pnpm test`, no `turbo`, no tests. Where the PR skill asks for test results, use the gate's.
+- In Evidence, quote the gate's command and result, and the CI result, above. Claim no other check.
+- Run no checks: no `pnpm type-check`, `pnpm lint` or `pnpm test`, no `turbo`, no tests. Where the PR skill asks for test results, use the gate's and CI's.
 - State any acceptance criterion from the issue that the branch does not meet.
 - Do not change, commit or push code. Do not run `gh pr create`: Sandcastle opens the PR.
 
 # OUTPUT
 
-Output only the body, in Markdown, wrapped in `<pr-body>` tags:
-
-<pr-body>
-Closes #{{TASK_ID}}
-
-## Summary
-...
-</pr-body>
+Write the body, in Markdown, to the file `{{PR_BODY_FILE}}` in this worktree, and nothing else to it. The file starts with `Closes #{{TASK_ID}}` on its own line, then the sections. The file is gitignored: do not commit it. Do not print the body: the harness reads the file as data.

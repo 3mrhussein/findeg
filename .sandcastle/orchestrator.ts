@@ -10,7 +10,10 @@
 // lint and unit tests of the affected packages) runs as a plain command with no
 // model. A failed gate goes back to the implementer's session as a follow-up,
 // and the reviewer and the gate run again, within the implementer's iteration
-// cap. The PR writer gets the last gate's result as facts.
+// cap. A standalone issue's passing gate is pushed, and the required `CI / Gate`
+// check on that head decides whether its PR is ready: red CI goes back to the
+// implementer the same way. The PR writer gets the gate's and CI's results as
+// facts, and a PR that is not ready stays a draft, with the reason in the run log.
 //
 // A ticket is an issue whose native parent is an open spec. Its branch forks
 // from the spec branch, its gate compares with that branch, and it gets no PR.
@@ -85,8 +88,25 @@ export interface Tracker {
   }): Promise<string>;
   /** Replaces an open PR's body and marks it ready for review. A ready PR stays ready. */
   markReady(url: string, body: string): Promise<void>;
+  /**
+   * Waits for the required `CI / Gate` check on commit `head` and returns its
+   * result. A check that gives no result in time is `unknown`, not red.
+   */
+  ciGate(head: string): Promise<CiResult>;
   /** Closes an issue as completed, with a comment. */
   closeIssue(number: number, comment: string): Promise<void>;
+}
+
+/** The required `CI / Gate` check on a pushed head. */
+export interface CiResult {
+  /** green: it passed. red: it failed, so the code needs a fix. unknown: no result came in time. */
+  readonly state: 'green' | 'red' | 'unknown';
+  /** GitHub's conclusion, or why there is none: `success`, `failure`, `no result in time`. */
+  readonly conclusion: string;
+  /** The check run's page, when there is one. */
+  readonly url: string | undefined;
+  /** The end of what the check run reported: enough to see what failed. */
+  readonly summary: string;
 }
 
 /** The work one sandbox does for one issue. */
@@ -192,13 +212,18 @@ export interface IssueSandbox {
   implementIteration(task: Task): Promise<IterationResult>;
   /** Resumes the implementer's last session for one iteration, with the failed gate. */
   followUp(task: Task, gate: GateResult): Promise<AgentRun>;
+  /** Resumes the implementer's last session for one iteration, with CI's failed check. */
+  followUpCi(task: Task, ci: CiResult): Promise<AgentRun>;
   /** True when the branch has commits its base branch doesn't. */
   hasWork(): Promise<boolean>;
   review(task: Task): Promise<void>;
   /** Runs the gate inside the sandbox, against the base it was opened on. A failed gate is a result, not an error. */
   runGate(): Promise<GateResult>;
-  /** Returns the PR body the PR writer wrote from the branch and the gate's result. */
-  writePrBody(task: Task, gate: GateResult): Promise<string>;
+  /**
+   * Returns the PR body the PR writer wrote, from the branch, the gate's result and
+   * CI's. Called only once both have passed.
+   */
+  writePrBody(task: Task, gate: GateResult, ci: CiResult): Promise<string>;
   close(): Promise<void>;
 }
 
@@ -250,6 +275,19 @@ export type RunRecord =
       readonly durationMs: number;
       /** Merger iterations used so far for the ticket, against the cap. */
       readonly mergerIterations: number;
+    }
+  | {
+      readonly kind: 'ci';
+      readonly issue: number;
+      readonly branch: string;
+      /** The commit CI checked: the head the gate passed on. */
+      readonly head: string;
+      /** 1 for the first CI check of the issue in this run, then 2, 3, ... */
+      readonly pass: number;
+      readonly state: CiResult['state'];
+      readonly conclusion: string;
+      /** Implementer iterations used so far in this run, against the cap. */
+      readonly implementerIterations: number;
     }
   | {
       readonly kind: 'outcome';
@@ -306,7 +344,8 @@ export interface RunOptions {
 }
 
 type TypeSource = 'label' | 'classifier' | 'manual';
-type Outcome = 'opened-pr' | 'updated-pr' | 'merged' | 'no-commits' | 'failed';
+/** `draft`: the PR is open but stays a draft, with the reason in `detail`. */
+type Outcome = 'opened-pr' | 'updated-pr' | 'draft' | 'merged' | 'no-commits' | 'failed';
 
 /** A spec: the branch its tickets are built on and merged into. */
 interface Spec {
@@ -322,12 +361,15 @@ interface Selected {
 }
 
 /**
- * What an issue's sandbox produced: the last gate's result, and for a standalone
- * issue the PR body (a ticket has none). `prOpened` is set when this run opened the issue's draft PR.
+ * What an issue's sandbox produced: the last gate's result. A standalone issue
+ * is ready when `body` (the PR writer's) is set; otherwise `draftReason` says
+ * why its PR stays a draft. A ticket has neither. `prOpened` is set when this
+ * run opened the issue's draft PR.
  */
 interface Worked {
   readonly gate: GateResult;
   readonly body: string | undefined;
+  readonly draftReason: string | undefined;
   readonly prOpened: boolean;
 }
 
@@ -614,8 +656,11 @@ const runLocked = async (
 
   // Implement, then review and gate until the gate passes or the implementer's
   // iterations run out. Undefined when the branch has no commits. Every
-  // implementer iteration, and every gate follow-up, is pushed as it ends. A
-  // ticket forks from its spec branch, is gated against it and gets no PR.
+  // implementer iteration, and every follow-up, is pushed as it ends. A ticket
+  // forks from its spec branch, is gated against it and gets no PR. A standalone
+  // issue's passing gate is pushed, and CI checks that head: red CI goes back to
+  // the implementer, then the review, the gate and CI run again. The PR writer
+  // runs only once the gate and CI both pass.
   const work = async ({ issue, branch, spec }: Selected): Promise<Worked | undefined> => {
     const task: Task = { issue: issue.number, title: issue.title, branch, variant };
     const cap = limits.implementerIterations;
@@ -660,13 +705,54 @@ const runLocked = async (
           durationMs,
           implementerIterations: iterations,
         });
-        if (passed || iterations >= cap) {
-          // Only a standalone issue has a PR, so only it gets a PR body.
-          const body = standalone ? await sandbox.writePrBody(task, gate) : undefined;
-          return { gate, body, prOpened };
+        if (!passed) {
+          if (iterations >= cap) {
+            return {
+              gate,
+              body: undefined,
+              draftReason: standalone ? `its gate failed (exit ${exitCode})` : undefined,
+              prOpened,
+            };
+          }
+          iterations += (await sandbox.followUp(task, gate)).iterations;
+          await pushProgress();
+          continue;
         }
-        iterations += (await sandbox.followUp(task, gate)).iterations;
+        // A ticket's gate is its last check: the merger takes it from here.
+        if (!standalone) return { gate, body: undefined, draftReason: undefined, prOpened };
+
+        // The gate passed on this head: push it, then CI checks the pushed head.
         await pushProgress();
+        const head = await sandboxes.commitOf(branch);
+        const ci = await tracker.ciGate(head);
+        print(
+          `  ci #${issue.number} pass ${pass}: ${ci.state} (${ci.conclusion})${ci.url ? ` ${ci.url}` : ''}`,
+        );
+        await runLog.append({
+          kind: 'ci',
+          issue: issue.number,
+          branch,
+          head,
+          pass,
+          state: ci.state,
+          conclusion: ci.conclusion,
+          implementerIterations: iterations,
+        });
+        if (ci.state === 'red' && iterations < cap) {
+          iterations += (await sandbox.followUpCi(task, ci)).iterations;
+          await pushProgress();
+          continue;
+        }
+        if (ci.state !== 'green') {
+          return {
+            gate,
+            body: undefined,
+            draftReason: `CI / Gate is ${ci.state} (${ci.conclusion})`,
+            prOpened,
+          };
+        }
+        const body = await sandbox.writePrBody(task, gate, ci);
+        return { gate, body, draftReason: undefined, prOpened };
       }
     } finally {
       await sandbox.close();
@@ -772,16 +858,29 @@ const runLocked = async (
     return { merged: true, commit };
   };
 
-  // A standalone issue: pushes what is left, then marks its draft PR (opened
-  // on its first push) ready with the PR writer's body, or opens it ready if it
-  // is gone.
+  // A standalone issue. Its branch was pushed with the gate's head, which CI
+  // checked. Ready only when the PR writer has a body: the PR is marked ready
+  // with it. Otherwise it stays a draft, with the reason. A PR that is gone is
+  // opened: as a draft when it is not ready.
   const publish = async (
     issue: TrackedIssue,
     branch: string,
     worked: Worked,
   ): Promise<Published> => {
-    await sandboxes.push(branch);
-    const { title, body } = prTitleAndBody(issue, branch, worked.body ?? '');
+    if (worked.body === undefined) {
+      const reason = worked.draftReason ?? 'it is not ready';
+      const existing = await tracker.openPrFor(branch);
+      const url =
+        existing ??
+        (await tracker.openPr({
+          head: branch,
+          base: BASE_BRANCH,
+          ...prTitleAndBody(issue, branch, `Closes #${issue.number}`),
+          draft: true,
+        }));
+      return { outcome: 'draft', detail: `${url} stays a draft: ${reason}` };
+    }
+    const { title, body } = prTitleAndBody(issue, branch, worked.body);
     const url = await tracker.openPrFor(branch);
     if (url === undefined) {
       const opened = await tracker.openPr({
@@ -818,7 +917,8 @@ const runLocked = async (
     // A PR whose gate still fails is published, so the work is visible, but the
     // run fails.
     const record = async (outcome: Outcome, detail: string, gatePassed?: boolean) => {
-      const ok = outcome !== 'failed' && gatePassed !== false;
+      // A draft is a PR the run did not deliver ready, so the run fails too.
+      const ok = outcome !== 'failed' && outcome !== 'draft' && gatePassed !== false;
       if (!ok) failed++;
       print(
         `  ${ok ? '✓' : '✗'} #${issue.number} (${branch}): ${outcome} ${detail}${gatePassed === false ? ' (gate failed)' : ''}`,

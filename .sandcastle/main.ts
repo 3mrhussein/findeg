@@ -24,11 +24,16 @@
 //            harness runs the gate (type-check, lint and unit tests of the
 //            affected packages) with no model. A failed gate goes back to the
 //            implementer's session, then the reviewer and the gate run again,
-//            within the implementer's cap of 5 iterations. The PR writer writes
-//            a standalone issue's pull request body from the gate's result.
-//   Publish: per issue, on the host. A standalone issue: push what is left and
-//            mark its draft PR ready with that body. Nothing is merged locally,
-//            so every issue can be accepted or rejected alone. A ticket: no PR.
+//            within the implementer's cap of 5 iterations. A standalone issue's
+//            passing gate is pushed, and the required `CI / Gate` check on that
+//            head is awaited: red CI goes back to the implementer the same way.
+//            Then the PR writer writes the pull request body, from the gate's and
+//            CI's results, to a file in the worktree.
+//   Publish: per issue, on the host. A standalone issue whose gate and CI are
+//            green: the host reads that body and marks its draft PR ready with it.
+//            Otherwise the PR stays a draft, with the reason in the run log.
+//            Nothing is merged locally, so every issue can be accepted or rejected
+//            alone. A ticket: no PR.
 //            A merger agent merges its branch into the spec branch, the harness
 //            runs the gate on the spec branch, then the spec branch is pushed,
 //            the ticket is closed at the merge commit and its branch is deleted.

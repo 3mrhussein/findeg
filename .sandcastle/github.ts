@@ -8,7 +8,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Host } from './host.ts';
-import type { ClosingPr, ParentIssue, Tracker, TrackedIssue } from './orchestrator.ts';
+import type { CiResult, ClosingPr, ParentIssue, Tracker, TrackedIssue } from './orchestrator.ts';
 
 const ISSUE_FACTS = `fragment facts on Issue {
   number
@@ -82,6 +82,28 @@ const writeBodyFile = (body: string): string => {
 
 // `gh` fills {owner} and {repo} from the checkout's remote.
 const REPO_FIELDS = ['-F', 'owner={owner}', '-F', 'name={repo}'];
+
+// The required check, as GitHub names it: the `Gate` job of the `CI` workflow.
+const CI_CHECK = 'CI / Gate';
+// A CI run takes minutes: its check run is polled, and a result that does not
+// come in an hour is reported as unknown.
+const CI_POLL_MS = 30_000;
+const CI_TIMEOUT_MS = 60 * 60_000;
+
+interface CheckRunFacts {
+  readonly status: string;
+  readonly conclusion: string | null;
+  readonly url: string;
+  readonly summary: string;
+}
+
+const ciStateOf = (conclusion: string): CiResult['state'] => {
+  if (conclusion === 'success') return 'green';
+  if (conclusion === 'failure' || conclusion === 'timed_out') return 'red';
+  return 'unknown';
+};
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const githubTracker = (host: Host): Tracker => ({
   readyIssues: async () => {
@@ -182,5 +204,33 @@ export const githubTracker = (host: Host): Tracker => ({
       '.isDraft',
     ]);
     if (draft === 'true') await host.run('gh', ['pr', 'ready', url]);
+  },
+
+  // Polls the commit's latest CI / Gate check run until it completes, or until
+  // the timeout. No check run yet counts as still waiting.
+  ciGate: async (head) => {
+    const deadline = Date.now() + CI_TIMEOUT_MS;
+    for (;;) {
+      const out = await host.run('gh', [
+        'api',
+        `repos/{owner}/{repo}/commits/${head}/check-runs?check_name=${encodeURIComponent(CI_CHECK)}&filter=latest`,
+        '--jq',
+        '.check_runs[-1] // empty | {status, conclusion, url: .html_url, summary: (.output.summary // "")}',
+      ]);
+      const run = out === '' ? undefined : (JSON.parse(out) as CheckRunFacts);
+      if (run?.status === 'completed') {
+        const conclusion = run.conclusion ?? 'no conclusion';
+        return { state: ciStateOf(conclusion), conclusion, url: run.url, summary: run.summary };
+      }
+      if (Date.now() >= deadline) {
+        return {
+          state: 'unknown',
+          conclusion: 'no result in time',
+          url: run?.url,
+          summary: run?.summary ?? '',
+        };
+      }
+      await sleep(CI_POLL_MS);
+    }
   },
 });
