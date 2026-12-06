@@ -18,9 +18,20 @@ updates:
     commit-message:
       prefix: 'chore(deps)'
     groups:
+      # Sandcastle releases almost daily and its 0.x minors change behaviour, so
+      # each release gets its own PR to read against the changelog, not a place
+      # in the shared group. Majors (1.0) still arrive as their own PRs below.
+      sandcastle:
+        patterns:
+          - '@ai-hero/sandcastle'
+        update-types:
+          - 'patch'
+          - 'minor'
       npm-patch-minor:
         patterns:
           - '*'
+        exclude-patterns:
+          - '@ai-hero/sandcastle'
         update-types:
           - 'patch'
           - 'minor'
