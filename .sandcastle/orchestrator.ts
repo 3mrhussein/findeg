@@ -916,28 +916,18 @@ const runLocked = async (
   // Called after a ticket merges. A failure is recorded and fails the run; the
   // ticket itself stays merged and closed.
   const publishSpec = async (spec: Spec): Promise<boolean> => {
+    const log = (action: 'opened' | 'updated' | 'failed', detail: string) =>
+      runLog.append({ kind: 'spec-pr', spec: spec.number, branch: spec.branch, action, detail });
     try {
       const { action, url } = await writeSpecPr(spec);
       print(
         `  spec #${spec.number}: ${action === 'opened' ? 'draft PR opened' : 'PR updated'} ${url}`,
       );
-      await runLog.append({
-        kind: 'spec-pr',
-        spec: spec.number,
-        branch: spec.branch,
-        action,
-        detail: url,
-      });
+      await log(action, url);
       return true;
     } catch (error) {
       print(`  ✗ spec #${spec.number}: could not write its PR: ${reasonOf(error)}`);
-      await runLog.append({
-        kind: 'spec-pr',
-        spec: spec.number,
-        branch: spec.branch,
-        action: 'failed',
-        detail: reasonOf(error),
-      });
+      await log('failed', reasonOf(error));
       return false;
     }
   };
