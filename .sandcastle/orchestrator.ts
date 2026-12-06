@@ -143,14 +143,27 @@ type TypeChoice =
   | { readonly ok: false; readonly reason: string; readonly error: boolean };
 
 /**
- * A `type:<type>` label with one of the branch policy's types wins. Otherwise a
- * model classifies the title alone, and an answer that is not a type skips the issue.
+ * A `type:<type>` label with one of the branch policy's types wins; two that
+ * disagree skip the issue. Otherwise a model classifies the title alone, and an
+ * answer that is not a type skips the issue.
  */
 const chooseType = async (issue: TrackedIssue, sandboxes: Sandboxes): Promise<TypeChoice> => {
-  const labelled = issue.labels
-    .map((label) => TYPE_LABEL.exec(label)?.[1])
-    .find((type) => isBranchType(type));
-  if (labelled !== undefined) return { ok: true, type: labelled, from: 'label' };
+  const labelled = [
+    ...new Set(
+      issue.labels.flatMap((label) => {
+        const type = TYPE_LABEL.exec(label)?.[1];
+        return type !== undefined && isBranchType(type) ? [type] : [];
+      }),
+    ),
+  ];
+  if (labelled.length > 1) {
+    return {
+      ok: false,
+      reason: `more than one type label: ${labelled.map((type) => `type:${type}`).join(', ')}`,
+      error: false,
+    };
+  }
+  if (labelled[0] !== undefined) return { ok: true, type: labelled[0], from: 'label' };
   let answer: string;
   try {
     answer = (await sandboxes.classifyType(issue.title, BRANCH_TYPES)).trim();

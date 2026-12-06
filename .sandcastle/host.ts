@@ -13,15 +13,18 @@ import { once } from 'node:events';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Runs a command on the host and returns its stdout. Throws on a non-zero exit,
-// with the end of its stderr.
+// Runs a command on the host and returns its stdout. Its stderr streams to the
+// console as it runs; a non-zero exit throws with the end of it.
 const exec = async (command: string, args: string[]): Promise<string> => {
   const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   const closed = once(child, 'close');
   let out = '';
   let err = '';
   child.stdout.on('data', (chunk) => (out += String(chunk)));
-  child.stderr.on('data', (chunk) => (err += String(chunk)));
+  child.stderr.on('data', (chunk) => {
+    err += String(chunk);
+    process.stderr.write(chunk);
+  });
   await closed;
   if (child.exitCode !== 0) {
     throw new Error(

@@ -88,7 +88,9 @@ export const sandcastleSandboxes = (host: Host): Sandboxes => {
   // True when `branch` has commits origin/develop doesn't. Asked of git rather
   // than of this run's `commits`: a branch an earlier run advanced but never
   // published gets no new commits when its issue comes round again.
+  // A missing branch reads as no commits; a changed host still stops the run.
   const isAheadOfBase = async (branch: string): Promise<boolean> => {
+    host.assertUnchanged();
     const count = await host
       .run('git', ['rev-list', '--count', `origin/${BASE_BRANCH}..${branch}`])
       .catch(() => '0');

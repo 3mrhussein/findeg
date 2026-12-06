@@ -236,6 +236,25 @@ describe('the branch type', () => {
     assert.deepEqual(ran, ['docs/40-sandcastle']);
   });
 
+  it('skips an issue whose type labels disagree', async () => {
+    const { tracker } = fakeTracker([
+      issue(47, { labels: ['ready-for-agent', 'type:feat', 'type:fix'] }),
+      issue(48, { labels: ['ready-for-agent', 'type:fix', 'type:fix'] }),
+    ]);
+    const { sandboxes, classified, ran } = fakeSandboxes();
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.deepEqual(classified, []);
+    assert.deepEqual(ran, ['fix/48-sandcastle']);
+    assert.deepEqual(records[0], {
+      kind: 'skip',
+      issue: 47,
+      reason: 'more than one type label: type:feat, type:fix',
+    });
+  });
+
   it('comes from the issue title alone when the issue has no type label', async () => {
     const { tracker } = fakeTracker([
       issue(41, { title: 'Crash when the cart is empty', labels: ['ready-for-agent', 'type:bug'] }),
