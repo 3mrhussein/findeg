@@ -36,7 +36,6 @@ Before any sandbox starts, a run checks the following on the host (`preflight.ts
 - **Colima VM.** The `default` profile is running with at least the CPUs and memory the run needs: 6 CPUs and 12 GiB by default, which is two sandboxes' caps plus headroom. A smaller VM fails with the resize command above.
 - **Sandbox image.** The image exists and its digest label matches `.sandcastle/Dockerfile`. A missing or stale image fails with `pnpm sandcastle:image`.
 
-
 ## Running
 
 ```bash

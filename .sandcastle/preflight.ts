@@ -75,6 +75,109 @@ const detail = (error: unknown): string => (error instanceof Error ? error.messa
 const resizeCommand = (vm: VmSize): string =>
   `colima stop && colima start --cpu ${vm.cpus} --memory ${vm.memoryGiB}`;
 
+// Each check below returns its failure messages; an empty list means it passed.
+
+const claudeTokenProblems = (value: (name: string) => string | undefined): string[] =>
+  value('CLAUDE_CODE_OAUTH_TOKEN') === undefined && value('ANTHROPIC_API_KEY') === undefined
+    ? [
+        'The Claude token is empty. Set CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY) in .sandcastle/.env.',
+      ]
+    : [];
+
+const hostGithubProblems = async (host: Host): Promise<string[]> => {
+  // The host's credential is whatever gh uses on the host: GH_TOKEN from its
+  // environment, or the stored login.
+  const hostToken = await host.run('gh', ['auth', 'token']).then(
+    (token) => token.trim() || undefined,
+    () => undefined,
+  );
+  if (hostToken === undefined) {
+    return ['The host GitHub credential is missing. Run `gh auth login`.'];
+  }
+  try {
+    const canPush = await host.run('gh', [
+      'api',
+      'repos/{owner}/{repo}',
+      '--jq',
+      '.permissions.push',
+    ]);
+    return canPush.trim() === 'true'
+      ? []
+      : [
+          'The host GitHub credential cannot push to this repository, so it cannot push, open or edit PRs, or edit labels and comments. Use a credential with write access.',
+        ];
+  } catch (error) {
+    return [`The host GitHub credential does not work: ${detail(error)}`];
+  }
+};
+
+const agentGithubProblems = async (
+  host: Host,
+  agentToken: string | undefined,
+): Promise<string[]> => {
+  if (agentToken === undefined) {
+    return ["GH_TOKEN, the agents' GitHub token, is empty. Set it in .sandcastle/.env."];
+  }
+  for (const kind of ['issues', 'pulls']) {
+    try {
+      await host.run('gh', ['api', `repos/{owner}/{repo}/${kind}?per_page=1`, '--silent'], {
+        GH_TOKEN: agentToken,
+      });
+    } catch (error) {
+      return [
+        `GH_TOKEN, the agents' token, cannot read ${kind}: ${detail(error)}. Grant it Issues and Pull requests: read.`,
+      ];
+    }
+  }
+  return [];
+};
+
+const vmProblems = async (host: Host, vm: VmSize): Promise<string[]> => {
+  try {
+    const listing = await host.run('colima', ['list', '--json']);
+    const profile = listing
+      .split('\n')
+      .filter((line) => line.trim() !== '')
+      .map(
+        (line) =>
+          JSON.parse(line) as { name?: string; status?: string; cpus?: number; memory?: number },
+      )
+      .find((candidate) => candidate.name === 'default');
+    if (profile === undefined) {
+      return [`No Colima VM named default. Start it: ${resizeCommand(vm)}`];
+    }
+    const cpus = profile.cpus ?? 0;
+    const memory = profile.memory ?? 0;
+    if (cpus >= vm.cpus && memory >= vm.memoryGiB * GiB) return [];
+    return [
+      `The Colima VM has ${cpus} CPUs and ${Math.round((memory / GiB) * 10) / 10} GiB, and the run needs ${vm.cpus} CPUs and ${vm.memoryGiB} GiB. Resize it: ${resizeCommand(vm)}`,
+    ];
+  } catch (error) {
+    return [`Colima is not available: ${detail(error)}. Start the VM: ${resizeCommand(vm)}`];
+  }
+};
+
+const imageProblems = async (host: Host, image: string, dockerfile: string): Promise<string[]> => {
+  try {
+    const label = await host.run('docker', [
+      'image',
+      'inspect',
+      image,
+      '--format',
+      `{{index .Config.Labels "${IMAGE_LABEL}"}}`,
+    ]);
+    return label.trim() === dockerfileDigest(dockerfile)
+      ? []
+      : [
+          `The sandbox image ${image} does not match .sandcastle/Dockerfile. Rebuild it: ${REBUILD_IMAGE}`,
+        ];
+  } catch (error) {
+    return [
+      `The sandbox image ${image} is not available (${detail(error)}). Build it: ${REBUILD_IMAGE}`,
+    ];
+  }
+};
+
 /** The host's checks, in the order a run needs them. */
 export const sandcastlePreflight = ({
   host,
@@ -89,106 +192,14 @@ export const sandcastlePreflight = ({
     // Sandcastle drops an empty key from the sandbox env, so a value counts only
     // when it is not empty, in the file or in the host's environment.
     const value = (name: string): string | undefined =>
-      [fileEnv[name], processEnv[name]].map((text) => text?.trim()).find((text) => text) ||
-      undefined;
-    const problems: string[] = [];
+      [fileEnv[name], processEnv[name]].map((text) => text?.trim()).find((text) => text);
 
-    const claude = value('CLAUDE_CODE_OAUTH_TOKEN') ?? value('ANTHROPIC_API_KEY');
-    if (claude === undefined) {
-      problems.push(
-        'The Claude token is empty. Set CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY) in .sandcastle/.env.',
-      );
-    }
-    const agentToken = value('GH_TOKEN');
-    if (agentToken === undefined) {
-      problems.push("GH_TOKEN, the agents' GitHub token, is empty. Set it in .sandcastle/.env.");
-    }
-
-    // The host's credential is whatever gh uses on the host: GH_TOKEN from its
-    // environment, or the stored login.
-    const hostToken = await host.run('gh', ['auth', 'token']).then(
-      (token) => token.trim() || undefined,
-      () => undefined,
-    );
-    if (hostToken === undefined) {
-      problems.push('The host GitHub credential is missing. Run `gh auth login`.');
-    } else {
-      try {
-        const canPush = await host.run('gh', [
-          'api',
-          'repos/{owner}/{repo}',
-          '--jq',
-          '.permissions.push',
-        ]);
-        if (canPush.trim() !== 'true') {
-          problems.push(
-            'The host GitHub credential cannot push to this repository, so it cannot push, open or edit PRs, or edit labels and comments. Use a credential with write access.',
-          );
-        }
-      } catch (error) {
-        problems.push(`The host GitHub credential does not work: ${detail(error)}`);
-      }
-    }
-
-    if (agentToken !== undefined) {
-      for (const kind of ['issues', 'pulls']) {
-        try {
-          await host.run('gh', ['api', `repos/{owner}/{repo}/${kind}?per_page=1`, '--silent'], {
-            GH_TOKEN: agentToken,
-          });
-        } catch (error) {
-          problems.push(
-            `GH_TOKEN, the agents' token, cannot read ${kind}: ${detail(error)}. Grant it Issues and Pull requests: read.`,
-          );
-          break;
-        }
-      }
-    }
-
-    try {
-      const listing = await host.run('colima', ['list', '--json']);
-      const profile = listing
-        .split('\n')
-        .filter((line) => line.trim() !== '')
-        .map(
-          (line) =>
-            JSON.parse(line) as { name?: string; status?: string; cpus?: number; memory?: number },
-        )
-        .find((candidate) => candidate.name === 'default');
-      if (profile === undefined) {
-        problems.push(`No Colima VM named default. Start it: ${resizeCommand(vm)}`);
-      } else if ((profile.cpus ?? 0) < vm.cpus || (profile.memory ?? 0) < vm.memoryGiB * GiB) {
-        const cpus = profile.cpus ?? 0;
-        const memory = Math.round(((profile.memory ?? 0) / GiB) * 10) / 10;
-        problems.push(
-          `The Colima VM has ${cpus} CPUs and ${memory} GiB, and the run needs ${vm.cpus} CPUs and ${vm.memoryGiB} GiB. Resize it: ${resizeCommand(vm)}`,
-        );
-      }
-    } catch (error) {
-      problems.push(
-        `Colima is not available: ${detail(error)}. Start the VM: ${resizeCommand(vm)}`,
-      );
-    }
-
-    try {
-      const label = await host.run('docker', [
-        'image',
-        'inspect',
-        image,
-        '--format',
-        `{{index .Config.Labels "${IMAGE_LABEL}"}}`,
-      ]);
-      if (label.trim() !== dockerfileDigest(dockerfile)) {
-        problems.push(
-          `The sandbox image ${image} does not match .sandcastle/Dockerfile. Rebuild it: ${REBUILD_IMAGE}`,
-        );
-      }
-    } catch (error) {
-      problems.push(
-        `The sandbox image ${image} is not available (${detail(error)}). Build it: ${REBUILD_IMAGE}`,
-      );
-    }
-
-    return problems;
+    return [
+      ...claudeTokenProblems(value),
+      ...(await hostGithubProblems(host)),
+      ...(await agentGithubProblems(host, value('GH_TOKEN'))),
+      ...(await vmProblems(host, vm)),
+      ...(await imageProblems(host, image, dockerfile)),
+    ];
   },
 });
