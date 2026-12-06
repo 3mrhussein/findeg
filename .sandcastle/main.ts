@@ -1,12 +1,17 @@
 // Sandcastle orchestration for FindEg: one pull request per issue.
 //
 // A run, driven through the run orchestrator (orchestrator.ts):
+//   Preflight: before anything else, the host checks the tokens, the GitHub
+//            credentials, the Colima VM and the sandbox image (preflight.ts). A
+//            failed check stops the run before any sandbox starts. Setup:
+//            README.md.
 //   Choose:  one GitHub query returns the ready-for-agent frontier (no model
 //            chooses the work). Each issue's branch type comes from its
 //            `type:<type>` label, or from a cheap model that sees its title.
-//   Prepare: fetch develop and bring the golden install (golden.ts) up to date
-//            with it, so each new worktree starts with a clone of its Linux
-//            node_modules (ADR-0021). Setup and troubleshooting: README.md.
+//   Prepare: fetch develop and the selected branches once, fast-failing on a
+//            slow link (fetch.ts); bring the golden install (golden.ts) up to
+//            date with develop, so each new worktree starts with a clone of its
+//            Linux node_modules (ADR-0021).
 //   Execute: per issue, in one sandbox on `<type>/<id>-sandcastle`, forked from
 //            origin/develop, at most 2 sandboxes at once: the implementer works
 //            the issue, running only targeted checks; if the branch has commits,
@@ -34,11 +39,19 @@
 //   SANDCASTLE_MEMORY_GIB        each sandbox's memory cap, in GiB (4)
 //   SANDCASTLE_TURBO_CONCURRENCY turbo tasks at once inside a sandbox (2)
 
+import { existsSync, readFileSync } from 'node:fs';
+import { defaultImageName } from '@ai-hero/sandcastle/sandboxes/docker';
+import { FAST_FETCH_ENV } from './fetch.ts';
 import { githubTracker } from './github.ts';
 import { createHost } from './host.ts';
 import { DEFAULT_LIMITS, runSandcastle, type RunMode } from './orchestrator.ts';
+import { requiredVm, sandcastlePreflight } from './preflight.ts';
 import { jsonlRunLog } from './run-log.ts';
 import { DEFAULT_RESOURCES, sandcastleSandboxes } from './sandboxes.ts';
+
+// A slow link fails each git transfer in seconds (fetch.ts). Set on this
+// process, so Sandcastle's own git calls under a worktree setup inherit it.
+Object.assign(process.env, FAST_FETCH_ENV);
 
 // A positive number from the environment, or the default when it is unset.
 const fromEnv = (name: string, fallback: number, integer = true): number => {
@@ -86,6 +99,14 @@ const { exitCode } = await runSandcastle({
   variant: VARIANT || undefined,
   tracker: githubTracker(host),
   sandboxes: sandcastleSandboxes(host, resources),
+  preflight: sandcastlePreflight({
+    host,
+    envFile: existsSync('.sandcastle/.env') ? readFileSync('.sandcastle/.env', 'utf8') : undefined,
+    processEnv: process.env,
+    dockerfile: readFileSync('.sandcastle/Dockerfile', 'utf8'),
+    image: defaultImageName(process.cwd()),
+    vm: requiredVm(limits.parallelSandboxes, resources),
+  }),
   runLog,
   limits,
 });

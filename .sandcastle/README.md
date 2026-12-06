@@ -10,15 +10,32 @@ Sandcastle works `ready-for-agent` issues in Docker sandboxes and opens one pull
    colima start --cpu 6 --memory 12 --disk 100 --vm-type vz --mount-type virtiofs
    ```
 
-   To resize an existing VM, run `colima stop` first. `colima list` shows its size.
+   To resize an existing VM, run `colima stop` first. `colima list` shows its size. A VM that is already running at a smaller size is resized this way, before the first run that needs the new size:
+
+   ```bash
+   colima stop && colima start --cpu 6 --memory 12
+   ```
 
 2. **Credentials.** Link `.sandcastle/.env` to the one file that holds them; `.env.example` lists the values. `pnpm wt:new` does this for new worktrees.
 
-3. **Sandbox image.** Build it from this checkout. Sandcastle names it after the checkout's folder:
+3. **Sandbox image.** Build it from this checkout. Sandcastle names it after the checkout's folder, and the build records a digest of `.sandcastle/Dockerfile` on it:
 
    ```bash
-   pnpm exec sandcastle docker build-image
+   pnpm sandcastle:image
    ```
+
+   Rebuild it after every change to `.sandcastle/Dockerfile`. A run whose image was built from another Dockerfile stops at preflight.
+
+## Preflight
+
+Before any sandbox starts, a run checks the following on the host (`preflight.ts`). It prints every failed check with the fix, stops with exit code 1, and writes a `preflight` record to its run log. The run opens no sandbox, and reads no issue, when a check fails.
+
+- **Claude token.** `CLAUDE_CODE_OAUTH_TOKEN`, or `ANTHROPIC_API_KEY`, is set and not empty. Sandcastle drops an empty key from the sandbox, so an empty value falls back to the host's environment, as it does.
+- **Host GitHub credential.** `gh auth token` returns one, and `gh` can reach this repository with write access. Write access covers pushing, opening and editing PRs, and editing labels and comments. The check reads the repository's `permissions` object, which for a fine-grained token reflects the account's access to the repository, not each token scope.
+- **Agents' GitHub token.** `GH_TOKEN` is set, and it can read issues and PRs.
+- **Colima VM.** The `default` profile is running with at least the CPUs and memory the run needs: 6 CPUs and 12 GiB by default, which is two sandboxes' caps plus headroom. A smaller VM fails with the resize command above.
+- **Sandbox image.** The image exists and its digest label matches `.sandcastle/Dockerfile`. A missing or stale image fails with `pnpm sandcastle:image`.
+
 
 ## Running
 
@@ -31,6 +48,9 @@ The first run on a host builds the golden install at `~/.cache/sandcastle/golden
 ## When something is stuck
 
 - **"Another run is preparing the golden install".** A run stopped while it held the lock. If no other run is going, remove `~/.cache/sandcastle/golden.lock`.
+- **A preflight check failed.** The message names the check and the fix. Preflight runs first and stops the run, so nothing is left behind to clean up.
+- **"The sandbox image ... does not match".** Run `pnpm sandcastle:image`.
+- **A worktree setup that times out.** It is retried once, then the run reports the timeout. The branches are fetched before any sandbox opens, and a slow fetch fails in about 10 s (`fetch.ts`), so a slow link rarely reaches that timeout.
 - **A broken golden install.** Remove it and let the next run rebuild it:
 
   ```bash

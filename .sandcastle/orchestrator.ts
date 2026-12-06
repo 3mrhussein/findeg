@@ -11,6 +11,10 @@
 // and the reviewer and the gate run again, within the implementer's iteration
 // cap. The PR writer gets the last gate's result as facts.
 //
+// Before any of that, the preflight port checks the host (tokens, GitHub
+// credentials, the VM, the image). A failed check stops the run with no sandbox
+// started.
+//
 // This module decides; the ports act. It reads no files, environment or network,
 // so its tests drive whole runs with in-memory fakes.
 
@@ -68,14 +72,25 @@ export interface Task {
   readonly variant: string | undefined;
 }
 
+/**
+ * The host's checks, run before any sandbox starts: tokens, GitHub credentials,
+ * the VM and the sandbox image. Each returns one message per failed check; an
+ * empty list means the run can work.
+ */
+export interface Preflight {
+  check(): Promise<readonly string[]>;
+}
+
 export interface Sandboxes {
   /** Asks a model which of `types` an issue's change is, showing it the title only. */
   classifyType(title: string, types: readonly string[]): Promise<string>;
   /**
-   * Fetches the base branch on the host, so new branches fork from its tip, and
-   * brings the dependencies new sandboxes start with up to date with it.
+   * Fetches the base branch and the selected issues' branches on the host, once,
+   * before any sandbox opens: new branches fork from the base's tip, and a
+   * sandbox's worktree reuse finds its branch already fetched. Brings the
+   * dependencies new sandboxes start with up to date with the base.
    */
-  prepareBase(): Promise<void>;
+  prepareBase(branches: readonly string[]): Promise<void>;
   /** Creates the sandbox for `branch`, or reuses its worktree. */
   open(branch: string): Promise<IssueSandbox>;
   /** Pushes `branch` from the host to the same name on GitHub. */
@@ -115,6 +130,7 @@ export interface IssueSandbox {
 }
 
 export type RunRecord =
+  | { readonly kind: 'preflight'; readonly problems: readonly string[] }
   | { readonly kind: 'skip'; readonly issue: number; readonly reason: string }
   | {
       readonly kind: 'select';
@@ -174,6 +190,7 @@ export interface RunOptions {
   readonly variant?: string | undefined;
   readonly tracker: Tracker;
   readonly sandboxes: Sandboxes;
+  readonly preflight: Preflight;
   readonly runLog: RunLog;
   /** Defaults to DEFAULT_LIMITS. */
   readonly limits?: Partial<RunLimits> | undefined;
@@ -312,11 +329,21 @@ export const runSandcastle = async ({
   variant,
   tracker,
   sandboxes,
+  preflight,
   runLog,
   limits: limitOverrides,
   print = console.log,
 }: RunOptions): Promise<{ exitCode: number }> => {
   const limits = resolveLimits(limitOverrides);
+  // Before the tracker is read or any sandbox opens: a run that cannot work
+  // stops here, with every failed check printed.
+  const problems = await preflight.check();
+  if (problems.length > 0) {
+    for (const problem of problems) print(`  preflight: ${problem}`);
+    print('Preflight failed. No sandbox was started.');
+    await runLog.append({ kind: 'preflight', problems });
+    return { exitCode: 1 };
+  }
   const selected: Selected[] = [];
   let failed = 0;
   const skip = async (issue: number, reason: string) => {
@@ -423,7 +450,7 @@ export const runSandcastle = async ({
     }
   };
 
-  await sandboxes.prepareBase();
+  await sandboxes.prepareBase(selected.map((choice) => choice.branch));
 
   const settled = await settleEach(selected, limits.parallelSandboxes, work);
 

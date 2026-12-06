@@ -27,7 +27,8 @@
     "wt:rm": "node scripts/worktree.mjs remove",
     "wt:prune": "node scripts/worktree.mjs prune",
     "wt:list": "node scripts/worktree.mjs list",
-    "sandcastle": "tsx .sandcastle/main.ts"
+    "sandcastle": "tsx .sandcastle/main.ts",
+    "sandcastle:image": "tsx .sandcastle/image.ts"
   },
   "devDependencies": {
     "@ai-hero/sandcastle": "^0.19.0",
