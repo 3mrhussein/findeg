@@ -47,8 +47,10 @@ Review the code changes on branch `{{BRANCH}}` and improve code clarity, consist
 If you find improvements to make:
 
 1. Make the changes directly on this branch
-2. Run tests and type checking to ensure nothing is broken
+2. Run the tests that cover the code you changed, and only those, e.g. `pnpm --filter <package> exec vitest --run <file>`
 3. Commit describing the refinements
+
+Never run the gate: no `pnpm type-check`, `pnpm lint` or `pnpm test`, and no `turbo run`, `--affected` included. The harness runs the gate after you.
 
 If the code is already clean and well-structured, do nothing.
 

@@ -5,13 +5,17 @@
 //            chooses the work). Each issue's branch type comes from its
 //            `type:<type>` label, or from a cheap model that sees its title.
 //   Execute: per issue, in one sandbox on `<type>/<id>-sandcastle`, forked from
-//            origin/develop: the implementer works the issue; if the branch has
-//            commits, the reviewer refines them and the PR writer writes the
-//            pull request body.
+//            origin/develop, at most 2 sandboxes at once: the implementer works
+//            the issue, running only targeted checks; if the branch has commits,
+//            the reviewer refines them, then the harness runs the gate (type-check,
+//            lint and unit tests of the affected packages) with no model. A failed
+//            gate goes back to the implementer's session, then the reviewer and
+//            the gate run again, within the implementer's cap of 5 iterations.
+//            The PR writer writes the pull request body from the gate's result.
 //   Publish: per issue, on the host: push the branch under the same name and
 //            open a PR against develop (or leave the open one). Nothing is
 //            merged locally, so every issue can be accepted or rejected alone.
-// Every skip and outcome is appended to .sandcastle/logs/run-<time>.jsonl.
+// Every skip, gate and outcome is appended to .sandcastle/logs/run-<time>.jsonl.
 //
 // Usage:
 //   pnpm sandcastle
@@ -19,12 +23,39 @@
 // Work on chosen issues instead of the frontier (only the author check
 // applies), e.g. a second version of an issue to compare with its open PR:
 //   SANDCASTLE_ISSUES=493 SANDCASTLE_TYPE=feat SANDCASTLE_VARIANT=v2 pnpm sandcastle
+//
+// Limits and resources are defaults; each can be overridden for one run:
+//   SANDCASTLE_ITERATIONS        implementer iterations per issue per run (5)
+//   SANDCASTLE_PARALLEL          issue sandboxes at once (2)
+//   SANDCASTLE_CPUS              each sandbox's CPU cap (2)
+//   SANDCASTLE_MEMORY_GIB        each sandbox's memory cap, in GiB (4)
+//   SANDCASTLE_TURBO_CONCURRENCY turbo tasks at once inside a sandbox (2)
 
 import { githubTracker } from './github.ts';
 import { createHost } from './host.ts';
-import { runSandcastle, type RunMode } from './orchestrator.ts';
+import { DEFAULT_LIMITS, runSandcastle, type RunMode } from './orchestrator.ts';
 import { jsonlRunLog } from './run-log.ts';
-import { sandcastleSandboxes } from './sandboxes.ts';
+import { DEFAULT_RESOURCES, sandcastleSandboxes } from './sandboxes.ts';
+
+// A positive number from the environment, or the default when it is unset.
+const fromEnv = (name: string, fallback: number, integer = true): number => {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const value = Number(raw);
+  if (!(value > 0) || (integer && !Number.isInteger(value))) {
+    throw new Error(`${name} must be a positive ${integer ? 'integer' : 'number'}, got "${raw}"`);
+  }
+  return value;
+};
+const limits = {
+  implementerIterations: fromEnv('SANDCASTLE_ITERATIONS', DEFAULT_LIMITS.implementerIterations),
+  parallelSandboxes: fromEnv('SANDCASTLE_PARALLEL', DEFAULT_LIMITS.parallelSandboxes),
+};
+const resources = {
+  cpus: fromEnv('SANDCASTLE_CPUS', DEFAULT_RESOURCES.cpus, false),
+  memoryGiB: fromEnv('SANDCASTLE_MEMORY_GIB', DEFAULT_RESOURCES.memoryGiB),
+  turboConcurrency: fromEnv('SANDCASTLE_TURBO_CONCURRENCY', DEFAULT_RESOURCES.turboConcurrency),
+};
 
 const MANUAL_ISSUES = (process.env.SANDCASTLE_ISSUES ?? '').split(',').filter(Boolean);
 if (MANUAL_ISSUES.some((id) => !/^\d+$/.test(id))) {
@@ -51,8 +82,9 @@ const { exitCode } = await runSandcastle({
   mode,
   variant: VARIANT || undefined,
   tracker: githubTracker(host),
-  sandboxes: sandcastleSandboxes(host),
+  sandboxes: sandcastleSandboxes(host, resources),
   runLog,
+  limits,
 });
 
 console.log(exitCode === 0 ? '\nAll done.' : '\nDone, with failures (see above).');
