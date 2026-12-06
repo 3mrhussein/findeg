@@ -8,7 +8,14 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Host } from './host.ts';
-import type { CiResult, ClosingPr, ParentIssue, Tracker, TrackedIssue } from './orchestrator.ts';
+import type {
+  CiResult,
+  ClosingPr,
+  ParentIssue,
+  SubIssue,
+  Tracker,
+  TrackedIssue,
+} from './orchestrator.ts';
 
 const ISSUE_FACTS = `fragment facts on Issue {
   number
@@ -37,6 +44,14 @@ const ONE_ISSUE = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { issue(number: $number) { ...facts } }
 }
 ${ISSUE_FACTS}`;
+
+// A spec's tickets: the sub-issues it lists, with their states. One page: a spec
+// with more tickets than this is not expected.
+const SUB_ISSUES = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) { subIssues(first: 100) { nodes { number title state } } }
+  }
+}`;
 
 interface IssueNode {
   number: number;
@@ -189,6 +204,26 @@ export const githubTracker = (host: Host): Tracker => ({
       bodyFile,
       ...(draft ? ['--draft'] : []),
     ]);
+  },
+
+  subIssues: async (number) => {
+    const out = await host.run('gh', [
+      'api',
+      'graphql',
+      ...REPO_FIELDS,
+      '-F',
+      `number=${number}`,
+      '-f',
+      `query=${SUB_ISSUES}`,
+      '--jq',
+      '.data.repository.issue.subIssues.nodes',
+    ]);
+    return JSON.parse(out) as SubIssue[];
+  },
+
+  // The body is a file, as in openPr. The PR keeps its draft state.
+  updatePrBody: async (url, body) => {
+    await host.run('gh', ['pr', 'edit', url, '--body-file', writeBodyFile(body)]);
   },
 
   // A ready PR is left ready; only its body changes.
