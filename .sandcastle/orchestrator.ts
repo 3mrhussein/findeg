@@ -1,6 +1,7 @@
-// The run orchestrator: one Sandcastle run, driven through three ports.
+// The run orchestrator: one Sandcastle run, driven through four ports.
 //
-//   Tracker    GitHub: the ready-for-agent issues and their PRs.
+//   Lock       A host-wide lock: one run at a time, taken before anything else.
+//   Tracker    GitHub: the ready-for-agent issues, their PRs and their closing.
 //   Sandboxes  Sandcastle plus the host's git: agents, the gate, sandboxes and pushes.
 //   RunLog     A JSONL file: one record per decision and per gate.
 //
@@ -11,9 +12,15 @@
 // and the reviewer and the gate run again, within the implementer's iteration
 // cap. The PR writer gets the last gate's result as facts.
 //
-// Before any of that, the preflight port checks the host (tokens, GitHub
-// credentials, the VM, the image). A failed check stops the run with no sandbox
-// started.
+// A ticket is an issue whose native parent is an open spec. Its branch forks
+// from the spec branch, its gate compares with that branch, and it gets no PR.
+// Once its gate passes, a merger agent merges it into the spec branch, the
+// harness runs the gate on the spec branch (no model), and only then is the
+// spec branch pushed and the ticket closed at the merge commit. A failed merge
+// leaves the ticket open, and the next run retries it.
+//
+// Before any of that, the lock and the preflight port come first: a run that
+// cannot work stops before the tracker is read or any sandbox starts.
 //
 // This module decides; the ports act. It reads no files, environment or network,
 // so its tests drive whole runs with in-memory fakes.
@@ -25,6 +32,12 @@ import { CONVENTIONAL_COMMIT_TYPES as BRANCH_TYPES } from '../.github/scripts/po
 // ---------------------------------------------------------------------------
 // Ports
 // ---------------------------------------------------------------------------
+
+/** The native parent of an issue. An open parent is the spec this issue is a ticket of. */
+export interface ParentIssue {
+  readonly number: number;
+  readonly state: 'OPEN' | 'CLOSED';
+}
 
 /** What the tracker knows about an issue: everything the frontier rules read. */
 export interface TrackedIssue {
@@ -38,6 +51,7 @@ export interface TrackedIssue {
   readonly assignees: number;
   /** Pull requests that close this issue when merged. */
   readonly closingPrs: readonly ClosingPr[];
+  readonly parent?: ParentIssue | undefined;
 }
 
 export interface IssueAuthor {
@@ -62,6 +76,8 @@ export interface Tracker {
   openPrFor(branch: string): Promise<string | undefined>;
   /** Opens a PR and returns its URL. */
   openPr(pr: { head: string; base: string; title: string; body: string }): Promise<string>;
+  /** Closes an issue as completed, with a comment. */
+  closeIssue(number: number, comment: string): Promise<void>;
 }
 
 /** The work one sandbox does for one issue. */
@@ -70,6 +86,14 @@ export interface Task {
   readonly title: string;
   readonly branch: string;
   readonly variant: string | undefined;
+}
+
+/** A ticket merged into its spec branch by the merger. */
+export interface MergeTask {
+  readonly issue: number;
+  readonly title: string;
+  readonly ticketBranch: string;
+  readonly specBranch: string;
 }
 
 /**
@@ -81,6 +105,19 @@ export interface Preflight {
   check(): Promise<readonly string[]>;
 }
 
+/**
+ * The host-wide run lock. It is taken before the tracker is read or any branch
+ * is touched, and released when the run ends, so two runs never work the same
+ * tracker or branches at once.
+ */
+export interface RunLock {
+  acquire(): Promise<LockResult>;
+}
+
+export type LockResult =
+  | { readonly acquired: true; readonly release: () => void | Promise<void> }
+  | { readonly acquired: false; readonly message: string };
+
 export interface Sandboxes {
   /** Asks a model which of `types` an issue's change is, showing it the title only. */
   classifyType(title: string, types: readonly string[]): Promise<string>;
@@ -91,8 +128,23 @@ export interface Sandboxes {
    * dependencies new sandboxes start with up to date with the base.
    */
   prepareBase(branches: readonly string[]): Promise<void>;
-  /** Creates the sandbox for `branch`, or reuses its worktree. */
-  open(branch: string): Promise<IssueSandbox>;
+  /**
+   * Creates a spec branch from origin/develop and pushes it, unless origin has
+   * it already, then fetches it so tickets can fork from it. Call after prepareBase.
+   */
+  ensureSpecBranch(branch: string): Promise<void>;
+  /** Creates the sandbox for `branch`, forked from origin/`base`, or reuses its worktree. */
+  open(branch: string, base: string): Promise<IssueSandbox>;
+  /** Creates the merger's sandbox on the spec branch `branch`. */
+  openSpec(branch: string): Promise<MergerSandbox>;
+  /** True when every commit of `branch` is in `into`. */
+  isMerged(branch: string, into: string): Promise<boolean>;
+  /** The commit `branch` points at. */
+  commitOf(branch: string): Promise<string>;
+  /** Points local `branch` back at origin's, dropping merges that were not pushed. */
+  resetToOrigin(branch: string): Promise<void>;
+  /** Deletes local `branch`, and the worktree it is checked out in. */
+  deleteBranch(branch: string): Promise<void>;
   /** Pushes `branch` from the host to the same name on GitHub. */
   push(branch: string): Promise<void>;
 }
@@ -119,13 +171,24 @@ export interface IssueSandbox {
   implement(task: Task, maxIterations: number): Promise<AgentRun>;
   /** Resumes the implementer's last session for one iteration, with the failed gate. */
   followUp(task: Task, gate: GateResult): Promise<AgentRun>;
-  /** True when the branch has commits the base branch doesn't. */
+  /** True when the branch has commits its base branch doesn't. */
   hasWork(): Promise<boolean>;
   review(task: Task): Promise<void>;
-  /** Runs the gate inside the sandbox. A failed gate is a result, not an error. */
+  /** Runs the gate inside the sandbox, against the base it was opened on. A failed gate is a result, not an error. */
   runGate(): Promise<GateResult>;
   /** Returns the PR body the PR writer wrote from the branch and the gate's result. */
   writePrBody(task: Task, gate: GateResult): Promise<string>;
+  close(): Promise<void>;
+}
+
+/** The merger: a sandbox on a spec branch, where a ticket branch is merged in. */
+export interface MergerSandbox {
+  /** Runs the merger for at most `maxIterations`: it merges the ticket branch into the spec branch. */
+  merge(task: MergeTask, maxIterations: number): Promise<AgentRun>;
+  /** Resumes the merger's session for one iteration, with the failed after-merge gate. */
+  followUp(task: MergeTask, gate: GateResult): Promise<AgentRun>;
+  /** Runs the gate on the spec branch, compared with develop. */
+  runGate(): Promise<GateResult>;
   close(): Promise<void>;
 }
 
@@ -137,6 +200,8 @@ export type RunRecord =
       readonly issue: number;
       readonly branch: string;
       readonly typeFrom: TypeSource;
+      /** For a ticket: the spec branch it is built on and merged into. */
+      readonly specBranch?: string;
     }
   | {
       readonly kind: 'gate';
@@ -152,12 +217,26 @@ export type RunRecord =
       readonly implementerIterations: number;
     }
   | {
+      readonly kind: 'merge-gate';
+      readonly issue: number;
+      readonly specBranch: string;
+      readonly ticketBranch: string;
+      /** 1 for the first after-merge gate of the ticket in this run, then 2, 3, ... */
+      readonly pass: number;
+      readonly passed: boolean;
+      readonly command: string;
+      readonly exitCode: number;
+      readonly durationMs: number;
+      /** Merger iterations used so far for the ticket, against the cap. */
+      readonly mergerIterations: number;
+    }
+  | {
       readonly kind: 'outcome';
       readonly issue: number;
       readonly branch: string;
       readonly outcome: Outcome;
       readonly detail: string;
-      /** For a published PR: whether its last gate passed. */
+      /** For a published PR or a merged ticket: whether its gate passed. */
       readonly gatePassed?: boolean;
     };
 
@@ -178,16 +257,23 @@ export type RunMode =
 export interface RunLimits {
   /** Implementer iterations per issue per run, gate follow-ups included. */
   readonly implementerIterations: number;
+  /** Merger iterations per ticket per run, after-merge gate follow-ups included. */
+  readonly mergerIterations: number;
   /** Issue sandboxes that run at once. */
   readonly parallelSandboxes: number;
 }
 
-export const DEFAULT_LIMITS: RunLimits = { implementerIterations: 5, parallelSandboxes: 2 };
+export const DEFAULT_LIMITS: RunLimits = {
+  implementerIterations: 5,
+  mergerIterations: 3,
+  parallelSandboxes: 2,
+};
 
 export interface RunOptions {
   readonly mode: RunMode;
   /** Names an independent attempt with its own branch and PR, e.g. `v2`. */
   readonly variant?: string | undefined;
+  readonly lock: RunLock;
   readonly tracker: Tracker;
   readonly sandboxes: Sandboxes;
   readonly preflight: Preflight;
@@ -199,18 +285,30 @@ export interface RunOptions {
 }
 
 type TypeSource = 'label' | 'classifier' | 'manual';
-type Outcome = 'opened-pr' | 'updated-pr' | 'no-commits' | 'failed';
+type Outcome = 'opened-pr' | 'updated-pr' | 'merged' | 'no-commits' | 'failed';
+
+/** A spec: the branch its tickets are built on and merged into. */
+interface Spec {
+  readonly number: number;
+  readonly branch: string;
+}
 
 interface Selected {
   readonly issue: TrackedIssue;
   readonly branch: string;
+  /** Set for a ticket of an open spec. */
+  readonly spec: Spec | undefined;
 }
 
-/** What an issue's sandbox produced: the PR body and the last gate's result. */
+/** What an issue's sandbox produced: the last gate's result, and for a PR the body. */
 interface Worked {
-  readonly body: string;
   readonly gate: GateResult;
+  readonly body: string | undefined;
 }
+
+type MergeOutcome =
+  | { readonly merged: true; readonly commit: string }
+  | { readonly merged: false; readonly reason: string };
 
 /** Every Sandcastle PR targets, and every branch forks from, this branch. */
 export const BASE_BRANCH = 'develop';
@@ -274,14 +372,14 @@ const isTrusted = (author: IssueAuthor | null): boolean =>
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
+// A spec is never picked: its sub-issues are, as tickets on its spec branch.
+const SPEC_REASON = 'a spec: its sub-issues are worked as tickets';
+
 /** Why an issue is not on the frontier, or undefined when it is. */
 const frontierSkipReason = (issue: TrackedIssue): string | undefined => {
   if (!isTrusted(issue.author)) return UNTRUSTED_AUTHOR;
   if (issue.openBlockers > 0) return `blocked by ${plural(issue.openBlockers, 'open issue')}`;
-  const { total, completed } = issue.subIssues;
-  if (completed < total) {
-    return `${total - completed} of ${plural(total, 'sub-issue')} ${total - completed === 1 ? 'is' : 'are'} not completed`;
-  }
+  if (issue.subIssues.total > 0) return SPEC_REASON;
   if (issue.assignees > 0) return 'assigned';
   // Its own Sandcastle PR counts too, for now: resuming one is a later change.
   const openPr = issue.closingPrs.find((pr) => pr.state === 'OPEN');
@@ -324,17 +422,38 @@ const settleEach = async <T, R>(
   return settled;
 };
 
-export const runSandcastle = async ({
-  mode,
-  variant,
-  tracker,
-  sandboxes,
-  preflight,
-  runLog,
-  limits: limitOverrides,
-  print = console.log,
-}: RunOptions): Promise<{ exitCode: number }> => {
-  const limits = resolveLimits(limitOverrides);
+const unique = <T>(items: readonly T[]): T[] => [...new Set(items)];
+
+const reasonOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/** A spec's branch, or why its tickets cannot be worked. */
+type SpecChoice =
+  | { readonly ok: true; readonly spec: Spec | undefined }
+  | { readonly ok: false; readonly reason: string; readonly error: boolean };
+
+export const runSandcastle = async (options: RunOptions): Promise<{ exitCode: number }> => {
+  const print = options.print ?? console.log;
+  const limits = resolveLimits(options.limits);
+  // Before anything else: a second run stops here, having touched nothing.
+  const lock = await options.lock.acquire();
+  if (!lock.acquired) {
+    print(`  ${lock.message}`);
+    print('Stopped before the tracker or any branch was touched.');
+    return { exitCode: 1 };
+  }
+  try {
+    return await runLocked(options, limits, print);
+  } finally {
+    await lock.release();
+  }
+};
+
+const runLocked = async (
+  { mode, variant, tracker, sandboxes, preflight, runLog }: RunOptions,
+  limits: RunLimits,
+  print: (line: string) => void,
+): Promise<{ exitCode: number }> => {
   // Before the tracker is read or any sandbox opens: a run that cannot work
   // stops here, with every failed check printed.
   const problems = await preflight.check();
@@ -350,11 +469,67 @@ export const runSandcastle = async ({
     print(`  skip #${issue}: ${reason}`);
     await runLog.append({ kind: 'skip', issue, reason });
   };
-  const select = async (issue: TrackedIssue, type: string, typeFrom: TypeSource) => {
+  const select = async (
+    issue: TrackedIssue,
+    type: string,
+    typeFrom: TypeSource,
+    spec: Spec | undefined,
+  ) => {
     const branch = `${type}/${issue.number}-sandcastle${variant ? `-${variant}` : ''}`;
-    print(`  run  #${issue.number}: ${issue.title} → ${branch} (type from ${typeFrom})`);
-    await runLog.append({ kind: 'select', issue: issue.number, branch, typeFrom });
-    selected.push({ issue, branch });
+    const via = spec === undefined ? '' : `, ticket of #${spec.number} on ${spec.branch}`;
+    print(`  run  #${issue.number}: ${issue.title} → ${branch} (type from ${typeFrom}${via})`);
+    await runLog.append({
+      kind: 'select',
+      issue: issue.number,
+      branch,
+      typeFrom,
+      ...(spec === undefined ? {} : { specBranch: spec.branch }),
+    });
+    selected.push({ issue, branch, spec });
+  };
+
+  // A spec's branch takes its type the way an issue's does. Each spec is looked
+  // up once per run, however many of its tickets are selected.
+  const specs = new Map<number, SpecChoice>();
+  const specBranchFor = async (number: number): Promise<SpecChoice> => {
+    const spec = await tracker.issue(number);
+    if (spec === undefined)
+      return { ok: false, reason: `its spec #${number} was not found`, error: false };
+    if (!isTrusted(spec.author)) {
+      return { ok: false, reason: `its spec #${number} is ${UNTRUSTED_AUTHOR}`, error: false };
+    }
+    const type = await chooseType(spec, sandboxes);
+    if (!type.ok)
+      return { ok: false, reason: `its spec #${number}: ${type.reason}`, error: type.error };
+    return { ok: true, spec: { number, branch: `${type.type}/${number}-sandcastle` } };
+  };
+  // A ticket is an issue whose native parent is an open spec. A variant run
+  // opens PRs, which a ticket never has.
+  const specFor = async (issue: TrackedIssue): Promise<SpecChoice> => {
+    const parent = issue.parent;
+    if (parent?.state !== 'OPEN') return { ok: true, spec: undefined };
+    if (variant) {
+      return {
+        ok: false,
+        reason: 'a variant run opens PRs, and a spec ticket has no PR',
+        error: false,
+      };
+    }
+    let choice = specs.get(parent.number);
+    if (choice === undefined) {
+      choice = await specBranchFor(parent.number);
+      specs.set(parent.number, choice);
+    }
+    return choice;
+  };
+  const selectIssue = async (issue: TrackedIssue, type: string, typeFrom: TypeSource) => {
+    const spec = await specFor(issue);
+    if (!spec.ok) {
+      if (spec.error) failed++;
+      await skip(issue.number, spec.reason);
+      return;
+    }
+    await select(issue, type, typeFrom, spec.spec);
   };
 
   if (mode.kind === 'manual') {
@@ -366,7 +541,7 @@ export const runSandcastle = async ({
       const issue = await tracker.issue(number);
       if (issue === undefined) await skip(number, 'no such issue');
       else if (!isTrusted(issue.author)) await skip(number, UNTRUSTED_AUTHOR);
-      else await select(issue, mode.type, 'manual');
+      else await selectIssue(issue, mode.type, 'manual');
     }
   } else {
     const candidates = [...(await tracker.readyIssues())].sort((a, b) => a.number - b.number);
@@ -378,7 +553,7 @@ export const runSandcastle = async ({
       }
       const type = await chooseType(issue, sandboxes);
       if (type.ok) {
-        await select(issue, type.type, type.from);
+        await selectIssue(issue, type.type, type.from);
       } else {
         if (type.error) failed++;
         await skip(issue.number, type.reason);
@@ -414,11 +589,12 @@ export const runSandcastle = async ({
   };
 
   // Implement, then review and gate until the gate passes or the implementer's
-  // iterations run out. Undefined when the branch has no commits.
-  const work = async ({ issue, branch }: Selected): Promise<Worked | undefined> => {
+  // iterations run out. Undefined when the branch has no commits. A ticket is
+  // gated against its spec branch and gets no PR body.
+  const work = async ({ issue, branch, spec }: Selected): Promise<Worked | undefined> => {
     const task: Task = { issue: issue.number, title: issue.title, branch, variant };
     const cap = limits.implementerIterations;
-    const sandbox = await sandboxes.open(branch);
+    const sandbox = await sandboxes.open(branch, spec?.branch ?? BASE_BRANCH);
     try {
       let iterations = (await sandbox.implement(task, cap)).iterations;
       if (!(await sandbox.hasWork())) return undefined;
@@ -441,7 +617,10 @@ export const runSandcastle = async ({
           implementerIterations: iterations,
         });
         if (passed || iterations >= cap) {
-          return { body: await sandbox.writePrBody(task, gate), gate };
+          return {
+            gate,
+            body: spec === undefined ? await sandbox.writePrBody(task, gate) : undefined,
+          };
         }
         iterations += (await sandbox.followUp(task, gate)).iterations;
       }
@@ -450,12 +629,122 @@ export const runSandcastle = async ({
     }
   };
 
-  await sandboxes.prepareBase(selected.map((choice) => choice.branch));
+  // The merger merges a ticket into its spec branch, then the after-merge gate
+  // runs on that branch; a failed gate goes back to the merger. Returns the
+  // spec branch's commit once the gate passes.
+  const mergeAfterGate = async (task: MergeTask): Promise<string> => {
+    const merger = await sandboxes.openSpec(task.specBranch);
+    try {
+      const cap = limits.mergerIterations;
+      let iterations = (await merger.merge(task, cap)).iterations;
+      if (!(await sandboxes.isMerged(task.ticketBranch, task.specBranch))) {
+        throw new Error(`the merger did not merge ${task.ticketBranch} into ${task.specBranch}`);
+      }
+      for (let pass = 1; ; pass++) {
+        const gate = await merger.runGate();
+        const { command, exitCode, durationMs, passed } = gate;
+        print(
+          `  merge #${task.issue} pass ${pass}: ${passed ? 'passed' : `failed (exit ${exitCode})`}, ${iterations}/${cap} merger iterations`,
+        );
+        await runLog.append({
+          kind: 'merge-gate',
+          issue: task.issue,
+          specBranch: task.specBranch,
+          ticketBranch: task.ticketBranch,
+          pass,
+          passed,
+          command,
+          exitCode,
+          durationMs,
+          mergerIterations: iterations,
+        });
+        if (passed) return await sandboxes.commitOf(task.specBranch);
+        if (iterations >= cap) {
+          throw new Error(
+            `the after-merge gate still failed (exit ${exitCode}) at the merger's cap of ${cap} iterations`,
+          );
+        }
+        iterations += (await merger.followUp(task, gate)).iterations;
+      }
+    } finally {
+      await merger.close();
+    }
+  };
+
+  // Merges a ticket whose gate passed into its spec branch, pushes the spec
+  // branch, closes the ticket at the merge commit and deletes the ticket branch.
+  // A failure before the push resets the spec branch, so nothing unpublished
+  // stays behind; the ticket stays open for the next run.
+  const mergeTicket = async (
+    { issue, branch }: Selected,
+    spec: Spec,
+    gate: GateResult,
+  ): Promise<MergeOutcome> => {
+    if (!gate.passed) {
+      return {
+        merged: false,
+        reason: `its gate failed (exit ${gate.exitCode}), so it was not merged into ${spec.branch}`,
+      };
+    }
+    const undoMerge = async () => {
+      try {
+        await sandboxes.resetToOrigin(spec.branch);
+      } catch (error) {
+        print(`  could not reset ${spec.branch}: ${reasonOf(error)}`);
+      }
+    };
+    const task: MergeTask = {
+      issue: issue.number,
+      title: issue.title,
+      ticketBranch: branch,
+      specBranch: spec.branch,
+    };
+    let commit: string;
+    try {
+      commit = await mergeAfterGate(task);
+    } catch (error) {
+      await undoMerge();
+      return { merged: false, reason: `merge into ${spec.branch} failed: ${reasonOf(error)}` };
+    }
+    try {
+      await sandboxes.push(spec.branch);
+    } catch (error) {
+      await undoMerge();
+      return { merged: false, reason: `pushing ${spec.branch} failed: ${reasonOf(error)}` };
+    }
+    try {
+      await tracker.closeIssue(issue.number, `Merged into ${spec.branch} at ${commit}.`);
+    } catch (error) {
+      return {
+        merged: false,
+        reason: `merged into ${spec.branch} at ${commit} and pushed, but closing the issue failed: ${reasonOf(error)}`,
+      };
+    }
+    try {
+      await sandboxes.deleteBranch(branch);
+    } catch (error) {
+      print(`  could not delete ${branch}: ${reasonOf(error)}`);
+    }
+    return { merged: true, commit };
+  };
+
+  // Every branch the run works on, and each spec branch's one-time setup. A
+  // spec branch is created from origin/develop, once, before any ticket forks.
+  const branches = unique(
+    selected.flatMap(({ branch, spec }) => (spec === undefined ? [branch] : [branch, spec.branch])),
+  );
+  const specBranches = unique(
+    selected.flatMap(({ spec }) => (spec === undefined ? [] : [spec.branch])),
+  );
+  await sandboxes.prepareBase(branches);
+  for (const specBranch of specBranches) await sandboxes.ensureSpecBranch(specBranch);
 
   const settled = await settleEach(selected, limits.parallelSandboxes, work);
 
-  // Publishing is sequential, in issue order, so every run writes the same way.
-  for (const [i, { issue, branch }] of selected.entries()) {
+  // Publishing is sequential, in issue order, so every run writes the same way,
+  // and each spec's tickets merge one at a time.
+  for (const [i, selection] of selected.entries()) {
+    const { issue, branch, spec } = selection;
     const settledIssue = settled[i];
     // A PR whose gate still fails is published, so the work is visible, but the
     // run fails.
@@ -479,12 +768,18 @@ export const runSandcastle = async ({
       continue;
     }
     if (settledIssue.value === undefined) {
-      await record('no-commits', `nothing ahead of ${BASE_BRANCH}`);
+      await record('no-commits', `nothing ahead of ${spec?.branch ?? BASE_BRANCH}`);
       continue;
     }
     const { body, gate } = settledIssue.value;
+    if (spec !== undefined) {
+      const merge = await mergeTicket(selection, spec, gate);
+      if (merge.merged) await record('merged', `${spec.branch} at ${merge.commit}`, gate.passed);
+      else await record('failed', merge.reason, gate.passed);
+      continue;
+    }
     try {
-      const published = await publish(issue, branch, body);
+      const published = await publish(issue, branch, body ?? '');
       await record(published.outcome, published.url, gate.passed);
     } catch (error) {
       await record('failed', `publish failed: ${String(error)}`);

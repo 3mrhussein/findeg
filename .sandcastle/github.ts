@@ -8,7 +8,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Host } from './host.ts';
-import type { ClosingPr, Tracker, TrackedIssue } from './orchestrator.ts';
+import type { ClosingPr, ParentIssue, Tracker, TrackedIssue } from './orchestrator.ts';
 
 const ISSUE_FACTS = `fragment facts on Issue {
   number
@@ -20,6 +20,7 @@ const ISSUE_FACTS = `fragment facts on Issue {
   subIssuesSummary { total completed }
   assignees { totalCount }
   closedByPullRequestsReferences(first: 20) { nodes { number state headRefName } }
+  parent { number state }
 }`;
 
 const READY_ISSUES = `query($owner: String!, $name: String!, $endCursor: String) {
@@ -49,6 +50,7 @@ interface IssueNode {
   closedByPullRequestsReferences: {
     nodes: { number: number; state: ClosingPr['state']; headRefName: string }[];
   };
+  parent: { number: number; state: ParentIssue['state'] } | null;
 }
 
 const toTrackedIssue = (node: IssueNode): TrackedIssue => ({
@@ -68,6 +70,7 @@ const toTrackedIssue = (node: IssueNode): TrackedIssue => ({
     state: pr.state,
     head: pr.headRefName,
   })),
+  parent: node.parent ? { number: node.parent.number, state: node.parent.state } : undefined,
 });
 
 // `gh` fills {owner} and {repo} from the checkout's remote.
@@ -125,6 +128,20 @@ export const githubTracker = (host: Host): Tracker => ({
       '.[0].url // ""',
     ]);
     return url || undefined;
+  },
+
+  // Closed as completed, once its work is in the spec branch. The comment is an
+  // argument, not part of a shell command.
+  closeIssue: async (number, comment) => {
+    await host.run('gh', [
+      'issue',
+      'close',
+      String(number),
+      '--reason',
+      'completed',
+      '--comment',
+      comment,
+    ]);
   },
 
   // The body is passed as a file, never interpolated into a command.

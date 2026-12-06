@@ -13,6 +13,8 @@ import {
   BASE_BRANCH,
   type GateResult,
   type IssueSandbox,
+  type MergeTask,
+  type MergerSandbox,
   type Sandboxes,
   type Task,
 } from './orchestrator.ts';
@@ -42,6 +44,9 @@ const AGENTS = {
   implementer: agent('claude-haiku-5-5', { maxTurns: 150, maxBudgetUsd: 5 }),
   // Reviewers read one diff each and are the quality gate for Haiku's work.
   reviewer: agent('claude-sonnet-5-5', { maxTurns: 80, maxBudgetUsd: 5 }, { effort: 'high' }),
+  // The merger merges one reviewed ticket into its spec branch and resolves any
+  // conflict, which takes judgment across two branches' intent.
+  merger: agent('claude-sonnet-5-5', { maxTurns: 80, maxBudgetUsd: 3 }, { effort: 'high' }),
   // The PR writer summarises one reviewed branch and the gate's result. It
   // runs no checks, so it needs few turns.
   prWriter: agent('claude-sonnet-5-5', { maxTurns: 30, maxBudgetUsd: 1 }),
@@ -99,9 +104,10 @@ const cappedSandbox = (resources: SandboxResources) =>
 // - TURBO_CACHE_DIR: the persistent cache above. It must be absolute: the
 //   worktree's .git points at the host repo path, so turbo resolved a relative
 //   cache under /Users/... and failed with an IO error.
-// - TURBO_SCM_BASE: `turbo run <task> --affected` compares with develop.
+// - TURBO_SCM_BASE: `turbo run <task> --affected` compares with the sandbox's
+//   base: a ticket's spec branch, or develop.
 // - TURBO_CONCURRENCY, NODE_OPTIONS, VITEST_MAX_WORKERS: checks fit the cap.
-const installSandbox = (resources: SandboxResources) =>
+const installSandbox = (resources: SandboxResources, base: string) =>
   docker({
     runArgs: HARDENING_RUN_ARGS,
     cpus: resources.cpus,
@@ -111,7 +117,7 @@ const installSandbox = (resources: SandboxResources) =>
       pnpm_config_store_dir: PNPM_STORE_SANDBOX,
       CI: 'true',
       TURBO_CACHE_DIR: TURBO_CACHE_SANDBOX,
-      TURBO_SCM_BASE: `origin/${BASE_BRANCH}`,
+      TURBO_SCM_BASE: `origin/${base}`,
       TURBO_CONCURRENCY: String(resources.turboConcurrency),
       NODE_OPTIONS: `--max-old-space-size=${nodeHeapMiB(resources)}`,
       VITEST_MAX_WORKERS: '1',
@@ -119,10 +125,12 @@ const installSandbox = (resources: SandboxResources) =>
   });
 
 // The gate: type-check, lint (no fixes) and unit tests of the packages affected
-// against develop, run by the harness with no model. Only failing tasks' logs
-// are printed. The env above already sets TURBO_SCM_BASE; the command names it
-// so the PR's Evidence shows exactly what ran.
-const GATE_COMMAND = `TURBO_SCM_BASE=origin/${BASE_BRANCH} pnpm exec turbo run type-check lint test --affected --output-logs=errors-only`;
+// against a base, run by the harness with no model. Only failing tasks' logs are
+// printed. A ticket's gate compares with its spec branch. The after-merge gate
+// compares with develop, so it covers everything the spec branch changes. The
+// command names the base, so the PR's Evidence shows exactly what ran.
+const gateCommand = (base: string): string =>
+  `TURBO_SCM_BASE=origin/${base} pnpm exec turbo run type-check lint test --affected --output-logs=errors-only`;
 
 // The end of the gate's output is enough to see what failed, and keeps the
 // follow-up prompt and the PR writer's arguments small.
@@ -142,18 +150,37 @@ const minutesAndSeconds = (ms: number): string => {
   return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 };
 
-// The follow-up for a failed gate, filled in here rather than by Sandcastle:
+// Fills `{{KEY}}` placeholders. Replacer functions, not strings: a string
+// replacement reads `$&`, `$'` and `$$` in a value as patterns.
+const fillPrompt = (template: string, values: Readonly<Record<string, string>>): string =>
+  Object.entries(values).reduce(
+    (text, [key, value]) => text.replaceAll(`{{${key}}}`, () => value),
+    template,
+  );
+
+// The follow-ups for a failed gate, filled in here rather than by Sandcastle:
 // a resumed session's prompt is inline and takes no prompt arguments.
 const GATE_FIX_PROMPT = readFileSync('./.sandcastle/gate-fix-prompt.md', 'utf8');
+const MERGE_FIX_PROMPT = readFileSync('./.sandcastle/merge-fix-prompt.md', 'utf8');
 
-// Replacer functions, not strings: a string replacement reads `$&`, `$'` and
-// `$$` in the gate's output as patterns.
 const gateFixPrompt = (task: Task, gate: GateResult): string =>
-  GATE_FIX_PROMPT.replaceAll('{{TASK_ID}}', () => String(task.issue))
-    .replaceAll('{{BRANCH}}', () => task.branch)
-    .replaceAll('{{GATE_COMMAND}}', () => gate.command)
-    .replaceAll('{{GATE_EXIT_CODE}}', () => String(gate.exitCode))
-    .replaceAll('{{GATE_OUTPUT}}', () => factSafe(gate.output));
+  fillPrompt(GATE_FIX_PROMPT, {
+    TASK_ID: String(task.issue),
+    BRANCH: task.branch,
+    GATE_COMMAND: gate.command,
+    GATE_EXIT_CODE: String(gate.exitCode),
+    GATE_OUTPUT: factSafe(gate.output),
+  });
+
+const mergeFixPrompt = (task: MergeTask, gate: GateResult): string =>
+  fillPrompt(MERGE_FIX_PROMPT, {
+    TASK_ID: String(task.issue),
+    TICKET_BRANCH: task.ticketBranch,
+    SPEC_BRANCH: task.specBranch,
+    GATE_COMMAND: gate.command,
+    GATE_EXIT_CODE: String(gate.exitCode),
+    GATE_OUTPUT: factSafe(gate.output),
+  });
 
 // Hooks only for worktree sandboxes. The type classifier bind-mounts the real
 // checkout (no branch), so a `pnpm install` there would rewrite the host's
@@ -187,6 +214,37 @@ const copyToWorktree: string[] = [];
 // {{placeholder}}) into a prompt.
 const promptSafe = (text: string): string => text.replace(/[`{}]/g, "'");
 
+/** A worktree sandbox, as Sandcastle creates it. */
+type WorktreeSandbox = Awaited<ReturnType<typeof sandcastle.createSandbox>>;
+
+/** The path of the worktree `branch` is checked out in, from `git worktree list --porcelain`. */
+const worktreeOf = (listing: string, branch: string): string | undefined => {
+  for (const block of listing.split('\n\n')) {
+    const lines = block.split('\n');
+    if (lines.includes(`branch refs/heads/${branch}`)) {
+      return lines.find((line) => line.startsWith('worktree '))?.slice('worktree '.length);
+    }
+  }
+  return undefined;
+};
+
+// Runs the gate in a sandbox, against `base`. A non-zero exit is a failed gate,
+// which the orchestrator acts on; only a sandbox error throws.
+const runGateIn = async (sandbox: WorktreeSandbox, base: string): Promise<GateResult> => {
+  const command = gateCommand(base);
+  const started = Date.now();
+  // 2>&1: one stream in the order it was written, so the tail keeps the
+  // failing tasks' logs rather than whichever stream came last.
+  const { exitCode, stdout, stderr } = await sandbox.exec(`${command} 2>&1`);
+  return {
+    passed: exitCode === 0,
+    command,
+    exitCode,
+    output: tail([stdout, stderr].filter(Boolean).join('\n').trim(), GATE_OUTPUT_TAIL_CHARS),
+    durationMs: Date.now() - started,
+  };
+};
+
 export const sandcastleSandboxes = (
   host: Host,
   resources: SandboxResources = DEFAULT_RESOURCES,
@@ -195,14 +253,14 @@ export const sandcastleSandboxes = (
   // The golden clone command, set by prepareBase before any sandbox opens.
   let clone: string | undefined;
 
-  // True when `branch` has commits origin/develop doesn't. Asked of git rather
-  // than of this run's `commits`: a branch an earlier run advanced but never
-  // published gets no new commits when its issue comes round again.
-  // A missing branch reads as no commits; a changed host still stops the run.
-  const isAheadOfBase = async (branch: string): Promise<boolean> => {
+  // True when `branch` has commits its base doesn't. Asked of git rather than of
+  // this run's `commits`: a branch an earlier run advanced but never published
+  // gets no new commits when its issue comes round again. A missing branch reads
+  // as no commits; a changed host still stops the run.
+  const isAheadOf = async (branch: string, base: string): Promise<boolean> => {
     host.assertUnchanged();
     const count = await host
-      .run('git', ['rev-list', '--count', `origin/${BASE_BRANCH}..${branch}`])
+      .run('git', ['rev-list', '--count', `origin/${base}..${branch}`])
       .catch(() => '0');
     return Number(count) > 0;
   };
@@ -210,12 +268,12 @@ export const sandcastleSandboxes = (
   // Sandcastle runs git on the host to create a worktree, under a fixed 30 s
   // limit. The host's fetches run first and fail fast on a slow link (fetch.ts),
   // and a worktree setup that still times out is retried once (retry.ts).
-  const createSandboxWithRetry = async (branch: string) => {
+  const createSandboxWithRetry = async (branch: string, base: string): Promise<WorktreeSandbox> => {
     if (clone === undefined) throw new Error('prepareBase must run before a sandbox opens.');
     const options = {
       branch,
-      baseBranch: `origin/${BASE_BRANCH}`,
-      sandbox: installSandbox(resources),
+      baseBranch: `origin/${base}`,
+      sandbox: installSandbox(resources, base),
       hooks: issueHooks(clone),
       copyToWorktree,
     };
@@ -229,10 +287,7 @@ export const sandcastleSandboxes = (
     );
   };
 
-  const issueSandbox = (
-    sandbox: Awaited<ReturnType<typeof sandcastle.createSandbox>>,
-    branch: string,
-  ): IssueSandbox => {
+  const issueSandbox = (sandbox: WorktreeSandbox, branch: string, base: string): IssueSandbox => {
     // The implementer's latest run: a failed gate resumes its session.
     let implementer: sandcastle.SandboxRunResult | undefined;
     return {
@@ -259,31 +314,17 @@ export const sandcastleSandboxes = (
         });
         return { iterations: implementer.iterations.length };
       },
-      hasWork: () => isAheadOfBase(branch),
+      hasWork: () => isAheadOf(branch, base),
       review: async (task: Task) => {
         await sandbox.run({
           name: 'reviewer',
           maxIterations: 1,
           agent: AGENTS.reviewer,
           promptFile: './.sandcastle/review-prompt.md',
-          promptArgs: { BRANCH: task.branch, BASE: `origin/${BASE_BRANCH}` },
+          promptArgs: { BRANCH: task.branch, BASE: `origin/${base}` },
         });
       },
-      // A plain command in the sandbox, with no model. A non-zero exit is a
-      // failed gate, which the orchestrator feeds back; only a sandbox error throws.
-      runGate: async () => {
-        const started = Date.now();
-        // 2>&1: one stream in the order it was written, so the tail keeps the
-        // failing tasks' logs rather than whichever stream came last.
-        const { exitCode, stdout, stderr } = await sandbox.exec(`${GATE_COMMAND} 2>&1`);
-        return {
-          passed: exitCode === 0,
-          command: GATE_COMMAND,
-          exitCode,
-          output: tail([stdout, stderr].filter(Boolean).join('\n').trim(), GATE_OUTPUT_TAIL_CHARS),
-          durationMs: Date.now() - started,
-        };
-      },
+      runGate: () => runGateIn(sandbox, base),
       writePrBody: async (task: Task, gate: GateResult) => {
         const pr = await sandbox.run({
           name: 'pr-writer',
@@ -293,7 +334,7 @@ export const sandcastleSandboxes = (
           promptArgs: {
             TASK_ID: String(task.issue),
             BRANCH: task.branch,
-            BASE: `origin/${BASE_BRANCH}`,
+            BASE: `origin/${base}`,
             VARIANT_NOTE: task.variant
               ? `This is the "${task.variant}" version of #${task.issue}: an independent attempt to compare with any other open PR for the same issue. Say so at the top of the Summary.`
               : '',
@@ -310,6 +351,42 @@ export const sandcastleSandboxes = (
         if (!body?.trim()) throw new Error('PR writer emitted no <pr-body> block');
         return body;
       },
+      close: async () => {
+        await sandbox.close();
+      },
+    };
+  };
+
+  // The merger's sandbox: on the spec branch, where the ticket branch is merged in.
+  const mergerSandbox = (sandbox: WorktreeSandbox, specBranch: string): MergerSandbox => {
+    // The merger's latest run: a failed after-merge gate resumes its session.
+    let merger: sandcastle.SandboxRunResult | undefined;
+    return {
+      merge: async (task: MergeTask, maxIterations: number) => {
+        merger = await sandbox.run({
+          name: 'merger',
+          maxIterations,
+          agent: AGENTS.merger,
+          promptFile: './.sandcastle/merge-prompt.md',
+          promptArgs: {
+            TASK_ID: String(task.issue),
+            TICKET_BRANCH: task.ticketBranch,
+            SPEC_BRANCH: task.specBranch,
+            ISSUE_TITLE: promptSafe(task.title),
+          },
+        });
+        return { iterations: merger.iterations.length };
+      },
+      followUp: async (task: MergeTask, gate: GateResult) => {
+        if (merger?.resume === undefined) {
+          throw new Error(`The merger's session for ${specBranch} cannot be resumed.`);
+        }
+        merger = await merger.resume(mergeFixPrompt(task, gate), {
+          name: 'merger (after-merge gate follow-up)',
+        });
+        return { iterations: merger.iterations.length };
+      },
+      runGate: () => runGateIn(sandbox, BASE_BRANCH),
       close: async () => {
         await sandbox.close();
       },
@@ -343,7 +420,68 @@ export const sandcastleSandboxes = (
       });
     },
 
-    open: async (branch) => issueSandbox(await createSandboxWithRetry(branch), branch),
+    // Creates the spec branch from origin/develop and pushes it, unless origin
+    // has it. Its tickets then fork from origin/<branch>, fetched here.
+    ensureSpecBranch: async (branch) => {
+      host.assertUnchanged();
+      const listed = await host.run('git', [
+        'ls-remote',
+        '--heads',
+        'origin',
+        `refs/heads/${branch}`,
+      ]);
+      if (listed === '') {
+        await host.run('git', [
+          '-c',
+          'core.hooksPath=/dev/null',
+          'push',
+          '--no-verify',
+          'origin',
+          `refs/remotes/origin/${BASE_BRANCH}:refs/heads/${branch}`,
+        ]);
+        console.log(`  created spec branch ${branch} from origin/${BASE_BRANCH}`);
+      }
+      await host.run('git', ['fetch', 'origin', branch]);
+    },
+
+    open: async (branch, base) =>
+      issueSandbox(await createSandboxWithRetry(branch, base), branch, base),
+
+    openSpec: async (branch) =>
+      mergerSandbox(await createSandboxWithRetry(branch, BASE_BRANCH), branch),
+
+    isMerged: async (branch, into) => {
+      host.assertUnchanged();
+      // Commits of `branch` that `into` lacks: none once the branch is merged.
+      const missing = await host.run('git', ['rev-list', '--count', branch, `^${into}`]);
+      return Number(missing) === 0;
+    },
+
+    commitOf: async (branch) => {
+      host.assertUnchanged();
+      return host.run('git', ['rev-parse', `refs/heads/${branch}`]);
+    },
+
+    resetToOrigin: async (branch) => {
+      host.assertUnchanged();
+      await host.run('git', [
+        'update-ref',
+        `refs/heads/${branch}`,
+        `refs/remotes/origin/${branch}`,
+      ]);
+    },
+
+    deleteBranch: async (branch) => {
+      host.assertUnchanged();
+      const worktree = worktreeOf(
+        await host.run('git', ['worktree', 'list', '--porcelain']),
+        branch,
+      );
+      if (worktree !== undefined) {
+        await host.run('git', ['worktree', 'remove', '--force', worktree]);
+      }
+      await host.run('git', ['branch', '-D', branch]);
+    },
 
     // Hooks are off: an agent must never be able to run code on the host via git.
     push: async (branch) => {
