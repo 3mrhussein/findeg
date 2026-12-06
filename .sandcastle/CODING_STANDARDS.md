@@ -17,3 +17,4 @@ summary and those files disagree, the root files win.
 - Tests: implementation directories need executable tests in `__tests__/`; Vitest coverage of 80% per implementation file (lines, statements, functions, branches); `constants.ts` and `types.ts` are excluded.
 - Next.js: the server/client boundary is Next.js's job. Never add `server-only` or bundler workarounds in `backend`, `db` or `packages/*`; read the bundled Next.js docs (see `AGENTS.md`) before Next.js-specific changes.
 - Verify with `pnpm type-check`, `pnpm lint` and `pnpm test`.
+- Prefer small, reviewable changes: one concern per commit.
