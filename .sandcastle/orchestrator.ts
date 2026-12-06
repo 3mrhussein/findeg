@@ -71,8 +71,11 @@ export interface Task {
 export interface Sandboxes {
   /** Asks a model which of `types` an issue's change is, showing it the title only. */
   classifyType(title: string, types: readonly string[]): Promise<string>;
-  /** Fetches the base branch on the host, so new branches fork from its tip. */
-  fetchBase(): Promise<void>;
+  /**
+   * Fetches the base branch on the host, so new branches fork from its tip, and
+   * brings the dependencies new sandboxes start with up to date with it.
+   */
+  prepareBase(): Promise<void>;
   /** Creates the sandbox for `branch`, or reuses its worktree. */
   open(branch: string): Promise<IssueSandbox>;
   /** Pushes `branch` from the host to the same name on GitHub. */
@@ -420,7 +423,7 @@ export const runSandcastle = async ({
     }
   };
 
-  await sandboxes.fetchBase();
+  await sandboxes.prepareBase();
 
   const settled = await settleEach(selected, limits.parallelSandboxes, work);
 

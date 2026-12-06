@@ -2,10 +2,10 @@
 // here, behind the port; the orchestrator only says which role runs when.
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import * as sandcastle from '@ai-hero/sandcastle';
-import { docker } from '@ai-hero/sandcastle/sandboxes/docker';
+import { defaultImageName, docker } from '@ai-hero/sandcastle/sandboxes/docker';
+import { CACHE_HOST, HARDENING_RUN_ARGS, PNPM_STORE_SANDBOX, prepareGolden } from './golden.ts';
 import type { Host } from './host.ts';
 import {
   BASE_BRANCH,
@@ -65,29 +65,19 @@ export const DEFAULT_RESOURCES: SandboxResources = { cpus: 2, memoryGiB: 4, turb
 const nodeHeapMiB = ({ memoryGiB, turboConcurrency }: SandboxResources): number =>
   Math.floor((memoryGiB * 1024 * 0.75) / turboConcurrency);
 
-// Every install sandbox shares one pnpm store on the host (PNPM_STORE_HOST),
-// so packages download once and later installs reuse them. Without it, each
-// sandbox downloaded ~1,200 packages from scratch, and parallel sandboxes
-// timed out on the registry (pnpm error 23, "aborted due to timeout"). pnpm's
-// store is safe for concurrent installs. Lower network concurrency, a longer
-// fetch timeout and more retries cover the first, cold run.
-const PNPM_STORE_HOST = join(homedir(), '.cache', 'sandcastle', 'pnpm-store');
-const PNPM_STORE_SANDBOX = '/home/agent/.pnpm-store';
+// Dependencies come from the golden install (golden.ts, ADR-0021): each new
+// worktree gets a clone of its Linux node_modules, so a sandbox needs neither
+// the registry nor a pnpm store. Only the golden install's prepare container
+// mounts the host's store.
 
 // turbo's cache persists on the host and is shared by every sandbox, so an
 // unchanged package hits the cache in a later sandbox or run. Entries are keyed
 // by content hash, and every worktree is mounted at the same sandbox path.
-// Trust: agents can write to it, as to the shared pnpm store, so a gate that
+// Trust: agents can write to it, so a gate that
 // replays the cache is evidence, not proof. CI, on a clean runner, is the
 // authoritative gate.
-const TURBO_CACHE_HOST = join(homedir(), '.cache', 'sandcastle', 'turbo-cache');
+const TURBO_CACHE_HOST = join(CACHE_HOST, 'turbo-cache');
 const TURBO_CACHE_SANDBOX = '/home/agent/.cache/turbo';
-
-// Sandcastle 0.19 runArgs. --init: an init process is PID 1, so the image's
-// `sleep infinity` receives signals and the container stops at once instead
-// of after Docker's 10 s grace period. no-new-privileges: no process can gain
-// privileges (setuid, file capabilities).
-const HARDENING_RUN_ARGS = ['--init', '--security-opt', 'no-new-privileges'];
 
 // The type classifier's sandbox: capped like the others, with nothing mounted.
 const cappedSandbox = (resources: SandboxResources) =>
@@ -98,8 +88,11 @@ const cappedSandbox = (resources: SandboxResources) =>
   });
 
 // The env applies to the agent's own commands too, not only the hook and the gate:
-// - pnpm_config_store_dir: an agent's own `pnpm install` uses the shared store.
-//   Without it pnpm put a store inside the worktree (.pnpm-store/).
+// - pnpm_config_store_dir: the store path the golden install recorded in
+//   node_modules/.modules.yaml. pnpm refuses a node_modules made with another
+//   store path, and without it put a store inside the worktree (.pnpm-store/).
+//   No store is mounted there: an agent's own `pnpm add` downloads into the
+//   container.
 // - CI: pnpm otherwise stops on a no-TTY "purge modules?" prompt.
 // - TURBO_CACHE_DIR: the persistent cache above. It must be absolute: the
 //   worktree's .git points at the host repo path, so turbo resolved a relative
@@ -111,10 +104,7 @@ const installSandbox = (resources: SandboxResources) =>
     runArgs: HARDENING_RUN_ARGS,
     cpus: resources.cpus,
     memory: `${resources.memoryGiB}g`,
-    mounts: [
-      { hostPath: PNPM_STORE_HOST, sandboxPath: PNPM_STORE_SANDBOX },
-      { hostPath: TURBO_CACHE_HOST, sandboxPath: TURBO_CACHE_SANDBOX },
-    ],
+    mounts: [{ hostPath: TURBO_CACHE_HOST, sandboxPath: TURBO_CACHE_SANDBOX }],
     env: {
       pnpm_config_store_dir: PNPM_STORE_SANDBOX,
       CI: 'true',
@@ -163,29 +153,31 @@ const gateFixPrompt = (task: Task, gate: GateResult): string =>
     .replaceAll('{{GATE_EXIT_CODE}}', () => String(gate.exitCode))
     .replaceAll('{{GATE_OUTPUT}}', () => factSafe(gate.output));
 
-// Install hooks only for worktree sandboxes. The type classifier bind-mounts
-// the real checkout (no branch), so a `pnpm install` there would rewrite the
-// host's node_modules with Linux binaries.
-const installHooks = {
+// Hooks only for worktree sandboxes. The type classifier bind-mounts the real
+// checkout (no branch), so a `pnpm install` there would rewrite the host's
+// node_modules with Linux binaries.
+// - On the host, once the worktree exists: clone the golden install's
+//   node_modules into it (`clone`, from prepareGolden). A reused worktree keeps
+//   its own.
+// - In the sandbox: an offline, frozen-lockfile install only confirms the
+//   clone, in seconds. A branch whose lockfile differs from develop's fails
+//   offline and falls back to an online install. That fallback has no shared
+//   store, so a longer fetch timeout and more retries cover a slow registry.
+const issueHooks = (clone: string) => ({
+  host: { onWorktreeReady: [{ command: clone, timeoutMs: 300_000 }] },
   sandbox: {
     onSandboxReady: [
       {
-        command: [
-          'pnpm install --frozen-lockfile',
-          `--store-dir ${PNPM_STORE_SANDBOX}`,
-          '--network-concurrency 8',
-          '--fetch-timeout 300000',
-          '--fetch-retries 5',
-        ].join(' '),
+        command:
+          'pnpm install --offline --frozen-lockfile || pnpm install --frozen-lockfile --fetch-timeout 300000 --fetch-retries 5',
         timeoutMs: 1_200_000,
       },
     ],
   },
-};
+});
 
-// Nothing is copied from the host: copying the monorepo's node_modules
-// exceeded the 60 s copy timeout, and its macOS binaries are useless in the
-// Linux container anyway. The install hook above does a clean Linux install.
+// Nothing is copied from the host checkout: its node_modules holds macOS
+// binaries. The host onWorktreeReady hook clones the golden install instead.
 const copyToWorktree: string[] = [];
 
 // Prompt arguments are substituted before Sandcastle runs the prompt's
@@ -197,8 +189,9 @@ export const sandcastleSandboxes = (
   host: Host,
   resources: SandboxResources = DEFAULT_RESOURCES,
 ): Sandboxes => {
-  mkdirSync(PNPM_STORE_HOST, { recursive: true });
   mkdirSync(TURBO_CACHE_HOST, { recursive: true });
+  // The golden clone command, set by prepareBase before any sandbox opens.
+  let clone: string | undefined;
 
   // True when `branch` has commits origin/develop doesn't. Asked of git rather
   // than of this run's `commits`: a branch an earlier run advanced but never
@@ -229,11 +222,12 @@ export const sandcastleSandboxes = (
   // Worktree setup can still hit the 30 s limit on a slow link; try once more.
   // Sandcastle runs git on the host here, so the host is checked first.
   const createSandboxWithRetry = async (branch: string) => {
+    if (clone === undefined) throw new Error('prepareBase must run before a sandbox opens.');
     const options = {
       branch,
       baseBranch: `origin/${BASE_BRANCH}`,
       sandbox: installSandbox(resources),
-      hooks: installHooks,
+      hooks: issueHooks(clone),
       copyToWorktree,
     };
     host.assertUnchanged();
@@ -350,9 +344,15 @@ export const sandcastleSandboxes = (
       return result.output;
     },
 
-    // New branches fork from the latest develop, not from the current branch.
-    fetchBase: async () => {
+    // New branches fork from the latest develop, not from the current branch,
+    // and start from the golden install of that same commit. The prepare
+    // container uses the sandbox image, which Sandcastle names after this checkout.
+    prepareBase: async () => {
       await host.run('git', ['fetch', 'origin', BASE_BRANCH]);
+      clone = await prepareGolden(host, {
+        image: defaultImageName(process.cwd()),
+        ...resources,
+      });
     },
 
     open: async (branch) => {

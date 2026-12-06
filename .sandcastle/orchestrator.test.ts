@@ -85,7 +85,7 @@ const fakeSandboxes = ({
       if (answer === undefined) throw new Error(`no scripted answer for "${title}"`);
       return answer;
     },
-    fetchBase: async () => {},
+    prepareBase: async () => {},
     open: async (branch) => {
       ran.push(branch);
       open++;
