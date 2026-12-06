@@ -14,15 +14,19 @@
 //            Linux node_modules (ADR-0021).
 //   Execute: per issue, in one sandbox on `<type>/<id>-sandcastle`, forked from
 //            origin/develop, at most 2 sandboxes at once: the implementer works
-//            the issue, running only targeted checks; if the branch has commits,
-//            the reviewer refines them, then the harness runs the gate (type-check,
+//            the issue one iteration at a time, running only targeted checks. After
+//            each iteration the host pushes the new commits, and a standalone
+//            issue's first push opens its draft PR. If the branch has commits, the
+//            reviewer refines them, then the harness runs the gate (type-check,
 //            lint and unit tests of the affected packages) with no model. A failed
 //            gate goes back to the implementer's session, then the reviewer and
 //            the gate run again, within the implementer's cap of 5 iterations.
-//            The PR writer writes the pull request body from the gate's result.
-//   Publish: per issue, on the host: push the branch under the same name and
-//            open a PR against develop (or leave the open one). Nothing is
-//            merged locally, so every issue can be accepted or rejected alone.
+//            The PR writer writes a standalone issue's pull request body from the
+//            gate's result.
+//   Publish: per issue, on the host: push what is left. A standalone issue's draft
+//            PR is marked ready with that body. A spec ticket gets no PR of its
+//            own. Nothing is merged locally, so every issue can be accepted or
+//            rejected alone.
 // Every skip, gate and outcome is appended to .sandcastle/logs/run-<time>.jsonl.
 //
 // Usage:

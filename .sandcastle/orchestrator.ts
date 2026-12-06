@@ -35,6 +35,8 @@ export interface TrackedIssue {
   /** Open issues natively linked as blocking this one. */
   readonly openBlockers: number;
   readonly subIssues: { readonly total: number; readonly completed: number };
+  /** The parent spec's number, or null for an issue with no parent: a standalone issue. */
+  readonly parent: number | null;
   readonly assignees: number;
   /** Pull requests that close this issue when merged. */
   readonly closingPrs: readonly ClosingPr[];
@@ -60,8 +62,16 @@ export interface Tracker {
   issue(number: number): Promise<TrackedIssue | undefined>;
   /** The URL of the open PR whose head is `branch`, if there is one. */
   openPrFor(branch: string): Promise<string | undefined>;
-  /** Opens a PR and returns its URL. */
-  openPr(pr: { head: string; base: string; title: string; body: string }): Promise<string>;
+  /** Opens a PR, as a draft when `draft` is set, and returns its URL. */
+  openPr(pr: {
+    head: string;
+    base: string;
+    title: string;
+    body: string;
+    draft: boolean;
+  }): Promise<string>;
+  /** Replaces an open PR's body and marks it ready for review. A ready PR stays ready. */
+  markReady(url: string, body: string): Promise<void>;
 }
 
 /** The work one sandbox does for one issue. */
@@ -93,14 +103,17 @@ export interface Sandboxes {
   prepareBase(branches: readonly string[]): Promise<void>;
   /** Creates the sandbox for `branch`, or reuses its worktree. */
   open(branch: string): Promise<IssueSandbox>;
-  /** Pushes `branch` from the host to the same name on GitHub. */
+  /**
+   * Pushes `branch` from the host to the same name on GitHub. The host runs
+   * its integrity check first, and the push runs with git hooks off.
+   */
   push(branch: string): Promise<void>;
 }
 
-/** What one implementer call did. */
-export interface AgentRun {
-  /** The iterations it ran: each counts against the implementer's cap. */
-  readonly iterations: number;
+/** What one implementer iteration reported. */
+export interface IterationResult {
+  /** True when the agent signalled that the issue is done. */
+  readonly completed: boolean;
 }
 
 /** The gate's result: the harness runs it as a plain command, with no model. */
@@ -115,10 +128,13 @@ export interface GateResult {
 }
 
 export interface IssueSandbox {
-  /** Runs the implementer for at most `maxIterations` iterations. */
-  implement(task: Task, maxIterations: number): Promise<AgentRun>;
+  /**
+   * Runs one implementer iteration. The orchestrator runs them one at a time,
+   * so it can push the commits each one made before the next starts.
+   */
+  implementIteration(task: Task): Promise<IterationResult>;
   /** Resumes the implementer's last session for one iteration, with the failed gate. */
-  followUp(task: Task, gate: GateResult): Promise<AgentRun>;
+  followUp(task: Task, gate: GateResult): Promise<void>;
   /** True when the branch has commits the base branch doesn't. */
   hasWork(): Promise<boolean>;
   review(task: Task): Promise<void>;
@@ -199,17 +215,26 @@ export interface RunOptions {
 }
 
 type TypeSource = 'label' | 'classifier' | 'manual';
-type Outcome = 'opened-pr' | 'updated-pr' | 'no-commits' | 'failed';
+type Outcome = 'opened-pr' | 'updated-pr' | 'pushed' | 'no-commits' | 'failed';
 
 interface Selected {
   readonly issue: TrackedIssue;
   readonly branch: string;
 }
 
-/** What an issue's sandbox produced: the PR body and the last gate's result. */
+/**
+ * What an issue's sandbox produced: the last gate's result, and for a standalone
+ * issue the PR body. `prOpened` is set when this run opened the issue's draft PR.
+ */
 interface Worked {
-  readonly body: string;
   readonly gate: GateResult;
+  readonly body: string | undefined;
+  readonly prOpened: boolean;
+}
+
+interface Published {
+  readonly outcome: Outcome;
+  readonly detail: string;
 }
 
 /** Every Sandcastle PR targets, and every branch forks from, this branch. */
@@ -391,11 +416,9 @@ export const runSandcastle = async ({
     return { exitCode: failed > 0 ? 1 : 0 };
   }
 
-  // Pushes the branch and opens its PR, or leaves the open one: one PR per issue.
-  const publish = async (issue: TrackedIssue, branch: string, body: string) => {
-    await sandboxes.push(branch);
-    const existing = await tracker.openPrFor(branch);
-    if (existing !== undefined) return { outcome: 'updated-pr' as const, url: existing };
+  // The PR's title and commit override, from the shared PR-title policy. The
+  // body given is kept; the policy's override block follows it.
+  const prTitleAndBody = (issue: TrackedIssue, branch: string, body: string) => {
     // A variant's title names it, in the commit override too, so CI's title check passes.
     const suggestion = decidePrTitleSuggestion({
       head: branch,
@@ -404,23 +427,37 @@ export const runSandcastle = async ({
       currentTitle: undefined,
     });
     if (!suggestion.ok) throw new Error(`No PR title for ${branch}: ${suggestion.reason}`);
-    const url = await tracker.openPr({
-      head: branch,
-      base: BASE_BRANCH,
-      title: suggestion.title,
-      body: `${body.trim()}\n\n${suggestion.body}`,
-    });
-    return { outcome: 'opened-pr' as const, url };
+    return { title: suggestion.title, body: `${body.trim()}\n\n${suggestion.body}` };
   };
 
   // Implement, then review and gate until the gate passes or the implementer's
-  // iterations run out. Undefined when the branch has no commits.
+  // iterations run out. Undefined when the branch has no commits. Every
+  // implementer iteration, and every gate follow-up, is pushed as it ends.
   const work = async ({ issue, branch }: Selected): Promise<Worked | undefined> => {
     const task: Task = { issue: issue.number, title: issue.title, branch, variant };
     const cap = limits.implementerIterations;
+    const standalone = issue.parent === null;
     const sandbox = await sandboxes.open(branch);
+    let prOpened = false;
+    // The commits so far go to GitHub. A standalone issue's first push also
+    // opens its draft PR, unless one is open already: one PR per issue.
+    const pushProgress = async () => {
+      if (!(await sandbox.hasWork())) return;
+      await sandboxes.push(branch);
+      if (standalone && (await tracker.openPrFor(branch)) === undefined) {
+        const { title, body } = prTitleAndBody(issue, branch, `Closes #${issue.number}`);
+        await tracker.openPr({ head: branch, base: BASE_BRANCH, title, body, draft: true });
+        prOpened = true;
+      }
+    };
     try {
-      let iterations = (await sandbox.implement(task, cap)).iterations;
+      let iterations = 0;
+      let completed = false;
+      while (!completed && iterations < cap) {
+        completed = (await sandbox.implementIteration(task)).completed;
+        iterations++;
+        await pushProgress();
+      }
       if (!(await sandbox.hasWork())) return undefined;
       for (let pass = 1; ; pass++) {
         await sandbox.review(task);
@@ -441,13 +478,43 @@ export const runSandcastle = async ({
           implementerIterations: iterations,
         });
         if (passed || iterations >= cap) {
-          return { body: await sandbox.writePrBody(task, gate), gate };
+          // Only a standalone issue has a PR, so only it gets a PR body.
+          const body = standalone ? await sandbox.writePrBody(task, gate) : undefined;
+          return { gate, body, prOpened };
         }
-        iterations += (await sandbox.followUp(task, gate)).iterations;
+        await sandbox.followUp(task, gate);
+        iterations++;
+        await pushProgress();
       }
     } finally {
       await sandbox.close();
     }
+  };
+
+  // Pushes what is left, then: a spec ticket gets no PR of its own, and a
+  // standalone issue's draft PR (opened on its first push) is marked ready with
+  // the PR writer's body, or opened ready if it is gone.
+  const publish = async (
+    issue: TrackedIssue,
+    branch: string,
+    worked: Worked,
+  ): Promise<Published> => {
+    await sandboxes.push(branch);
+    if (worked.body === undefined) return { outcome: 'pushed', detail: branch };
+    const { title, body } = prTitleAndBody(issue, branch, worked.body);
+    const url = await tracker.openPrFor(branch);
+    if (url === undefined) {
+      const opened = await tracker.openPr({
+        head: branch,
+        base: BASE_BRANCH,
+        title,
+        body,
+        draft: false,
+      });
+      return { outcome: 'opened-pr', detail: opened };
+    }
+    await tracker.markReady(url, body);
+    return { outcome: worked.prOpened ? 'opened-pr' : 'updated-pr', detail: url };
   };
 
   await sandboxes.prepareBase(selected.map((choice) => choice.branch));
@@ -482,10 +549,10 @@ export const runSandcastle = async ({
       await record('no-commits', `nothing ahead of ${BASE_BRANCH}`);
       continue;
     }
-    const { body, gate } = settledIssue.value;
+    const worked = settledIssue.value;
     try {
-      const published = await publish(issue, branch, body);
-      await record(published.outcome, published.url, gate.passed);
+      const published = await publish(issue, branch, worked);
+      await record(published.outcome, published.detail, worked.gate.passed);
     } catch (error) {
       await record('failed', `publish failed: ${String(error)}`);
     }

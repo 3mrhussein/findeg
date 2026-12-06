@@ -236,10 +236,13 @@ export const sandcastleSandboxes = (
     // The implementer's latest run: a failed gate resumes its session.
     let implementer: sandcastle.SandboxRunResult | undefined;
     return {
-      implement: async (task: Task, maxIterations: number) => {
+      // One iteration per call: the orchestrator pushes between iterations.
+      // The completion signal is what stops Sandcastle's own loop, so it is
+      // read here.
+      implementIteration: async (task: Task) => {
         implementer = await sandbox.run({
           name: 'implementer',
-          maxIterations,
+          maxIterations: 1,
           agent: AGENTS.implementer,
           promptFile: './.sandcastle/implement-prompt.md',
           promptArgs: {
@@ -248,7 +251,7 @@ export const sandcastleSandboxes = (
             BRANCH: task.branch,
           },
         });
-        return { iterations: implementer.iterations.length };
+        return { completed: implementer.completionSignal !== undefined };
       },
       followUp: async (task: Task, gate: GateResult) => {
         if (implementer?.resume === undefined) {
@@ -257,7 +260,6 @@ export const sandcastleSandboxes = (
         implementer = await implementer.resume(gateFixPrompt(task, gate), {
           name: 'implementer (gate follow-up)',
         });
-        return { iterations: implementer.iterations.length };
       },
       hasWork: () => isAheadOfBase(branch),
       review: async (task: Task) => {
@@ -345,7 +347,8 @@ export const sandcastleSandboxes = (
 
     open: async (branch) => issueSandbox(await createSandboxWithRetry(branch), branch),
 
-    // Hooks are off: an agent must never be able to run code on the host via git.
+    // host.run checks the host's integrity before it runs this push. Hooks are
+    // off: an agent must never be able to run code on the host via git.
     push: async (branch) => {
       await host.run('git', [
         '-c',

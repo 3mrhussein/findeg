@@ -18,6 +18,7 @@ const ISSUE_FACTS = `fragment facts on Issue {
   author { login __typename }
   issueDependenciesSummary { blockedBy }
   subIssuesSummary { total completed }
+  parent { number }
   assignees { totalCount }
   closedByPullRequestsReferences(first: 20) { nodes { number state headRefName } }
 }`;
@@ -45,6 +46,7 @@ interface IssueNode {
   author: { login: string; __typename: string } | null;
   issueDependenciesSummary: { blockedBy: number };
   subIssuesSummary: { total: number; completed: number };
+  parent: { number: number } | null;
   assignees: { totalCount: number };
   closedByPullRequestsReferences: {
     nodes: { number: number; state: ClosingPr['state']; headRefName: string }[];
@@ -62,6 +64,7 @@ const toTrackedIssue = (node: IssueNode): TrackedIssue => ({
   },
   openBlockers: node.issueDependenciesSummary.blockedBy,
   subIssues: node.subIssuesSummary,
+  parent: node.parent?.number ?? null,
   assignees: node.assignees.totalCount,
   closingPrs: node.closedByPullRequestsReferences.nodes.map((pr) => ({
     number: pr.number,
@@ -69,6 +72,13 @@ const toTrackedIssue = (node: IssueNode): TrackedIssue => ({
     head: pr.headRefName,
   })),
 });
+
+// Writes a PR body to a fresh file, for `gh --body-file`.
+const writeBodyFile = (body: string): string => {
+  const file = join(mkdtempSync(join(tmpdir(), 'sandcastle-pr-')), 'body.md');
+  writeFileSync(file, body);
+  return file;
+};
 
 // `gh` fills {owner} and {repo} from the checkout's remote.
 const REPO_FIELDS = ['-F', 'owner={owner}', '-F', 'name={repo}'];
@@ -128,9 +138,8 @@ export const githubTracker = (host: Host): Tracker => ({
   },
 
   // The body is passed as a file, never interpolated into a command.
-  openPr: async ({ head, base, title, body }) => {
-    const bodyFile = join(mkdtempSync(join(tmpdir(), 'sandcastle-pr-')), 'body.md');
-    writeFileSync(bodyFile, body);
+  openPr: async ({ head, base, title, body, draft }) => {
+    const bodyFile = writeBodyFile(body);
     return host.run('gh', [
       'pr',
       'create',
@@ -142,6 +151,22 @@ export const githubTracker = (host: Host): Tracker => ({
       title,
       '--body-file',
       bodyFile,
+      ...(draft ? ['--draft'] : []),
     ]);
+  },
+
+  // A ready PR is left ready; only its body changes.
+  markReady: async (url, body) => {
+    await host.run('gh', ['pr', 'edit', url, '--body-file', writeBodyFile(body)]);
+    const draft = await host.run('gh', [
+      'pr',
+      'view',
+      url,
+      '--json',
+      'isDraft',
+      '--jq',
+      '.isDraft',
+    ]);
+    if (draft === 'true') await host.run('gh', ['pr', 'ready', url]);
   },
 });
