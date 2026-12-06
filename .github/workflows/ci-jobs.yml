@@ -60,10 +60,12 @@ jobs:
           # '0' is quoted: a bare 0 is falsy, so `&& 0 || 2` would always pick 2.
           fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '2' }}
           # workflows: the policy tests check that every job feeds the Gate.
+          # .sandcastle: the Sandcastle run orchestrator's tests run with them.
           sparse-checkout: |
             .github/scripts
             .github/config
             .github/workflows
+            .sandcastle
       # A sparse checkout keeps the root files, so .nvmrc is there.
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -113,8 +115,10 @@ jobs:
 
       # The policy's behaviour is pinned by its tests (next to each module under
       # .github/scripts); a regression fails here before the plan it would corrupt is used.
-      - name: Test the CI policy
-        run: node --test '.github/scripts/**/*.test.mjs'
+      # The Sandcastle orchestrator's tests need no install either (fake ports, and
+      # Node runs TypeScript by stripping types), so they run here too.
+      - name: Test the CI policy and the Sandcastle orchestrator
+        run: node --test '.github/scripts/**/*.test.mjs' '.sandcastle/*.test.ts'
 
       - name: Decide the CI plan
         id: plan
