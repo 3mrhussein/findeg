@@ -28,17 +28,17 @@ const issue = (number: number, overrides: Partial<TrackedIssue> = {}): TrackedIs
 });
 
 const fakeTracker = (issues: TrackedIssue[], openPrs: Record<string, string> = {}) => {
-  const opened: { head: string; base: string; title: string; body: string }[] = [];
+  const prs: { head: string; base: string; title: string; body: string }[] = [];
   const tracker: Tracker = {
     readyIssues: async () => issues,
     issue: async (number) => issues.find((candidate) => candidate.number === number),
     openPrFor: async (branch) => openPrs[branch],
     openPr: async (pr) => {
-      opened.push(pr);
-      return `https://github.test/pull/${opened.length}`;
+      prs.push(pr);
+      return `https://github.test/pull/${prs.length}`;
     },
   };
-  return { tracker, opened };
+  return { tracker, prs };
 };
 
 const fakeSandboxes = ({
@@ -51,7 +51,7 @@ const fakeSandboxes = ({
   empty?: string[];
 } = {}) => {
   const classified: string[] = [];
-  const opened: string[] = [];
+  const ran: string[] = [];
   const pushed: string[] = [];
   const sandboxes: Sandboxes = {
     classifyType: async (title) => {
@@ -62,7 +62,7 @@ const fakeSandboxes = ({
     },
     fetchBase: async () => {},
     open: async (branch) => {
-      opened.push(branch);
+      ran.push(branch);
       const sandbox: IssueSandbox = {
         implement: async () => {
           if (failing.includes(branch)) throw new Error('agent exited with code 1');
@@ -78,7 +78,7 @@ const fakeSandboxes = ({
       pushed.push(branch);
     },
   };
-  return { sandboxes, classified, opened, pushed };
+  return { sandboxes, classified, ran, pushed };
 };
 
 const memoryRunLog = () => {
@@ -104,7 +104,7 @@ const run = async ({
 
 describe('the frontier', () => {
   it('runs every eligible issue, in issue-number order, with no model choosing them', async () => {
-    const { tracker, opened } = fakeTracker([issue(7), issue(3), issue(5)]);
+    const { tracker, prs } = fakeTracker([issue(7), issue(3), issue(5)]);
     const { sandboxes, classified, pushed } = fakeSandboxes();
 
     const result = await run({ tracker, sandboxes });
@@ -113,7 +113,7 @@ describe('the frontier', () => {
     assert.deepEqual(classified, []);
     assert.deepEqual(pushed, ['feat/3-sandcastle', 'feat/5-sandcastle', 'feat/7-sandcastle']);
     assert.deepEqual(
-      opened.map((pr) => pr.head),
+      prs.map((pr) => pr.head),
       ['feat/3-sandcastle', 'feat/5-sandcastle', 'feat/7-sandcastle'],
     );
   });
@@ -125,7 +125,7 @@ describe('the frontier', () => {
 
     await run({ tracker: blocked.tracker, sandboxes: first.sandboxes, runLog: firstLog.runLog });
 
-    assert.deepEqual(first.opened, []);
+    assert.deepEqual(first.ran, []);
     assert.deepEqual(firstLog.records, [
       { kind: 'skip', issue: 4, reason: 'blocked by 1 open issue' },
     ]);
@@ -135,7 +135,7 @@ describe('the frontier', () => {
 
     await run({ tracker: unblocked.tracker, sandboxes: next.sandboxes });
 
-    assert.deepEqual(next.opened, ['feat/4-sandcastle']);
+    assert.deepEqual(next.ran, ['feat/4-sandcastle']);
   });
 
   it('skips a parent whose sub-issues are not all completed, and runs one whose are', async () => {
@@ -143,12 +143,12 @@ describe('the frontier', () => {
       issue(10, { title: 'Spec: a big change', subIssues: { total: 4, completed: 1 } }),
       issue(11, { subIssues: { total: 2, completed: 2 } }),
     ]);
-    const { sandboxes, opened } = fakeSandboxes();
+    const { sandboxes, ran } = fakeSandboxes();
     const { runLog, records } = memoryRunLog();
 
     await run({ tracker, sandboxes, runLog });
 
-    assert.deepEqual(opened, ['feat/11-sandcastle']);
+    assert.deepEqual(ran, ['feat/11-sandcastle']);
     assert.deepEqual(
       records.filter((record) => record.kind === 'skip'),
       [{ kind: 'skip', issue: 10, reason: '3 of 4 sub-issues are not completed' }],
@@ -157,12 +157,12 @@ describe('the frontier', () => {
 
   it('skips an assigned issue', async () => {
     const { tracker } = fakeTracker([issue(12, { assignees: 1 })]);
-    const { sandboxes, opened } = fakeSandboxes();
+    const { sandboxes, ran } = fakeSandboxes();
     const { runLog, records } = memoryRunLog();
 
     await run({ tracker, sandboxes, runLog });
 
-    assert.deepEqual(opened, []);
+    assert.deepEqual(ran, []);
     assert.deepEqual(records, [{ kind: 'skip', issue: 12, reason: 'assigned' }]);
   });
 
@@ -177,12 +177,12 @@ describe('the frontier', () => {
         ],
       }),
     ]);
-    const { sandboxes, opened } = fakeSandboxes();
+    const { sandboxes, ran } = fakeSandboxes();
     const { runLog, records } = memoryRunLog();
 
     await run({ tracker, sandboxes, runLog });
 
-    assert.deepEqual(opened, ['feat/22-sandcastle']);
+    assert.deepEqual(ran, ['feat/22-sandcastle']);
     assert.deepEqual(
       records.filter((record) => record.kind === 'skip'),
       [
@@ -205,13 +205,13 @@ describe('the frontier', () => {
       issue(38, { author: { login: 'other-app', isBot: true, association: 'NONE' } }),
       issue(39, { author: null }),
     ]);
-    const { sandboxes, opened } = fakeSandboxes();
+    const { sandboxes, ran } = fakeSandboxes();
     const { runLog, records } = memoryRunLog();
 
     await run({ tracker, sandboxes, runLog });
 
     assert.deepEqual(
-      opened,
+      ran,
       [30, 31, 32, 33, 34].map((n) => `feat/${n}-sandcastle`),
     );
     assert.deepEqual(
@@ -228,19 +228,19 @@ describe('the frontier', () => {
 describe('the branch type', () => {
   it('comes from a type label without asking a model', async () => {
     const { tracker } = fakeTracker([issue(40, { labels: ['ready-for-agent', 'type:docs'] })]);
-    const { sandboxes, classified, opened } = fakeSandboxes();
+    const { sandboxes, classified, ran } = fakeSandboxes();
 
     await run({ tracker, sandboxes });
 
     assert.deepEqual(classified, []);
-    assert.deepEqual(opened, ['docs/40-sandcastle']);
+    assert.deepEqual(ran, ['docs/40-sandcastle']);
   });
 
   it('comes from the issue title alone when the issue has no type label', async () => {
     const { tracker } = fakeTracker([
       issue(41, { title: 'Crash when the cart is empty', labels: ['ready-for-agent', 'type:bug'] }),
     ]);
-    const { sandboxes, classified, opened } = fakeSandboxes({
+    const { sandboxes, classified, ran } = fakeSandboxes({
       answers: { 'Crash when the cart is empty': 'fix' },
     });
     const { runLog, records } = memoryRunLog();
@@ -248,7 +248,7 @@ describe('the branch type', () => {
     await run({ tracker, sandboxes, runLog });
 
     assert.deepEqual(classified, ['Crash when the cart is empty']);
-    assert.deepEqual(opened, ['fix/41-sandcastle']);
+    assert.deepEqual(ran, ['fix/41-sandcastle']);
     assert.deepEqual(records[0], {
       kind: 'select',
       issue: 41,
@@ -263,7 +263,7 @@ describe('the branch type', () => {
       issue(43, { title: 'Patch production', labels: ['ready-for-agent'] }),
       issue(44, { title: 'Tidy up', labels: ['ready-for-agent'] }),
     ]);
-    const { sandboxes, opened } = fakeSandboxes({
+    const { sandboxes, ran } = fakeSandboxes({
       answers: { 'Ship it now': 'feature', 'Patch production': 'hotfix', 'Tidy up': ' chore\n' },
     });
     const { runLog, records } = memoryRunLog();
@@ -271,7 +271,7 @@ describe('the branch type', () => {
     const result = await run({ tracker, sandboxes, runLog });
 
     assert.equal(result.exitCode, 0);
-    assert.deepEqual(opened, ['chore/44-sandcastle']);
+    assert.deepEqual(ran, ['chore/44-sandcastle']);
     assert.deepEqual(
       records.filter((record) => record.kind === 'skip'),
       [
@@ -294,13 +294,13 @@ describe('the branch type', () => {
       issue(45, { title: 'No scripted answer', labels: ['ready-for-agent'] }),
       issue(46),
     ]);
-    const { sandboxes, opened } = fakeSandboxes();
+    const { sandboxes, ran } = fakeSandboxes();
     const { runLog, records } = memoryRunLog();
 
     const result = await run({ tracker, sandboxes, runLog });
 
     assert.equal(result.exitCode, 1);
-    assert.deepEqual(opened, ['feat/46-sandcastle']);
+    assert.deepEqual(ran, ['feat/46-sandcastle']);
     assert.deepEqual(records[0], {
       kind: 'skip',
       issue: 45,
@@ -321,7 +321,7 @@ describe('manual mode', () => {
         closingPrs: [{ number: 95, state: 'OPEN', head: 'fix/51-by-hand' }],
       }),
     ]);
-    const { sandboxes, classified, opened } = fakeSandboxes();
+    const { sandboxes, classified, ran } = fakeSandboxes();
 
     const result = await run({
       mode: { kind: 'manual', issues: [51], type: 'fix' },
@@ -331,7 +331,7 @@ describe('manual mode', () => {
 
     assert.equal(result.exitCode, 0);
     assert.deepEqual(classified, []);
-    assert.deepEqual(opened, ['fix/51-sandcastle']);
+    assert.deepEqual(ran, ['fix/51-sandcastle']);
   });
 
   it('still runs only issues opened by a maintainer or one of the repo bots', async () => {
@@ -339,7 +339,7 @@ describe('manual mode', () => {
       issue(52, { author: { login: 'stranger', isBot: false, association: 'NONE' } }),
       issue(53),
     ]);
-    const { sandboxes, opened } = fakeSandboxes();
+    const { sandboxes, ran } = fakeSandboxes();
     const { runLog, records } = memoryRunLog();
 
     await run({
@@ -349,7 +349,7 @@ describe('manual mode', () => {
       runLog,
     });
 
-    assert.deepEqual(opened, ['feat/53-sandcastle']);
+    assert.deepEqual(ran, ['feat/53-sandcastle']);
     assert.deepEqual(
       records.filter((record) => record.kind === 'skip'),
       [
@@ -360,7 +360,7 @@ describe('manual mode', () => {
   });
 
   it('gives a variant its own branch and PR, beside the open PR of the main attempt', async () => {
-    const { tracker, opened } = fakeTracker(
+    const { tracker, prs } = fakeTracker(
       [
         issue(55, {
           title: 'Add bulk cancel',
@@ -380,7 +380,7 @@ describe('manual mode', () => {
 
     assert.deepEqual(pushed, ['feat/55-sandcastle-v2']);
     assert.deepEqual(
-      opened.map(({ head, base, title }) => ({ head, base, title })),
+      prs.map(({ head, base, title }) => ({ head, base, title })),
       [
         {
           head: 'feat/55-sandcastle-v2',
@@ -394,19 +394,19 @@ describe('manual mode', () => {
 
 describe('publishing', () => {
   it('opens one PR per issue against develop, titled by the shared PR-title policy', async () => {
-    const { tracker, opened } = fakeTracker([issue(60, { title: 'add dispatch button' })]);
+    const { tracker, prs } = fakeTracker([issue(60, { title: 'add dispatch button' })]);
     const { sandboxes, pushed } = fakeSandboxes();
     const { runLog, records } = memoryRunLog();
 
     await run({ tracker, sandboxes, runLog });
 
     assert.deepEqual(pushed, ['feat/60-sandcastle']);
-    assert.equal(opened.length, 1);
-    assert.equal(opened[0]?.base, 'develop');
-    assert.equal(opened[0]?.title, 'Feature | #60 | Add dispatch button');
-    assert.match(opened[0]?.body ?? '', /^## Summary\n\nWork for #60\./);
+    assert.equal(prs.length, 1);
+    assert.equal(prs[0]?.base, 'develop');
+    assert.equal(prs[0]?.title, 'Feature | #60 | Add dispatch button');
+    assert.match(prs[0]?.body ?? '', /^## Summary\n\nWork for #60\./);
     assert.match(
-      opened[0]?.body ?? '',
+      prs[0]?.body ?? '',
       /BEGIN_COMMIT_OVERRIDE\nfeat: add dispatch button\nEND_COMMIT_OVERRIDE/,
     );
     assert.deepEqual(records.at(-1), {
@@ -419,7 +419,7 @@ describe('publishing', () => {
   });
 
   it('pushes to the open PR of a re-run issue instead of opening a second one', async () => {
-    const { tracker, opened } = fakeTracker([issue(61)], {
+    const { tracker, prs } = fakeTracker([issue(61)], {
       'feat/61-sandcastle': 'https://github.test/pull/97',
     });
     const { sandboxes, pushed } = fakeSandboxes();
@@ -428,7 +428,7 @@ describe('publishing', () => {
     await run({ mode: { kind: 'manual', issues: [61], type: 'feat' }, tracker, sandboxes, runLog });
 
     assert.deepEqual(pushed, ['feat/61-sandcastle']);
-    assert.deepEqual(opened, []);
+    assert.deepEqual(prs, []);
     assert.deepEqual(records.at(-1), {
       kind: 'outcome',
       issue: 61,
@@ -439,18 +439,18 @@ describe('publishing', () => {
   });
 
   it('pushes nothing for an issue whose branch has no commits', async () => {
-    const { tracker, opened } = fakeTracker([issue(62)]);
+    const { tracker, prs } = fakeTracker([issue(62)]);
     const { sandboxes, pushed } = fakeSandboxes({ empty: ['feat/62-sandcastle'] });
 
     const result = await run({ tracker, sandboxes });
 
     assert.equal(result.exitCode, 0);
     assert.deepEqual(pushed, []);
-    assert.deepEqual(opened, []);
+    assert.deepEqual(prs, []);
   });
 
   it('fails the run when an issue fails, and still publishes the others', async () => {
-    const { tracker, opened } = fakeTracker([issue(63), issue(64)]);
+    const { tracker, prs } = fakeTracker([issue(63), issue(64)]);
     const { sandboxes, pushed } = fakeSandboxes({ failing: ['feat/63-sandcastle'] });
     const { runLog, records } = memoryRunLog();
 
@@ -459,7 +459,7 @@ describe('publishing', () => {
     assert.equal(result.exitCode, 1);
     assert.deepEqual(pushed, ['feat/64-sandcastle']);
     assert.deepEqual(
-      opened.map((pr) => pr.head),
+      prs.map((pr) => pr.head),
       ['feat/64-sandcastle'],
     );
     assert.deepEqual(

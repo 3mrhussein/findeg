@@ -58,13 +58,12 @@ export interface Task {
   readonly issue: number;
   readonly title: string;
   readonly branch: string;
-  readonly base: string;
   readonly variant: string | undefined;
 }
 
 export interface Sandboxes {
-  /** Asks a model for the branch type of an issue, showing it the title only. */
-  classifyType(title: string): Promise<string>;
+  /** Asks a model which of `types` an issue's change is, showing it the title only. */
+  classifyType(title: string, types: readonly string[]): Promise<string>;
   /** Fetches the base branch on the host, so new branches fork from its tip. */
   fetchBase(): Promise<void>;
   /** Creates the sandbox for `branch`, or reuses its worktree. */
@@ -154,7 +153,7 @@ const chooseType = async (issue: TrackedIssue, sandboxes: Sandboxes): Promise<Ty
   if (labelled !== undefined) return { ok: true, type: labelled, from: 'label' };
   let answer: string;
   try {
-    answer = (await sandboxes.classifyType(issue.title)).trim();
+    answer = (await sandboxes.classifyType(issue.title, BRANCH_TYPES)).trim();
   } catch (error) {
     return { ok: false, reason: `the type classifier failed: ${String(error)}`, error: true };
   }
@@ -279,7 +278,6 @@ export const runSandcastle = async ({
         issue: issue.number,
         title: issue.title,
         branch,
-        base: BASE_BRANCH,
         variant,
       };
       const sandbox = await sandboxes.open(branch);

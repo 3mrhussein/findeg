@@ -6,7 +6,6 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import * as sandcastle from '@ai-hero/sandcastle';
 import { docker } from '@ai-hero/sandcastle/sandboxes/docker';
-import { CONVENTIONAL_COMMIT_TYPES } from '../.github/scripts/policy/config.mjs';
 import type { Host } from './host.ts';
 import { BASE_BRANCH, type IssueSandbox, type Sandboxes, type Task } from './orchestrator.ts';
 
@@ -157,7 +156,7 @@ export const sandcastleSandboxes = (host: Host): Sandboxes => {
         agent: AGENTS.reviewer,
         idleTimeoutSeconds: AGENT_IDLE_TIMEOUT_SECONDS,
         promptFile: './.sandcastle/review-prompt.md',
-        promptArgs: { BRANCH: task.branch, BASE: `origin/${task.base}` },
+        promptArgs: { BRANCH: task.branch, BASE: `origin/${BASE_BRANCH}` },
       });
     },
     writePrBody: async (task: Task) => {
@@ -170,7 +169,7 @@ export const sandcastleSandboxes = (host: Host): Sandboxes => {
         promptArgs: {
           TASK_ID: String(task.issue),
           BRANCH: task.branch,
-          BASE: `origin/${task.base}`,
+          BASE: `origin/${BASE_BRANCH}`,
           VARIANT_NOTE: task.variant
             ? `This is the "${task.variant}" version of #${task.issue}: an independent attempt to compare with any other open PR for the same issue. Say so at the top of the Summary.`
             : '',
@@ -188,7 +187,7 @@ export const sandcastleSandboxes = (host: Host): Sandboxes => {
   });
 
   return {
-    classifyType: async (title) => {
+    classifyType: async (title, types) => {
       const result = await sandcastle.run({
         sandbox: docker(),
         name: 'type-classifier',
@@ -196,7 +195,7 @@ export const sandcastleSandboxes = (host: Host): Sandboxes => {
         promptFile: './.sandcastle/classify-prompt.md',
         promptArgs: {
           ISSUE_TITLE: promptSafe(title),
-          TYPES: CONVENTIONAL_COMMIT_TYPES.join(', '),
+          TYPES: types.join(', '),
         },
         output: sandcastle.Output.string({ tag: 'type' }),
       });

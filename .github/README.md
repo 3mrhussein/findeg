@@ -123,5 +123,7 @@ inline; permissions start at `contents: read` and jobs ask for more only where n
 | A CI job's steps                             | `workflows/ci-jobs.yml`; add new jobs to the Gate's `needs` |
 | A report's wording or colours                | `config/templates/`, `config/themes.json`                  |
 
-Run every script test locally with `node --test '.github/scripts/**/*.test.mjs'` (the `Plan` job
-runs the same command before planning).
+Run every script test locally with `node --test '.github/scripts/**/*.test.mjs'`. The `Plan` job
+runs it before planning, together with the Sandcastle run orchestrator's tests
+(`node --test '.sandcastle/*.test.ts'`). Those also need no install, so the `Plan` job's sparse
+checkout includes `.sandcastle`, and a failing orchestrator test fails `CI / Gate` like a policy test.
