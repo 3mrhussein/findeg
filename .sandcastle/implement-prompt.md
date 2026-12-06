@@ -70,6 +70,6 @@ ONLY WORK ON A SINGLE TASK.
 # FINDEG RULES
 
 - Read and follow `AGENTS.md` and the root `CODING_STANDARDS.md` before changing code.
-- You are already in an isolated worktree on branch {{BRANCH}}, created by Sandcastle. Never run `pnpm wt:new` (or `wt:rm` / `wt:prune`). Do not rename this branch and do not fetch or merge `develop` yourself: the AGENTS.md branch-naming and sync-with-develop steps do not apply to `sandcastle/*` branches.
+- You are already in an isolated worktree on branch {{BRANCH}}, created by Sandcastle. Never run `pnpm wt:new` (or `wt:rm` / `wt:prune`). Do not rename this branch and do not fetch or merge `develop` yourself: the AGENTS.md branch-naming and sync-with-develop steps do not apply to Sandcastle branches (`<type>/<id>-sandcastle`).
 - Commit messages follow Conventional Commits (`type(scope): subject`); commitlint enforces this in a husky hook.
 - Never commit `node_modules/` or `.pnpm-store/`.
