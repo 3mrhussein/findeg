@@ -25,8 +25,10 @@ interface Scenario {
   hostToken: string;
   /** `gh api repos/... --jq .permissions.push`, or the error gh reports. */
   pushAnswer: string | Error;
-  /** A GitHub read as the agents' token (GH_TOKEN), or the error gh reports. */
+  /** A GitHub read of issues or PRs as the agents' token (GH_TOKEN), or the error gh reports. */
   agentRead: 'ok' | Error;
+  /** A read of the Actions runs as the agents' token, or the error gh reports. */
+  agentActionsRead: 'ok' | Error;
   /** `colima list --json`, or the error colima reports. */
   colima: string | Error;
   /** The image's dockerfile label, or the error docker reports. */
@@ -42,6 +44,7 @@ const healthy = (): Scenario => ({
   hostToken: 'host-token',
   pushAnswer: 'true',
   agentRead: 'ok',
+  agentActionsRead: 'ok',
   colima: colimaLine(6, 12),
   imageLabel: dockerfileDigest(DOCKERFILE),
   envFile: 'CLAUDE_CODE_OAUTH_TOKEN=claude\nGH_TOKEN=agent\n',
@@ -61,7 +64,8 @@ const runChecks = (scenario: Scenario): Promise<readonly string[]> => {
     }
     if (command === 'gh' && args[0] === 'api' && args.includes('--silent')) {
       if (env?.GH_TOKEN === undefined) throw new Error('the agents check ran without GH_TOKEN');
-      if (scenario.agentRead instanceof Error) throw scenario.agentRead;
+      const read = args[1]?.includes('/actions/') ? scenario.agentActionsRead : scenario.agentRead;
+      if (read instanceof Error) throw read;
       return '';
     }
     if (line === 'colima list --json') {
@@ -170,6 +174,21 @@ describe('the agents GitHub token', () => {
     assert.equal(problems.length, 1);
     assert.match(problems[0] ?? '', /GH_TOKEN/);
     assert.match(problems[0] ?? '', /cannot read/);
+  });
+
+  it('passes when it can read issues, PRs and Actions', async () => {
+    assert.deepEqual(await runChecks(healthy()), []);
+  });
+
+  it('names Actions: read when it cannot read the Actions runs', async () => {
+    const problems = await runChecks({
+      ...healthy(),
+      agentActionsRead: new Error('HTTP 403: Resource not accessible by personal access token'),
+    });
+    assert.equal(problems.length, 1);
+    assert.match(problems[0] ?? '', /GH_TOKEN/);
+    assert.match(problems[0] ?? '', /actions/);
+    assert.match(problems[0] ?? '', /Actions: read/);
   });
 });
 

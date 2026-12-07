@@ -7,7 +7,7 @@
 //               falls back to it), and the host's GitHub credential is set
 //   host GitHub the host's credential authenticates and can push, which covers
 //               PRs, labels and comments for a collaborator with write access
-//   agents      GH_TOKEN can read issues and PRs
+//   agents      GH_TOKEN can read issues, PRs and Actions runs
 //   VM          the Colima VM has the CPUs and memory the run needs
 //   image       the sandbox image was built from .sandcastle/Dockerfile
 //
@@ -118,14 +118,20 @@ const agentGithubProblems = async (
   if (agentToken === undefined) {
     return ["GH_TOKEN, the agents' GitHub token, is empty. Set it in .sandcastle/.env."];
   }
-  for (const kind of ['issues', 'pulls']) {
+  // Actions: the CI fix reads failed run logs with `gh run view --log-failed`.
+  const reads = [
+    { path: 'issues?per_page=1', kind: 'issues', grant: 'Issues and Pull requests: read' },
+    { path: 'pulls?per_page=1', kind: 'pulls', grant: 'Issues and Pull requests: read' },
+    { path: 'actions/runs?per_page=1', kind: 'actions', grant: 'Actions: read' },
+  ];
+  for (const { path, kind, grant } of reads) {
     try {
-      await host.run('gh', ['api', `repos/{owner}/{repo}/${kind}?per_page=1`, '--silent'], {
+      await host.run('gh', ['api', `repos/{owner}/{repo}/${path}`, '--silent'], {
         GH_TOKEN: agentToken,
       });
     } catch (error) {
       return [
-        `GH_TOKEN, the agents' token, cannot read ${kind}: ${detail(error)}. Grant it Issues and Pull requests: read.`,
+        `GH_TOKEN, the agents' token, cannot read ${kind}: ${detail(error)}. Grant it ${grant}.`,
       ];
     }
   }
