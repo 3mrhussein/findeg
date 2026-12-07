@@ -350,14 +350,19 @@ const fakeSandboxes = ({
           specLog.push(`merge-follow-up:${task.ticketBranch}`);
           return agentCall('merger');
         },
+        // One gate port for both gates: the orchestrator names the phase, not the port.
+        // A gate right after a merge (or its follow-up) is the after-merge gate; any
+        // other gate runs once every ticket is merged, so it is the spec gate.
         runGate: async () => {
-          specLog.push(`after-merge:${ticket}`);
-          const results = afterMergeGates[ticket] ?? [true];
-          const runs = gateRuns[ticket] ?? 0;
-          gateRuns[ticket] = runs + 1;
-          return gateResult(results[Math.min(runs, results.length - 1)] ?? true);
-        },
-        runSpecGate: async () => {
+          const last = specLog.at(-1) ?? '';
+          const afterMerge = last.startsWith('merge:') || last.startsWith('merge-follow-up:');
+          if (afterMerge) {
+            specLog.push(`after-merge:${ticket}`);
+            const results = afterMergeGates[ticket] ?? [true];
+            const runs = gateRuns[ticket] ?? 0;
+            gateRuns[ticket] = runs + 1;
+            return gateResult(results[Math.min(runs, results.length - 1)] ?? true);
+          }
           specLog.push(`spec-gate:${specBranch}`);
           const results = specGates[specBranch] ?? [true];
           const runs = specGateRuns++;
