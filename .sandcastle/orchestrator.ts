@@ -968,12 +968,14 @@ const closedAt = (comments: readonly string[], specBranch: string): string | und
   return undefined;
 };
 
-// The issues a PR body's GitHub closing keywords (close, fix or resolve, in any case, as
-// `Closes #n`, `Fixes #n` or `resolves owner/repo#n`) name, as written. Group 1 is the reference.
-const CLOSING_REFERENCE =
-  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+((?:[\w.-]+\/[\w.-]+)?#\d+)/gi;
+// A GitHub closing keyword (close, fix or resolve, in any case), with its optional colon, and
+// an optional `owner/repo` before the `#`.
+const CLOSING_PREFIX = String.raw`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:[\w.-]+\/[\w.-]+)?`;
+
+// The issues a PR body's closing keywords (`Closes #n`, `Fixes #n`, `resolves owner/repo#n`)
+// name, as written.
 const closingReferences = (body: string): string[] =>
-  [...body.matchAll(CLOSING_REFERENCE)].map((match) => match[1] ?? '');
+  [...body.matchAll(new RegExp(`${CLOSING_PREFIX}(#\\d+)`, 'gi'))].map((match) => match[1] ?? '');
 
 // Whether a PR body closes issue `number`. `#n0` is another issue.
 const closesIssue = (body: string, number: number): boolean =>
@@ -987,10 +989,7 @@ const closesOtherIssue = (body: string, number: number): string | undefined =>
 // Text as a PR body holds it, with each closing keyword's `#` escaped: it renders as written,
 // and GitHub does not read a closing keyword from it. Issue titles, written by anyone, go through this.
 const neutraliseClosingKeywords = (text: string): string =>
-  text.replace(
-    /(\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:[\w.-]+\/[\w.-]+)?)#(\d+)/gi,
-    '$1\\#$2',
-  );
+  text.replace(new RegExp(`(${CLOSING_PREFIX})#(\\d+)`, 'gi'), '$1\\#$2');
 
 // What a spec PR's body does not name: each ticket, and its merge commit when its closing
 // comment gives one. A ticket closed another way (by its own PR before the spec branch
