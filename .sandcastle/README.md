@@ -32,7 +32,7 @@ Before any sandbox starts, a run checks the following on the host (`preflight.ts
 
 - **Claude token.** `CLAUDE_CODE_OAUTH_TOKEN`, or `ANTHROPIC_API_KEY`, is set and not empty. Sandcastle drops an empty key from the sandbox, so an empty value falls back to the host's environment, as it does.
 - **Host GitHub credential.** `gh auth token` returns one, and `gh` can reach this repository with write access. Write access covers pushing, opening and editing PRs, and editing labels and comments. The check reads the repository's `permissions` object, which for a fine-grained token reflects the account's access to the repository, not each token scope.
-- **Agents' GitHub token.** `GH_TOKEN` is set, and it can read issues and PRs. The agents only read: every write is made on the host, so the token needs read-only permissions (`.env.example` lists them, Actions included for a CI fix's logs).
+- **Agents' GitHub token.** `GH_TOKEN` is set, and it can read issues, PRs and Actions runs. The agents only read: every write is made on the host, so the token needs read-only permissions (`.env.example` lists them, Actions included for a CI fix's logs).
 - **Colima VM.** The `default` profile is running with at least the CPUs and memory the run needs: 6 CPUs and 12 GiB by default, which is two sandboxes' caps plus headroom. A smaller VM fails with the resize command above.
 - **Sandbox image.** The image exists and its digest label matches `.sandcastle/Dockerfile`. A missing or stale image fails with `pnpm sandcastle:image`.
 
