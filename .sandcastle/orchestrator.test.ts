@@ -856,7 +856,6 @@ describe('manual mode', () => {
       issue(51, {
         labels: ['ready-for-human', 'type:docs'],
         openBlockers: 2,
-        subIssues: { total: 1, completed: 0 },
         assignees: 1,
         closingPrs: [{ number: 95, state: 'OPEN', head: 'fix/51-by-hand', draft: false }],
       }),
@@ -2718,6 +2717,44 @@ describe('finishing a spec in any run', () => {
     assert.deepEqual(
       finishRecords(records).map((record) => record.action),
       ['ready'],
+    );
+  });
+
+  it('a manual run naming a spec with an open ticket skips it instead of working it as an issue', async () => {
+    const specLog: string[] = [];
+    // #101 is closed; #102 is open, so the spec is not finished, and no sandbox opens for it.
+    const { tracker, ready } = fakeTracker(
+      [
+        issue(100, { title: 'Spec: a big change', subIssues: { total: 2, completed: 1 } }),
+        issue(101, { parent: { number: 100, state: 'OPEN' }, state: 'CLOSED' }),
+        issue(102, { parent: { number: 100, state: 'OPEN' }, openBlockers: 1 }),
+      ],
+      {},
+      {},
+      specLog,
+      {},
+      CLOSED_EARLIER,
+    );
+    const { sandboxes, ran } = fakeSandboxes({ remote: [] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({
+      tracker,
+      sandboxes,
+      runLog,
+      mode: { kind: 'manual', issues: [100], type: 'feat' },
+    });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(ran, []);
+    assert.deepEqual(ready, []);
+    assert.equal(
+      specLog.some((step) => step.startsWith('spec-') || step.startsWith('merge')),
+      false,
+    );
+    assert.deepEqual(
+      records.filter((record) => record.kind === 'skip' && record.issue === 100),
+      [{ kind: 'skip', issue: 100, reason: '1 ticket still open' }],
     );
   });
 
