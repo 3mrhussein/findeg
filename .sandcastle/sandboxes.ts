@@ -2,7 +2,7 @@
 // here, behind the port; the orchestrator only says which role runs when.
 
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import * as sandcastle from '@ai-hero/sandcastle';
 import type { LoggingOption } from '@ai-hero/sandcastle';
@@ -10,6 +10,7 @@ import { defaultImageName, docker } from '@ai-hero/sandcastle/sandboxes/docker';
 import { CACHE_HOST, HARDENING_RUN_ARGS, PNPM_STORE_SANDBOX, prepareGolden } from './golden.ts';
 import { fetchForRun } from './fetch.ts';
 import { CI_CHECK } from './github.ts';
+import { readPrBodyFile } from './pr-body-file.ts';
 import type { Host } from './host.ts';
 import { retryOnce } from './retry.ts';
 import { DEFAULT_AGENTS, type AgentSetting, type AgentSettings } from './agents.ts';
@@ -469,8 +470,8 @@ export const sandcastleSandboxes = (
       promptArgs,
       logging: agentLogging(runLog, 'pr-writer', issue),
     });
-    if (!existsSync(file)) throw new Error(`The PR writer wrote no ${PR_BODY_FILE}`);
-    const body = readFileSync(file, 'utf8');
+    const body = readPrBodyFile(file, PR_BODY_FILE);
+    if (body === undefined) throw new Error(`The PR writer wrote no ${PR_BODY_FILE}`);
     if (!body.trim()) throw new Error(`The PR writer's ${PR_BODY_FILE} is empty`);
     return { body, call: callOf(agents.prWriter, result) };
   };
