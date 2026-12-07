@@ -731,7 +731,13 @@ interface Published {
 }
 
 type MergeOutcome =
-  | { readonly merged: true; readonly commit: string; readonly specPr: boolean }
+  | {
+      readonly merged: true;
+      readonly commit: string;
+      readonly specPr: boolean;
+      /** The spec this merge closed and finished, which the summary carries. */
+      readonly specFinished?: Spec;
+    }
   | { readonly merged: false; readonly reason: string };
 
 /** Every Sandcastle PR targets, and every branch forks from, this branch. */
@@ -1015,6 +1021,8 @@ const runLocked = async (
   const namedSpecs: TrackedIssue[] = [];
   // The specs a ticket was merged into this run: each is finished, or stays so, by that merge.
   const mergedSpecs = new Set<number>();
+  // The specs a ticket's merge finished in this run, in the order they finished.
+  const finishedByMerge: Spec[] = [];
   let failed = 0;
   // Phases whose port threw: an agent error stops the run cycling, and the run
   // launches no more work. The issues they belong to are interrupted, not failed.
@@ -1509,10 +1517,10 @@ const runLocked = async (
 
   // Merges a ticket whose gate passed into its spec branch, pushes the spec
   // branch, closes the ticket at the merge commit and writes the spec's PR. If
-  // that closes the spec's last open ticket, the same merger finishes the spec,
-  // so its session takes the follow-ups. A failure before the push resets the
-  // spec branch, so nothing unpublished stays behind; the ticket stays open for
-  // the next run.
+  // that closes the spec's last open ticket, the same merger finishes the spec
+  // under the spec's own record, so its session takes the follow-ups. A failure
+  // before the push resets the spec branch, so nothing unpublished stays behind;
+  // the ticket stays open for the next run.
   const mergeTicket = async (
     { issue, branch }: Selected,
     spec: Spec,
@@ -1579,14 +1587,19 @@ const runLocked = async (
       };
     }
     const specPr = await publishSpec(spec);
-    if (specPr) await finishSpec(merger, spec, own, merged.iterations);
+    const finished = specPr && (await finishSpec(merger, spec, merged.iterations));
     await merger.close();
     try {
       await sandboxes.deleteBranch(branch);
     } catch (error) {
       print(`  could not delete ${branch}: ${reasonOf(error)}`);
     }
-    return { merged: true, commit: merged.commit, specPr };
+    return {
+      merged: true,
+      commit: merged.commit,
+      specPr,
+      ...(finished ? { specFinished: spec } : {}),
+    };
   };
 
   // A spec's draft PR, from its branch to develop: opened by its first merged
@@ -1657,23 +1670,26 @@ const runLocked = async (
   // back to the merger's session as a follow-up, within its cap, and both run again.
   // When both pass, the PR writer writes the body and the host marks the spec PR
   // ready. Otherwise the PR stays a draft, with the reason in the run log. A failure
-  // is logged, never thrown: the tickets stay merged and closed either way.
+  // is logged, never thrown: the tickets stay merged and closed either way. Its
+  // phases are the spec's own, whichever run finishes it. Returns whether it logged
+  // a finish: false only when a ticket is still open, so nothing was finished.
   const finishSpec = async (
     merger: MergerSandbox,
     spec: Spec,
-    own: IssueBranches,
     mergerIterations: number,
-  ): Promise<void> => {
-    const stay = async (action: 'draft' | 'failed', detail: string) => {
+  ): Promise<boolean> => {
+    const own: IssueBranches = { issue: spec.number, branch: spec.branch, specBranch: spec.branch };
+    const stay = async (action: 'draft' | 'failed', detail: string): Promise<boolean> => {
       failed++;
       print(
         `  ✗ spec #${spec.number}: ${action === 'draft' ? 'stays a draft' : 'failed'}: ${detail}`,
       );
       await logFinish(spec, action, detail);
+      return true;
     };
     try {
       const subs = await tracker.subIssues(spec.number);
-      if (!subs.every((ticket) => ticket.state === 'CLOSED')) return;
+      if (!subs.every((ticket) => ticket.state === 'CLOSED')) return false;
       const specTask: SpecTask = { number: spec.number, title: spec.title, branch: spec.branch };
       const cap = limits.mergerIterations;
       const checks = await checkLoop({
@@ -1744,8 +1760,9 @@ const runLocked = async (
       await tracker.markReady(url, body);
       print(`  ✓ spec #${spec.number}: ready ${url}`);
       await logFinish(spec, 'ready', url);
+      return true;
     } catch (error) {
-      await stay('failed', reasonOf(error));
+      return stay('failed', reasonOf(error));
     }
   };
 
@@ -1789,7 +1806,6 @@ const runLocked = async (
   // updated, then the spec is finished as after a last merge. Its merger closes
   // whatever happens.
   const finishOne = async (spec: Spec): Promise<void> => {
-    const own: IssueBranches = { issue: spec.number, branch: spec.branch, specBranch: spec.branch };
     let merger: MergerSandbox;
     try {
       await sandboxes.prepareBase([spec.branch]);
@@ -1807,7 +1823,7 @@ const runLocked = async (
         await logFinish(spec, 'failed', 'its spec PR could not be written');
         return;
       }
-      await finishSpec(merger, spec, own, 0);
+      await finishSpec(merger, spec, 0);
     } finally {
       await merger.close();
     }
@@ -1960,6 +1976,7 @@ const runLocked = async (
         if (merge.merged) {
           await record('merged', `${spec.branch} at ${merge.commit}`, gate.passed);
           if (!merge.specPr) failed++;
+          if (merge.specFinished !== undefined) finishedByMerge.push(merge.specFinished);
         } else {
           await record(
             interrupted(issue.number) ? 'interrupted' : 'failed',
@@ -2029,7 +2046,7 @@ const runLocked = async (
     touched.set(prBranch, [...(touched.get(prBranch) ?? []), number]);
   };
   for (const { issue, branch, spec } of allSelected) touch(spec?.branch ?? branch, issue.number);
-  for (const spec of finishedSpecs) touch(spec.branch, spec.number);
+  for (const spec of [...finishedByMerge, ...finishedSpecs]) touch(spec.branch, spec.number);
   // Every summary of this run carries its id, so a run that is on both a PR and an
   // issue is counted once.
   const runId = randomUUID();
