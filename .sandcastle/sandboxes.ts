@@ -11,7 +11,7 @@ import { CACHE_HOST, HARDENING_RUN_ARGS, PNPM_STORE_SANDBOX, prepareGolden } fro
 import { fetchForRun } from './fetch.ts';
 import type { Host } from './host.ts';
 import { retryOnce } from './retry.ts';
-import { DEFAULT_AGENTS, type AgentRole, type AgentSetting } from './agents.ts';
+import { DEFAULT_AGENTS, type AgentSetting, type AgentSettings } from './agents.ts';
 import {
   BASE_BRANCH,
   type AgentCall,
@@ -295,7 +295,7 @@ const runGateIn = async (sandbox: WorktreeSandbox, base: string): Promise<GateRe
 /** What the sandboxes need from the run: the resources, the agents' settings and the run log. */
 export interface SandboxOptions {
   readonly resources?: SandboxResources;
-  readonly agents?: Readonly<Record<AgentRole, AgentSetting>>;
+  readonly agents?: AgentSettings;
   readonly runLog: RunLog;
 }
 

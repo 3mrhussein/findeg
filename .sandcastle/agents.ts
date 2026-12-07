@@ -19,7 +19,10 @@ export interface AgentSetting {
   readonly maxBudgetUsd: number;
 }
 
-export const DEFAULT_AGENTS: Readonly<Record<AgentRole, AgentSetting>> = {
+/** Every role's setting. */
+export type AgentSettings = Readonly<Record<AgentRole, AgentSetting>>;
+
+export const DEFAULT_AGENTS: AgentSettings = {
   // Sees one issue title and answers one word: the cheapest model will do.
   // One turn: it needs no tool.
   typeClassifier: { model: 'claude-haiku-5-5', maxTurns: 1, maxBudgetUsd: 0.05 },
@@ -46,7 +49,7 @@ const isEffort = (value: string): value is Effort => (EFFORTS as readonly string
  */
 export const agentSettings = (
   env: Readonly<Record<string, string | undefined>>,
-): Readonly<Record<AgentRole, AgentSetting>> => {
+): AgentSettings => {
   const model = env.SANDCASTLE_IMPLEMENTER_MODEL || undefined;
   const effort = env.SANDCASTLE_IMPLEMENTER_EFFORT || undefined;
   if (model !== undefined && !MODEL.test(model)) {
