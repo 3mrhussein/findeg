@@ -244,9 +244,19 @@ const specScope = (spec: SpecTask): FollowUpScope => ({
   branch: spec.branch,
 });
 
+// The wording both fix prompts take from the scope.
+const scopeArgs = ({ spec, issue, branch }: FollowUpScope): Record<string, string> => ({
+  FIX_ON: spec ? `, on ${branch}` : '',
+  TEST_BASE: spec
+    ? '`TURBO_SCM_BASE` is already `origin/develop` here'
+    : "`TURBO_SCM_BASE` is already set to this sandbox's base",
+  ISSUE: String(issue),
+});
+
 const gateFixPrompt = (scope: FollowUpScope, gate: GateResult): string => {
   const { spec, issue, branch } = scope;
   return fillPrompt(GATE_FIX_PROMPT, {
+    ...scopeArgs(scope),
     HEADING: spec ? 'THE SPEC GATE FAILED' : 'THE GATE FAILED',
     SITUATION: spec
       ? `Every ticket of spec #${issue} is merged into branch ${branch}. The harness then ran the gate on ${branch}, against develop, and it failed with exit code ${gate.exitCode}:`
@@ -256,11 +266,6 @@ const gateFixPrompt = (scope: FollowUpScope, gate: GateResult): string => {
     CONTEXT: spec
       ? "Each ticket's gate passed on its own branch, and the after-merge gate passed after each merge. This failure comes from the whole spec together."
       : '',
-    FIX_ON: spec ? `, on ${branch}` : '',
-    TEST_BASE: spec
-      ? '`TURBO_SCM_BASE` is already `origin/develop` here'
-      : "`TURBO_SCM_BASE` is already set to this sandbox's base",
-    ISSUE: String(issue),
     AFTER: spec
       ? 'Do not push. The harness pushes the spec branch, then runs CI and the gate again.'
       : 'The harness runs the reviewer and the gate again after you.',
@@ -270,16 +275,12 @@ const gateFixPrompt = (scope: FollowUpScope, gate: GateResult): string => {
 const ciFixPrompt = (scope: FollowUpScope, ci: CiResult): string => {
   const { spec, issue, branch } = scope;
   return fillPrompt(CI_FIX_PROMPT, {
+    ...scopeArgs(scope),
     SITUATION: spec
       ? `Every ticket of spec #${issue} is merged into branch ${branch}, and the gate passed on it. The required check \`${CI_CHECK}\` on the pushed commit of ${branch} did not pass (conclusion: ${factSafe(ci.conclusion)}).`
       : `After the reviewer and the harness's gate passed on branch ${branch} for issue ${issue}, the required check \`${CI_CHECK}\` on the pushed commit did not pass (conclusion: ${factSafe(ci.conclusion)}).`,
     CI_URL: factSafe(ci.url ?? '(no link)'),
     CI_SUMMARY: factSafe(ci.summary) || '(no summary)',
-    FIX_ON: spec ? `, on ${branch}` : '',
-    TEST_BASE: spec
-      ? '`TURBO_SCM_BASE` is already `origin/develop` here'
-      : "`TURBO_SCM_BASE` is already set to this sandbox's base",
-    ISSUE: String(issue),
     AFTER: spec
       ? 'Do not push. The harness pushes the spec branch, then runs CI and the gate again.'
       : 'The harness runs the reviewer, the gate and CI again after you.',
@@ -591,7 +592,6 @@ export const sandcastleSandboxes = (
       followUp: (task: MergeTask, gate: GateResult) =>
         resumeMerger(task.issue, mergeFixPrompt(task, gate), 'merger (after-merge gate follow-up)'),
       runGate: () => runGateIn(sandbox, BASE_BRANCH),
-      // The spec gate is the same command on the same branch; only its phase differs.
       followUpSpec: (spec: SpecTask, gate: GateResult) =>
         resumeMerger(
           spec.number,
