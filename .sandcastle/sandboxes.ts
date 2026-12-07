@@ -1,58 +1,90 @@
 // The Sandboxes port on Sandcastle and the host's git. Prompts and models live
 // here, behind the port; the orchestrator only says which role runs when.
 
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import * as sandcastle from '@ai-hero/sandcastle';
+import type { LoggingOption } from '@ai-hero/sandcastle';
 import { defaultImageName, docker } from '@ai-hero/sandcastle/sandboxes/docker';
 import { CACHE_HOST, HARDENING_RUN_ARGS, PNPM_STORE_SANDBOX, prepareGolden } from './golden.ts';
 import { fetchForRun } from './fetch.ts';
 import type { Host } from './host.ts';
 import { retryOnce } from './retry.ts';
+import { DEFAULT_AGENTS, type AgentRole, type AgentSetting } from './agents.ts';
 import {
   BASE_BRANCH,
-  type AgentRun,
+  type AgentCall,
   type CiResult,
   type GateResult,
   type IssueSandbox,
   type MergeTask,
   type MergerSandbox,
+  type PhaseName,
+  type RunLog,
   type Sandboxes,
   type Task,
+  type TokenUsage,
+  type WrittenBody,
 } from './orchestrator.ts';
 
-// Every agent call is capped in turns and in estimated spend: runaway guards,
-// not accounting. Both apply per `claude --print` call (each iteration and each
-// follow-up). The spend is Claude Code's list-price estimate, whose behaviour
-// under a subscription login is unverified.
-interface AgentLimits {
-  readonly maxTurns: number;
-  readonly maxBudgetUsd: number;
-}
+// Each role's agent: its model, effort and runaway guards come from agents.ts.
+// The guards apply per `claude --print` call (each iteration and each follow-up).
+const agentProvider = (setting: AgentSetting) =>
+  sandcastle.claudeCode(setting.model, {
+    ...(setting.effort === undefined ? {} : { effort: setting.effort }),
+    maxTurns: setting.maxTurns,
+    maxBudgetUsd: setting.maxBudgetUsd,
+  });
 
-const agent = (
-  model: string,
-  limits: AgentLimits,
-  options: Omit<sandcastle.ClaudeCodeOptions, keyof AgentLimits> = {},
-) => sandcastle.claudeCode(model, { ...options, ...limits });
+// The agent's stream goes to a log file per call, beside Sandcastle's own logs.
+// Its text and tool calls also go to the run log, cut to this many characters.
+const AGENT_LOG_DIR = resolve('.sandcastle', 'logs');
+const STREAM_DETAIL_CHARS = 500;
 
-// Default agent for each role. Change models, effort and limits here, not at
-// the call sites below.
-const AGENTS = {
-  // Sees one issue title and answers one word: the cheapest model will do.
-  // One turn: it needs no tool.
-  typeClassifier: agent('claude-haiku-5-5', { maxTurns: 1, maxBudgetUsd: 0.05 }),
-  // Implementers run many iterations; a fast, cheap model keeps cost down.
-  implementer: agent('claude-haiku-5-5', { maxTurns: 150, maxBudgetUsd: 5 }),
-  // Reviewers read one diff each and are the quality gate for Haiku's work.
-  reviewer: agent('claude-sonnet-5-5', { maxTurns: 80, maxBudgetUsd: 5 }, { effort: 'high' }),
-  // The merger merges one reviewed ticket into its spec branch and resolves any
-  // conflict, which takes judgment across two branches' intent.
-  merger: agent('claude-sonnet-5-5', { maxTurns: 80, maxBudgetUsd: 3 }, { effort: 'high' }),
-  // The PR writer summarises one reviewed branch, the gate's and CI's results. It
-  // runs no checks, so it needs few turns.
-  prWriter: agent('claude-sonnet-5-5', { maxTurns: 30, maxBudgetUsd: 1 }),
+// What one call's stream is logged as: a file for the call, and the run log's
+// `agent-event` records for each text and tool call.
+const agentLogging = (runLog: RunLog, phase: PhaseName, issue: number): LoggingOption => {
+  mkdirSync(AGENT_LOG_DIR, { recursive: true });
+  const stamp = new Date().toISOString().replaceAll(':', '-');
+  const path = join(
+    AGENT_LOG_DIR,
+    `${phase}-${issue}-${stamp}-${randomBytes(3).toString('hex')}.log`,
+  );
+  return {
+    type: 'file',
+    path,
+    onAgentStreamEvent: (event) => {
+      if (event.type === 'raw') return;
+      const detail = event.type === 'text' ? event.message : `${event.name} ${event.formattedArgs}`;
+      void runLog.append({
+        kind: 'agent-event',
+        issue,
+        phase,
+        iteration: event.iteration,
+        event: event.type === 'text' ? 'text' : 'toolCall',
+        detail: detail.slice(0, STREAM_DETAIL_CHARS),
+      });
+    },
+  };
 };
+
+const usageOf = (use: sandcastle.IterationUsage): TokenUsage => ({
+  input: use.inputTokens,
+  cacheRead: use.cacheReadInputTokens,
+  cacheWrite: use.cacheCreationInputTokens,
+  output: use.outputTokens,
+});
+
+// What one agent call did, from its run result.
+const callOf = (setting: AgentSetting, result: sandcastle.SandboxRunResult): AgentCall => ({
+  model: setting.model,
+  effort: setting.effort ?? 'default',
+  tokens: result.iterations.map((iteration) =>
+    iteration.usage === undefined ? null : usageOf(iteration.usage),
+  ),
+  completionSignal: result.completionSignal,
+});
 
 /** Each sandbox's CPU and memory cap, and the build tools' share of it. */
 export interface SandboxResources {
@@ -260,11 +292,25 @@ const runGateIn = async (sandbox: WorktreeSandbox, base: string): Promise<GateRe
   };
 };
 
+/** What the sandboxes need from the run: the resources, the agents' settings and the run log. */
+export interface SandboxOptions {
+  readonly resources?: SandboxResources;
+  readonly agents?: Readonly<Record<AgentRole, AgentSetting>>;
+  readonly runLog: RunLog;
+}
+
 export const sandcastleSandboxes = (
   host: Host,
-  resources: SandboxResources = DEFAULT_RESOURCES,
+  { resources = DEFAULT_RESOURCES, agents = DEFAULT_AGENTS, runLog }: SandboxOptions,
 ): Sandboxes => {
   mkdirSync(TURBO_CACHE_HOST, { recursive: true });
+  const providers = {
+    typeClassifier: agentProvider(agents.typeClassifier),
+    implementer: agentProvider(agents.implementer),
+    reviewer: agentProvider(agents.reviewer),
+    merger: agentProvider(agents.merger),
+    prWriter: agentProvider(agents.prWriter),
+  };
   // The golden clone command, set by prepareBase before any sandbox opens.
   let clone: string | undefined;
 
@@ -313,54 +359,64 @@ export const sandcastleSandboxes = (
   const issueSandbox = (sandbox: WorktreeSandbox, branch: string, base: string): IssueSandbox => {
     // The implementer's latest run: a failed gate or CI check resumes its session.
     let implementer: sandcastle.SandboxRunResult | undefined;
-    const resumeImplementer = async (prompt: string, name: string): Promise<AgentRun> => {
+    const resumeImplementer = async (
+      issue: number,
+      prompt: string,
+      name: string,
+    ): Promise<AgentCall> => {
       if (implementer?.resume === undefined) {
         throw new Error(`The implementer's session for ${branch} cannot be resumed.`);
       }
-      implementer = await implementer.resume(prompt, { name });
-      return { iterations: implementer.iterations.length };
+      implementer = await implementer.resume(prompt, {
+        name,
+        logging: agentLogging(runLog, 'implementer', issue),
+      });
+      return callOf(agents.implementer, implementer);
     };
     return {
       // One iteration per call: the orchestrator pushes between iterations.
-      // The completion signal is what stops Sandcastle's own loop, so it is
-      // read here.
+      // The completion signal is what stops Sandcastle's own loop, and it is
+      // reported on the call.
       implementIteration: async (task: Task) => {
         implementer = await sandbox.run({
           name: 'implementer',
           maxIterations: 1,
-          agent: AGENTS.implementer,
+          agent: providers.implementer,
           promptFile: './.sandcastle/implement-prompt.md',
           promptArgs: {
             TASK_ID: String(task.issue),
             ISSUE_TITLE: promptSafe(task.title),
             BRANCH: task.branch,
           },
+          logging: agentLogging(runLog, 'implementer', task.issue),
         });
-        return { completed: implementer.completionSignal !== undefined };
+        return callOf(agents.implementer, implementer);
       },
       followUp: async (task: Task, gate: GateResult) =>
-        resumeImplementer(gateFixPrompt(task, gate), 'implementer (gate follow-up)'),
+        resumeImplementer(task.issue, gateFixPrompt(task, gate), 'implementer (gate follow-up)'),
       followUpCi: async (task: Task, ci: CiResult) =>
-        resumeImplementer(ciFixPrompt(task, ci), 'implementer (CI follow-up)'),
+        resumeImplementer(task.issue, ciFixPrompt(task, ci), 'implementer (CI follow-up)'),
       hasWork: () => isAheadOf(branch, base),
       review: async (task: Task) => {
-        await sandbox.run({
+        const result = await sandbox.run({
           name: 'reviewer',
           maxIterations: 1,
-          agent: AGENTS.reviewer,
+          agent: providers.reviewer,
           promptFile: './.sandcastle/review-prompt.md',
           promptArgs: { BRANCH: task.branch, BASE: `origin/${base}` },
+          logging: agentLogging(runLog, 'reviewer', task.issue),
         });
+        return callOf(agents.reviewer, result);
       },
       runGate: () => runGateIn(sandbox, base),
-      writePrBody: async (task: Task, gate: GateResult, ci: CiResult) => {
+      writePrBody: async (task: Task, gate: GateResult, ci: CiResult): Promise<WrittenBody> => {
         // A file left by an earlier run must not stand in for this one's body.
         const file = await worktreeFile(branch, PR_BODY_FILE);
         rmSync(file, { force: true });
-        await sandbox.run({
+        const result = await sandbox.run({
           name: 'pr-writer',
           maxIterations: 1,
-          agent: AGENTS.prWriter,
+          agent: providers.prWriter,
           promptFile: './.sandcastle/pr-prompt.md',
           promptArgs: {
             TASK_ID: String(task.issue),
@@ -377,13 +433,14 @@ export const sandcastleSandboxes = (
             ),
             PR_BODY_FILE,
           },
+          logging: agentLogging(runLog, 'pr-writer', task.issue),
         });
         // The body is data the PR writer wrote to a file: the host reads it, and
         // no stdout is parsed.
         if (!existsSync(file)) throw new Error(`The PR writer wrote no ${PR_BODY_FILE}`);
         const body = readFileSync(file, 'utf8');
         if (!body.trim()) throw new Error(`The PR writer's ${PR_BODY_FILE} is empty`);
-        return body;
+        return { body, call: callOf(agents.prWriter, result) };
       },
       close: async () => {
         await sandbox.close();
@@ -400,7 +457,7 @@ export const sandcastleSandboxes = (
         merger = await sandbox.run({
           name: 'merger',
           maxIterations,
-          agent: AGENTS.merger,
+          agent: providers.merger,
           promptFile: './.sandcastle/merge-prompt.md',
           promptArgs: {
             TASK_ID: String(task.issue),
@@ -408,8 +465,9 @@ export const sandcastleSandboxes = (
             SPEC_BRANCH: task.specBranch,
             ISSUE_TITLE: promptSafe(task.title),
           },
+          logging: agentLogging(runLog, 'merger', task.issue),
         });
-        return { iterations: merger.iterations.length };
+        return callOf(agents.merger, merger);
       },
       followUp: async (task: MergeTask, gate: GateResult) => {
         if (merger?.resume === undefined) {
@@ -417,8 +475,9 @@ export const sandcastleSandboxes = (
         }
         merger = await merger.resume(mergeFixPrompt(task, gate), {
           name: 'merger (after-merge gate follow-up)',
+          logging: agentLogging(runLog, 'merger', task.issue),
         });
-        return { iterations: merger.iterations.length };
+        return callOf(agents.merger, merger);
       },
       runGate: () => runGateIn(sandbox, BASE_BRANCH),
       close: async () => {
@@ -432,7 +491,7 @@ export const sandcastleSandboxes = (
       const result = await sandcastle.run({
         sandbox: cappedSandbox(resources),
         name: 'type-classifier',
-        agent: AGENTS.typeClassifier,
+        agent: providers.typeClassifier,
         promptFile: './.sandcastle/classify-prompt.md',
         promptArgs: {
           ISSUE_TITLE: promptSafe(title),

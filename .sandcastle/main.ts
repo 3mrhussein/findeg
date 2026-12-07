@@ -40,7 +40,11 @@
 //            One ticket merges at a time. A failure leaves the ticket open for
 //            the next run. After each merge the spec's draft PR is opened (the
 //            first merge) or updated: its body lists the spec's tickets.
-// Every skip, gate and outcome is appended to .sandcastle/logs/run-<time>.jsonl.
+//   Summary: the run's PRs get one comment each: a standalone issue's PR, or a
+//            spec's PR for its tickets. It lists the phases, outcomes, durations
+//            and tokens of the run.
+// Every phase (model, effort, timing, tokens, outcome, decision), agent stream
+// event, skip and outcome is appended to .sandcastle/logs/run-<time>.jsonl.
 //
 // Usage:
 //   pnpm sandcastle
@@ -55,9 +59,15 @@
 //   SANDCASTLE_CPUS              each sandbox's CPU cap (2)
 //   SANDCASTLE_MEMORY_GIB        each sandbox's memory cap, in GiB (4)
 //   SANDCASTLE_TURBO_CONCURRENCY turbo tasks at once inside a sandbox (2)
+//
+// The implementer's model and effort, for one run (the comparison arm); the
+// defaults are in agents.ts:
+//   SANDCASTLE_IMPLEMENTER_MODEL    e.g. claude-sonnet-5-5
+//   SANDCASTLE_IMPLEMENTER_EFFORT   low, medium, high, xhigh or max
 
 import { existsSync, readFileSync } from 'node:fs';
 import { defaultImageName } from '@ai-hero/sandcastle/sandboxes/docker';
+import { agentSettings } from './agents.ts';
 import { FAST_FETCH_ENV } from './fetch.ts';
 import { githubTracker } from './github.ts';
 import { createHost } from './host.ts';
@@ -108,6 +118,12 @@ const mode: RunMode =
       }
     : { kind: 'frontier' };
 
+// Each role's model and effort are in agents.ts; the implementer's can be switched
+// for this run.
+const agents = agentSettings(process.env);
+const implementer = agents.implementer;
+console.log(`Implementer: ${implementer.model}, effort ${implementer.effort ?? 'default'}`);
+
 const host = await createHost();
 const runLog = jsonlRunLog();
 console.log(`Run log: ${runLog.path}`);
@@ -117,7 +133,7 @@ const { exitCode } = await runSandcastle({
   variant: VARIANT || undefined,
   lock: hostRunLock(),
   tracker: githubTracker(host),
-  sandboxes: sandcastleSandboxes(host, resources),
+  sandboxes: sandcastleSandboxes(host, { resources, agents, runLog }),
   preflight: sandcastlePreflight({
     host,
     envFile: existsSync('.sandcastle/.env') ? readFileSync('.sandcastle/.env', 'utf8') : undefined,
