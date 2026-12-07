@@ -957,6 +957,11 @@ const closedAt = (comments: readonly string[], specBranch: string): string | und
   return undefined;
 };
 
+// Whether a PR body closes issue `number` with a GitHub closing keyword (close, fix or
+// resolve, in any case, as `Closes #n`, `Fixes #n` or `resolves #n`). `#n0` is another issue.
+const closesIssue = (body: string, number: number): boolean =>
+  new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+#${number}(?!\\d)`, 'i').test(body);
+
 // What a spec PR's body does not name: each ticket, and its merge commit when its closing
 // comment gives one. A ticket closed another way (by its own PR before the spec branch
 // existed, or by hand) has no merge commit to name, so only its number is required.
@@ -1437,6 +1442,15 @@ const runLocked = async (
       // The PR is marked ready only on the head CI checked, pushed and local alike.
       const drift = await headDrift(branch, head);
       if (drift !== undefined) return { gate, body: undefined, draftReason: drift, prOpened };
+      // Without the closing line, merging the PR would leave the issue open.
+      if (!closesIssue(written.body, issue.number)) {
+        return {
+          gate,
+          body: undefined,
+          draftReason: `the PR body has no "Closes #${issue.number}" line`,
+          prOpened,
+        };
+      }
       return { gate, body: written.body, draftReason: undefined, prOpened };
     } finally {
       await sandbox.close();
@@ -1714,6 +1728,10 @@ const runLocked = async (
       // the body names every ticket and its merge commit.
       const drift = await headDrift(spec.branch, head);
       if (drift !== undefined) return await stay('draft', drift);
+      // Merging the spec PR would leave the spec open without its closing line.
+      if (!closesIssue(written.body, spec.number)) {
+        return await stay('draft', `the spec PR body has no "Closes #${spec.number}" line`);
+      }
       const missing = missingFromSpecBody(written.body, tickets);
       if (missing !== undefined) return await stay('draft', missing);
       const url = await tracker.openPrFor(spec.branch);
