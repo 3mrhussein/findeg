@@ -2853,6 +2853,83 @@ describe('finishing a spec in any run', () => {
   });
 });
 
+describe('a spec finished by the merge of its last ticket', () => {
+  // Spec #100 with the one ticket #101, which merges in the run and closes the spec.
+  const SPEC_PR_URL = 'https://github.test/pull/1';
+
+  it('records the spec gate, CI and PR writer under the spec, and the merge phases under the ticket', async () => {
+    const { tracker } = fakeTracker(specAndTickets().slice(0, 2));
+    const { sandboxes } = fakeSandboxes();
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(
+      phaseRecords(records, 'spec-gate').map((record) => record.issue),
+      [100],
+    );
+    assert.deepEqual(
+      phaseRecords(records, 'ci').map((record) => record.issue),
+      [100],
+    );
+    assert.deepEqual(
+      phaseRecords(records, 'pr-writer').map((record) => record.issue),
+      [100],
+    );
+    assert.deepEqual(
+      phaseRecords(records, 'merger').map((record) => record.issue),
+      [101],
+    );
+    assert.deepEqual(
+      phaseRecords(records, 'merge-gate').map((record) => record.issue),
+      [101],
+    );
+    assert.deepEqual(
+      finishRecords(records).map((record) => [record.spec, record.action]),
+      [[100, 'ready']],
+    );
+  });
+
+  it("summarises the spec's finish on its PR with its own rows, and the ticket's rows stop at its merge-gate", async () => {
+    const { tracker, comments } = fakeTracker(specAndTickets().slice(0, 2));
+    const { sandboxes } = fakeSandboxes();
+    const { runLog } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.deepEqual(
+      comments.map((comment) => comment.url),
+      [SPEC_PR_URL],
+    );
+    const body = comments[0]?.body ?? '';
+    assert.match(body, /- #101: merged/);
+    assert.match(body, /- #100: ready \(https:\/\/github\.test\/pull\/1\)/);
+    assert.match(body, /\| #100 \| spec-gate/);
+    assert.match(body, /\| #100 \| pr-writer \|/);
+    assert.match(body, /\| #101 \| merge-gate/);
+    assert.doesNotMatch(body, /\| #101 \| (spec-gate|ci|pr-writer)/);
+  });
+
+  it('leaves the spec PR a draft when its spec gate fails at the cap: a failed run of the spec, not the ticket', async () => {
+    const { tracker, comments, ready } = fakeTracker(specAndTickets().slice(0, 2));
+    const { sandboxes } = fakeSandboxes({ specGates: { 'feat/100-sandcastle': [false] } });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(
+      finishRecords(records).map((record) => [record.spec, record.action]),
+      [[100, 'draft']],
+    );
+    const body = comments.at(-1)?.body ?? '';
+    assert.match(body, /- #100: draft \(its spec gate failed \(exit 1\)\)/);
+    assert.match(body, /- #101: merged/);
+  });
+});
+
 describe('the run lock', () => {
   const heldLock = (message: string): RunLock => ({
     acquire: async () => ({ acquired: false, message }),
