@@ -1243,6 +1243,16 @@ const runLocked = async (
       const specTask: SpecTask = { number: spec.number, title: spec.title, branch: spec.branch };
       const cap = limits.mergerIterations;
       let iterations = mergerIterations;
+      // The merger's follow-up fixes the branch; the harness pushes the fix.
+      const resume = async (reason: string, followUp: () => Promise<AgentCall>) => {
+        const resumed = await phase(
+          { ...own, phase: 'merger', decision: { action: 'resume', reason } },
+          followUp,
+          (call) => agentFacts(call),
+        );
+        iterations += resumed.tokens.length;
+        await sandboxes.push(spec.branch);
+      };
       for (let pass = 1; ; pass++) {
         const gate = await phase(
           { ...own, phase: 'spec-gate', pass, decision: null, mergerIterations: iterations },
@@ -1255,20 +1265,10 @@ const runLocked = async (
         if (!gate.passed) {
           if (iterations >= cap)
             return await stay('draft', `its spec gate failed (exit ${gate.exitCode})`);
-          const resumed = await phase(
-            {
-              ...own,
-              phase: 'merger',
-              decision: {
-                action: 'resume',
-                reason: `the spec gate failed (exit ${gate.exitCode}): the merger resumes its session`,
-              },
-            },
+          await resume(
+            `the spec gate failed (exit ${gate.exitCode}): the merger resumes its session`,
             () => merger.followUpSpec(specTask, gate),
-            (call) => agentFacts(call),
           );
-          iterations += resumed.tokens.length;
-          await sandboxes.push(spec.branch);
           continue;
         }
         // CI checks the spec PR's head, so the spec branch is pushed before it runs.
@@ -1283,20 +1283,10 @@ const runLocked = async (
           `  spec #${spec.number} ci pass ${pass}: ${ci.state} (${ci.conclusion})${ci.url ? ` ${ci.url}` : ''}`,
         );
         if (ci.state === 'red' && iterations < cap) {
-          const resumed = await phase(
-            {
-              ...own,
-              phase: 'merger',
-              decision: {
-                action: 'resume',
-                reason: `CI / Gate is red (${ci.conclusion}) on the spec PR's head: the merger resumes its session`,
-              },
-            },
+          await resume(
+            `CI / Gate is red (${ci.conclusion}) on the spec PR's head: the merger resumes its session`,
             () => merger.followUpSpecCi(specTask, ci),
-            (call) => agentFacts(call),
           );
-          iterations += resumed.tokens.length;
-          await sandboxes.push(spec.branch);
           continue;
         }
         if (ci.state !== 'green') {

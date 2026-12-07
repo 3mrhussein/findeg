@@ -1772,7 +1772,7 @@ const finishRecords = (records: RunRecord[]) =>
   records.flatMap((record) => (record.kind === 'spec-finish' ? [record] : []));
 
 describe('finishing a spec', () => {
-  // Spec #100 with tickets #101 and #102, both mergeable: the last merge finishes the spec.
+  // The URLs of the PRs the run marked ready.
   const finished = (ready: { url: string; body: string }[]) => ready.map((pr) => pr.url);
   // Spec #100 with tickets #101 and #102; #102 is blocked, so only #101 merges in the run.
   const oneMergeable = (): TrackedIssue[] => [
