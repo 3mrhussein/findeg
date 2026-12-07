@@ -854,7 +854,7 @@ const runLocked = async (
   // The issues the current cycle selected. Each cycle reassigns it.
   let selected: Selected[] = [];
   // The specs a manual run names: finished, never worked as issues.
-  let namedSpecs: TrackedIssue[] = [];
+  const namedSpecs: TrackedIssue[] = [];
   // The specs a ticket was merged into this run: each is finished, or stays so, by that merge.
   const mergedSpecs = new Set<number>();
   let failed = 0;
@@ -1596,8 +1596,10 @@ const runLocked = async (
   // specs, a manual run the ones it names. A spec a merge in this run finished is
   // left alone, and no spec is finished once an agent error has stopped the run.
   const finishSpecs = async (): Promise<void> => {
-    const candidates =
-      mode.kind === 'manual' ? namedSpecs : variant ? [] : await tracker.openSpecs();
+    let candidates: readonly TrackedIssue[];
+    if (mode.kind === 'manual') candidates = namedSpecs;
+    else if (variant) candidates = [];
+    else candidates = await tracker.openSpecs();
     const finishable: Spec[] = [];
     for (const candidate of [...candidates].sort((a, b) => a.number - b.number)) {
       try {
