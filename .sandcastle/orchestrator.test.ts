@@ -206,6 +206,7 @@ const fakeSandboxes = ({
   headMoves = [],
   unpushed = [],
   specBodyOmits = [],
+  closingLines = {},
 }: {
   /** Branches already on origin, from an earlier run. */
   remote?: string[];
@@ -235,7 +236,14 @@ const fakeSandboxes = ({
   unpushed?: string[];
   /** Spec PR body lines the spec PR writer leaves out: `#<n>` drops a ticket, `sha:<n>` its merge commit. */
   specBodyOmits?: string[];
+  /** Branch → the first line its PR writer writes; `''` leaves it out. Default: `Closes #<issue>`. */
+  closingLines?: Record<string, string>;
 } = {}) => {
+  // The first line of a PR body the writer writes for `branch` closing issue `number`.
+  const closingBlock = (branch: string, number: number): string[] => {
+    const line = closingLines[branch] ?? `Closes #${number}`;
+    return line === '' ? [] : [line, ''];
+  };
   const opened: { branch: string; base: string }[] = [];
   const ensured: string[] = [];
   const merged = new Set<string>();
@@ -310,7 +318,10 @@ const fakeSandboxes = ({
           log.push('pr-body');
           if (headMoves.includes(branch)) made[branch] = (made[branch] ?? 0) + 1;
           return {
-            body: `## Summary\n\nWork for #${task.issue}.\n\n## Evidence\n\n${gate.command}: ${gate.passed ? 'passed' : 'failed'}\n\nCI / Gate: ${ci.conclusion} ${ci.url}`,
+            body: [
+              ...closingBlock(branch, task.issue),
+              `## Summary\n\nWork for #${task.issue}.\n\n## Evidence\n\n${gate.command}: ${gate.passed ? 'passed' : 'failed'}\n\nCI / Gate: ${ci.conclusion} ${ci.url}`,
+            ].join('\n'),
             call: agentCall('pr-writer'),
           };
         },
@@ -397,8 +408,7 @@ const fakeSandboxes = ({
           );
           return {
             body: [
-              `Closes #${spec.number}`,
-              '',
+              ...closingBlock(specBranch, spec.number),
               `## Evidence\n\n${gate.command}: ${gate.passed ? 'passed' : 'failed'}\n\nCI / Gate: ${ci.conclusion} ${ci.url}`,
               '',
               '## Tickets',
@@ -938,7 +948,7 @@ describe('publishing', () => {
     assert.equal(prs[0]?.title, 'Feature | #60 | Add dispatch button');
     for (const pr of prs) assert.equal(decidePrTitle(pr).ok, true, decidePrTitle(pr).reason);
     assert.equal(ready.length, 1);
-    assert.match(ready[0]?.body ?? '', /^## Summary\n\nWork for #60\./);
+    assert.match(ready[0]?.body ?? '', /^Closes #60\n\n## Summary\n\nWork for #60\./);
     assert.match(
       ready[0]?.body ?? '',
       /## Evidence\n\nturbo run type-check lint test --affected: passed/,
@@ -1145,7 +1155,7 @@ describe('pushing progress', () => {
     assert.deepEqual(prs, []);
     assert.equal(events['feat/94-sandcastle']?.includes('open-draft'), false);
     assert.deepEqual(ready, [{ url: 'https://github.test/pull/98', body: ready[0]?.body ?? '' }]);
-    assert.match(ready[0]?.body ?? '', /^## Summary/);
+    assert.match(ready[0]?.body ?? '', /^Closes #94\n\n## Summary/);
     assert.deepEqual(outcomeRecords(records).at(-1), {
       kind: 'outcome',
       issue: 94,
@@ -1511,6 +1521,57 @@ describe('the checks before a PR is marked ready', () => {
       ready.map((pr) => pr.url),
       ['https://github.test/pull/1'],
     );
+  });
+
+  it('leaves a standalone PR a draft, naming the closing line, when its body does not close its issue', async () => {
+    const { tracker, ready } = fakeTracker([issue(122)], {}, {}, [], {
+      'feat/122-sandcastle': ['green'],
+    });
+    const { sandboxes } = fakeSandboxes({ closingLines: { 'feat/122-sandcastle': '' } });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.equal(
+      outcomeRecords(records).at(-1)?.detail,
+      'https://github.test/pull/1 stays a draft: the PR body has no "Closes #122" line',
+    );
+  });
+
+  it('leaves a standalone PR a draft when its body names only a longer number, as #n0 does not close #n', async () => {
+    const { tracker, ready } = fakeTracker([issue(122)], {}, {}, [], {
+      'feat/122-sandcastle': ['green'],
+    });
+    const { sandboxes } = fakeSandboxes({
+      closingLines: { 'feat/122-sandcastle': 'Closes #1220' },
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.match(outcomeRecords(records).at(-1)?.detail ?? '', /has no "Closes #122" line$/);
+  });
+
+  it('marks a standalone PR ready when its body closes its issue with Fixes or resolves', async () => {
+    for (const line of ['Fixes #122', 'resolves #122', 'CLOSED #122']) {
+      const { tracker, ready } = fakeTracker([issue(122)], {}, {}, [], {
+        'feat/122-sandcastle': ['green'],
+      });
+      const { sandboxes } = fakeSandboxes({ closingLines: { 'feat/122-sandcastle': line } });
+
+      const result = await run({ tracker, sandboxes });
+
+      assert.equal(result.exitCode, 0, line);
+      assert.deepEqual(
+        ready.map((pr) => pr.url),
+        ['https://github.test/pull/1'],
+        line,
+      );
+    }
   });
 });
 
@@ -2255,6 +2316,64 @@ describe('finishing a spec', () => {
       finishRecords(records).map((record) => [record.action, record.detail]),
       [['draft', 'the spec PR body does not name the merge commit of #102']],
     );
+  });
+
+  it('leaves the spec PR a draft, naming the closing line, when its body does not close the spec', async () => {
+    const specLog: string[] = [];
+    const { tracker, ready } = fakeTracker(specAndTickets(), {}, {}, specLog);
+    const { sandboxes } = fakeSandboxes({
+      specLog,
+      closingLines: { 'feat/100-sandcastle': '' },
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(
+      finishRecords(records).map((record) => [record.action, record.detail]),
+      [['draft', 'the spec PR body has no "Closes #100" line']],
+    );
+  });
+
+  it('leaves the spec PR a draft when its body closes a longer number than the spec', async () => {
+    const specLog: string[] = [];
+    const { tracker, ready } = fakeTracker(specAndTickets(), {}, {}, specLog);
+    const { sandboxes } = fakeSandboxes({
+      specLog,
+      closingLines: { 'feat/100-sandcastle': 'Closes #1000' },
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(
+      finishRecords(records).map((record) => [record.action, record.detail]),
+      [['draft', 'the spec PR body has no "Closes #100" line']],
+    );
+  });
+
+  it('marks the spec PR ready when its body closes the spec with Fixes or resolves', async () => {
+    for (const line of ['Fixes #100', 'resolves #100']) {
+      const specLog: string[] = [];
+      const { tracker, ready } = fakeTracker(specAndTickets(), {}, {}, specLog);
+      const { sandboxes } = fakeSandboxes({
+        specLog,
+        closingLines: { 'feat/100-sandcastle': line },
+      });
+
+      const result = await run({ tracker, sandboxes });
+
+      assert.equal(result.exitCode, 0, line);
+      assert.deepEqual(
+        ready.map((pr) => pr.url),
+        ['https://github.test/pull/1'],
+        line,
+      );
+    }
   });
 
   it('marks the spec PR ready when a ticket closed by hand has no closing comment and its body names only its number', async () => {
