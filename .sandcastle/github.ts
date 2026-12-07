@@ -115,7 +115,7 @@ const writeBodyFile = (body: string): string => {
 const REPO_FIELDS = ['-F', 'owner={owner}', '-F', 'name={repo}'];
 
 // The required check, as GitHub names it: the `Gate` job of the `CI` workflow.
-const CI_CHECK = 'CI / Gate';
+export const CI_CHECK = 'CI / Gate';
 // A CI run takes minutes: its check run is polled, and a result that does not
 // come in an hour is reported as unknown.
 const CI_POLL_MS = 30_000;

@@ -179,6 +179,68 @@ export interface CiResult {
   readonly summary: string;
 }
 
+/**
+ * An issue's own branches, as its phase records name them: the issue, its branch,
+ * and for a ticket the spec branch it is built on and merged into.
+ */
+interface IssueBranches {
+  readonly issue: number;
+  readonly branch: string;
+  readonly specBranch?: string;
+}
+
+/** A CI check the checks run after their gate: the pushed head's, when the work has CI. */
+interface CiPlan {
+  /** The branch whose head is pushed and checked. */
+  readonly branch: string;
+  /** How the check's print names it, e.g. `ci #12`. */
+  readonly printed: string;
+  /** Where a red check is, for the resume's reason: the spec PR's head, or nothing. */
+  readonly where: string;
+  /** Pushes the head CI checks, before it runs. */
+  readonly publish: () => Promise<void>;
+  /** Resumes the agent's session for one iteration, with the failed check. */
+  readonly resumeWithCi: (ci: CiResult) => Promise<AgentCall>;
+}
+
+/** One finish's checks: its agent, its gate, and CI when the work has it. */
+interface ChecksPlan {
+  readonly own: IssueBranches;
+  /** The agent whose session a failed check resumes, and the iterations it counts. */
+  readonly agent: 'implementer' | 'merger';
+  readonly iterations: number;
+  readonly cap: number;
+  /** The agent's call, as its record needs it: a resumed session's facts. */
+  readonly agentFacts: (call: AgentCall) => PhaseFacts;
+  /** The gate's phase: `gate`, `merge-gate` or `spec-gate`. */
+  readonly gatePhase: 'gate' | 'merge-gate' | 'spec-gate';
+  /** The gate's name in a resume's reason, e.g. `spec gate`. */
+  readonly gateName: string;
+  /** How the gate's print names it, e.g. `gate #12`. */
+  readonly printed: string;
+  readonly runGate: () => Promise<GateResult>;
+  /** Resumes the agent's session for one iteration, with the failed gate. */
+  readonly resumeWithGate: (gate: GateResult) => Promise<AgentCall>;
+  /** Runs before each gate: the reviewer, for the work of an issue. */
+  readonly beforeGate?: () => Promise<void>;
+  /** Runs after each resumed call: the push that publishes its fix. */
+  readonly afterResume?: () => Promise<void>;
+  /** CI after a passing gate, or undefined when the work has no CI (a ticket). */
+  readonly ci: CiPlan | undefined;
+}
+
+/**
+ * How the checks ended. `stopped`: `gate` when the gate failed at the cap, `ci`
+ * when CI is not green at the end. `checked`: CI's result and the head it checked,
+ * set once the gate passes when the work has CI.
+ */
+interface ChecksOutcome {
+  readonly gate: GateResult;
+  readonly iterations: number;
+  readonly stopped?: 'gate' | 'ci';
+  readonly checked?: { readonly ci: CiResult; readonly head: string };
+}
+
 /** The work one sandbox does for one issue. */
 export interface Task {
   readonly issue: number;
@@ -357,10 +419,11 @@ export interface MergerSandbox {
   merge(task: MergeTask, maxIterations: number): Promise<AgentCall>;
   /** Resumes the merger's session for one iteration, with the failed after-merge gate. */
   followUp(task: MergeTask, gate: GateResult): Promise<AgentCall>;
-  /** Runs the gate on the spec branch, compared with develop. */
+  /**
+   * Runs the gate on the spec branch, compared with develop: after a ticket's merge,
+   * and as the spec gate once all its tickets are merged. The orchestrator names the phase.
+   */
   runGate(): Promise<GateResult>;
-  /** Runs the spec gate on the spec branch, once all its tickets are merged: the same gate, its own phase. */
-  runSpecGate(): Promise<GateResult>;
   /** Resumes the merger's session for one iteration, with the failed spec gate. */
   followUpSpec(spec: SpecTask, gate: GateResult): Promise<AgentCall>;
   /** Resumes the merger's session for one iteration, with the spec PR head's failed CI check. */
@@ -1185,6 +1248,77 @@ const runLocked = async (
     return `the head moved after CI / Gate checked ${checked}: the branch is at ${local} locally and ${onOrigin}`;
   };
 
+  // The shape the three finishes share: a gate that fails resumes the agent's
+  // session, within its cap, and runs again; once it passes, the pushed head is
+  // checked by CI when the work has CI, and a red check resumes the session the
+  // same way. Every pass is recorded as its own phases. Undefined `checked` means
+  // the work has no CI: a ticket, whose gate is its last check.
+  const checkLoop = async (plan: ChecksPlan): Promise<ChecksOutcome> => {
+    let iterations = plan.iterations;
+    const counted = () =>
+      plan.agent === 'implementer'
+        ? { implementerIterations: iterations }
+        : { mergerIterations: iterations };
+    // A failed check resumes the agent's session with the reason, then the after-resume step.
+    const resume = async (reason: string, followUp: () => Promise<AgentCall>) => {
+      const resumed = await phase(
+        {
+          ...plan.own,
+          phase: plan.agent,
+          decision: {
+            action: 'resume',
+            reason: `${reason}: the ${plan.agent} resumes its session`,
+          },
+        },
+        followUp,
+        plan.agentFacts,
+      );
+      iterations += resumed.tokens.length;
+      await plan.afterResume?.();
+    };
+    for (let pass = 1; ; pass++) {
+      await plan.beforeGate?.();
+      const gate = await phase(
+        { ...plan.own, phase: plan.gatePhase, pass, decision: null, ...counted() },
+        plan.runGate,
+        gateFacts,
+      );
+      const { exitCode, passed } = gate;
+      print(
+        `  ${plan.printed} pass ${pass}: ${passed ? 'passed' : `failed (exit ${exitCode})`}, ${iterations}/${plan.cap} ${plan.agent} iterations`,
+      );
+      if (!passed) {
+        if (iterations >= plan.cap) return { gate, iterations, stopped: 'gate' };
+        await resume(`the ${plan.gateName} failed (exit ${exitCode})`, () =>
+          plan.resumeWithGate(gate),
+        );
+        continue;
+      }
+      const ci = plan.ci;
+      if (ci === undefined) return { gate, iterations };
+      // CI checks the pushed head, so the work is pushed before it runs.
+      await ci.publish();
+      const head = await sandboxes.commitOf(ci.branch);
+      const result = await phase(
+        { ...plan.own, phase: 'ci', pass, decision: null, ...counted() },
+        () => tracker.ciGate(head),
+        ciFacts(head),
+      );
+      print(
+        `  ${ci.printed} pass ${pass}: ${result.state} (${result.conclusion})${result.url ? ` ${result.url}` : ''}`,
+      );
+      if (result.state === 'red' && iterations < plan.cap) {
+        await resume(`CI / Gate is red (${result.conclusion})${ci.where}`, () =>
+          ci.resumeWithCi(result),
+        );
+        continue;
+      }
+      const checked = { ci: result, head };
+      if (result.state !== 'green') return { gate, iterations, stopped: 'ci', checked };
+      return { gate, iterations, checked };
+    }
+  };
+
   // Implement, then review and gate until the gate passes or the implementer's
   // iterations run out. Undefined when the branch has no commits. Every
   // implementer iteration, and every follow-up, is pushed as it ends. A ticket
@@ -1204,7 +1338,7 @@ const runLocked = async (
     const cap = limits.implementerIterations;
     const standalone = spec === undefined;
     const sandbox = await sandboxes.open(branch, spec?.branch ?? BASE_BRANCH);
-    const own = {
+    const own: IssueBranches = {
       issue: issue.number,
       branch,
       ...(spec === undefined ? {} : { specBranch: spec.branch }),
@@ -1235,102 +1369,73 @@ const runLocked = async (
         await pushProgress();
       }
       if (!(await sandbox.hasWork())) return undefined;
-      for (let pass = 1; ; pass++) {
-        await phase(
-          { ...own, phase: 'reviewer', decision: null },
-          () => sandbox.review(task),
-          (call) => agentFacts(call),
-        );
-        const gate = await phase(
-          { ...own, phase: 'gate', pass, decision: null, implementerIterations: iterations },
-          () => sandbox.runGate(),
-          gateFacts,
-        );
-        const { exitCode, passed } = gate;
-        print(
-          `  gate #${issue.number} pass ${pass}: ${passed ? 'passed' : `failed (exit ${exitCode})`}, ${iterations}/${cap} implementer iterations`,
-        );
-        if (!passed) {
-          if (iterations >= cap) {
-            return {
-              gate,
-              body: undefined,
-              draftReason: standalone ? `its gate failed (exit ${exitCode})` : undefined,
-              prOpened,
-            };
-          }
-          const resumed = await phase(
-            {
-              ...own,
-              phase: 'implementer',
-              decision: {
-                action: 'resume',
-                reason: `the gate failed (exit ${exitCode}): the implementer resumes its session`,
-              },
-            },
-            () => sandbox.followUp(task, gate),
-            implementerFacts,
+      const checks = await checkLoop({
+        own,
+        agent: 'implementer',
+        iterations,
+        cap,
+        agentFacts: implementerFacts,
+        gatePhase: 'gate',
+        gateName: 'gate',
+        printed: `gate #${issue.number}`,
+        runGate: () => sandbox.runGate(),
+        resumeWithGate: (gate) => sandbox.followUp(task, gate),
+        beforeGate: async () => {
+          await phase(
+            { ...own, phase: 'reviewer', decision: null },
+            () => sandbox.review(task),
+            (call) => agentFacts(call),
           );
-          iterations += resumed.tokens.length;
-          await pushProgress();
-          continue;
-        }
-        // A ticket's gate is its last check: the merger takes it from here.
-        if (!standalone) return { gate, body: undefined, draftReason: undefined, prOpened };
-
-        // The gate passed on this head: push it, then CI checks the pushed head.
-        await pushProgress();
-        const head = await sandboxes.commitOf(branch);
-        const ci = await phase(
-          { ...own, phase: 'ci', pass, decision: null, implementerIterations: iterations },
-          () => tracker.ciGate(head),
-          ciFacts(head),
-        );
-        print(
-          `  ci #${issue.number} pass ${pass}: ${ci.state} (${ci.conclusion})${ci.url ? ` ${ci.url}` : ''}`,
-        );
-        if (ci.state === 'red' && iterations < cap) {
-          const resumed = await phase(
-            {
-              ...own,
-              phase: 'implementer',
-              decision: {
-                action: 'resume',
-                reason: `CI / Gate is red (${ci.conclusion}): the implementer resumes its session`,
-              },
-            },
-            () => sandbox.followUpCi(task, ci),
-            implementerFacts,
-          );
-          iterations += resumed.tokens.length;
-          await pushProgress();
-          continue;
-        }
-        if (ci.state !== 'green') {
-          return {
-            gate,
-            body: undefined,
-            draftReason: `CI / Gate is ${ci.state} (${ci.conclusion})`,
-            prOpened,
-          };
-        }
-        const written = await phase(
-          {
-            ...own,
-            phase: 'pr-writer',
-            decision: {
-              action: 'hand-over',
-              reason: 'the gate and CI passed: the PR writer writes the body',
-            },
-          },
-          () => sandbox.writePrBody(task, gate, ci),
-          (written) => agentFacts(written.call),
-        );
-        // The PR is marked ready only on the head CI checked, pushed and local alike.
-        const drift = await headDrift(branch, head);
-        if (drift !== undefined) return { gate, body: undefined, draftReason: drift, prOpened };
-        return { gate, body: written.body, draftReason: undefined, prOpened };
+        },
+        afterResume: pushProgress,
+        ci: standalone
+          ? {
+              branch,
+              printed: `ci #${issue.number}`,
+              where: '',
+              publish: pushProgress,
+              resumeWithCi: (ci) => sandbox.followUpCi(task, ci),
+            }
+          : undefined,
+      });
+      const { gate } = checks;
+      if (checks.stopped === 'gate') {
+        return {
+          gate,
+          body: undefined,
+          draftReason: standalone ? `its gate failed (exit ${gate.exitCode})` : undefined,
+          prOpened,
+        };
       }
+      // A ticket's gate is its last check: the merger takes it from here.
+      if (checks.checked === undefined) {
+        return { gate, body: undefined, draftReason: undefined, prOpened };
+      }
+      const { ci, head } = checks.checked;
+      if (checks.stopped === 'ci') {
+        return {
+          gate,
+          body: undefined,
+          draftReason: `CI / Gate is ${ci.state} (${ci.conclusion})`,
+          prOpened,
+        };
+      }
+      const written = await phase(
+        {
+          ...own,
+          phase: 'pr-writer',
+          decision: {
+            action: 'hand-over',
+            reason: 'the gate and CI passed: the PR writer writes the body',
+          },
+        },
+        () => sandbox.writePrBody(task, gate, ci),
+        (written) => agentFacts(written.call),
+      );
+      // The PR is marked ready only on the head CI checked, pushed and local alike.
+      const drift = await headDrift(branch, head);
+      if (drift !== undefined) return { gate, body: undefined, draftReason: drift, prOpened };
+      return { gate, body: written.body, draftReason: undefined, prOpened };
     } finally {
       await sandbox.close();
     }
@@ -1343,7 +1448,11 @@ const runLocked = async (
     task: MergeTask,
     merger: MergerSandbox,
   ): Promise<{ commit: string; iterations: number }> => {
-    const own = { issue: task.issue, branch: task.ticketBranch, specBranch: task.specBranch };
+    const own: IssueBranches = {
+      issue: task.issue,
+      branch: task.ticketBranch,
+      specBranch: task.specBranch,
+    };
     const cap = limits.mergerIterations;
     const merge = await phase(
       {
@@ -1361,37 +1470,25 @@ const runLocked = async (
     if (!(await sandboxes.isMerged(task.ticketBranch, task.specBranch))) {
       throw new Error(`the merger did not merge ${task.ticketBranch} into ${task.specBranch}`);
     }
-    let iterations = merge.tokens.length;
-    for (let pass = 1; ; pass++) {
-      const gate = await phase(
-        { ...own, phase: 'merge-gate', pass, decision: null, mergerIterations: iterations },
-        () => merger.runGate(),
-        gateFacts,
+    const checks = await checkLoop({
+      own,
+      agent: 'merger',
+      iterations: merge.tokens.length,
+      cap,
+      agentFacts,
+      gatePhase: 'merge-gate',
+      gateName: 'after-merge gate',
+      printed: `merge #${task.issue}`,
+      runGate: () => merger.runGate(),
+      resumeWithGate: (gate) => merger.followUp(task, gate),
+      ci: undefined,
+    });
+    if (checks.stopped === 'gate') {
+      throw new Error(
+        `the after-merge gate still failed (exit ${checks.gate.exitCode}) at the merger's cap of ${cap} iterations`,
       );
-      const { exitCode, passed } = gate;
-      print(
-        `  merge #${task.issue} pass ${pass}: ${passed ? 'passed' : `failed (exit ${exitCode})`}, ${iterations}/${cap} merger iterations`,
-      );
-      if (passed) return { commit: await sandboxes.commitOf(task.specBranch), iterations };
-      if (iterations >= cap) {
-        throw new Error(
-          `the after-merge gate still failed (exit ${exitCode}) at the merger's cap of ${cap} iterations`,
-        );
-      }
-      const resumed = await phase(
-        {
-          ...own,
-          phase: 'merger',
-          decision: {
-            action: 'resume',
-            reason: `the after-merge gate failed (exit ${exitCode}): the merger resumes its session`,
-          },
-        },
-        () => merger.followUp(task, gate),
-        (call) => agentFacts(call),
-      );
-      iterations += resumed.tokens.length;
     }
+    return { commit: await sandboxes.commitOf(task.specBranch), iterations: checks.iterations };
   };
 
   // Merges a ticket whose gate passed into its spec branch, pushes the spec
@@ -1425,7 +1522,7 @@ const runLocked = async (
       ticketBranch: branch,
       specBranch: spec.branch,
     };
-    const own = { issue: issue.number, branch, specBranch: spec.branch };
+    const own: IssueBranches = { issue: issue.number, branch, specBranch: spec.branch };
     // No merger opens once an agent error has stopped the run.
     if (phaseErrors > 0) {
       haltedIssues.add(issue.number);
@@ -1545,7 +1642,7 @@ const runLocked = async (
   const finishSpec = async (
     merger: MergerSandbox,
     spec: Spec,
-    own: { readonly issue: number; readonly branch: string; readonly specBranch: string },
+    own: IssueBranches,
     mergerIterations: number,
   ): Promise<void> => {
     const stay = async (action: 'draft' | 'failed', detail: string) => {
@@ -1560,91 +1657,70 @@ const runLocked = async (
       if (!subs.every((ticket) => ticket.state === 'CLOSED')) return;
       const specTask: SpecTask = { number: spec.number, title: spec.title, branch: spec.branch };
       const cap = limits.mergerIterations;
-      let iterations = mergerIterations;
-      // The merger's follow-up fixes the branch; the harness pushes the fix.
-      const resume = async (reason: string, followUp: () => Promise<AgentCall>) => {
-        const resumed = await phase(
-          { ...own, phase: 'merger', decision: { action: 'resume', reason } },
-          followUp,
-          (call) => agentFacts(call),
-        );
-        iterations += resumed.tokens.length;
-        await sandboxes.push(spec.branch);
-      };
-      for (let pass = 1; ; pass++) {
-        const gate = await phase(
-          { ...own, phase: 'spec-gate', pass, decision: null, mergerIterations: iterations },
-          () => merger.runSpecGate(),
-          gateFacts,
-        );
-        print(
-          `  spec #${spec.number} gate pass ${pass}: ${gate.passed ? 'passed' : `failed (exit ${gate.exitCode})`}, ${iterations}/${cap} merger iterations`,
-        );
-        if (!gate.passed) {
-          if (iterations >= cap)
-            return await stay('draft', `its spec gate failed (exit ${gate.exitCode})`);
-          await resume(
-            `the spec gate failed (exit ${gate.exitCode}): the merger resumes its session`,
-            () => merger.followUpSpec(specTask, gate),
-          );
-          continue;
-        }
-        // CI checks the spec PR's head, so the spec branch is pushed before it runs.
-        await sandboxes.push(spec.branch);
-        const head = await sandboxes.commitOf(spec.branch);
-        const ci = await phase(
-          { ...own, phase: 'ci', pass, decision: null, mergerIterations: iterations },
-          () => tracker.ciGate(head),
-          ciFacts(head),
-        );
-        print(
-          `  spec #${spec.number} ci pass ${pass}: ${ci.state} (${ci.conclusion})${ci.url ? ` ${ci.url}` : ''}`,
-        );
-        if (ci.state === 'red' && iterations < cap) {
-          await resume(
-            `CI / Gate is red (${ci.conclusion}) on the spec PR's head: the merger resumes its session`,
-            () => merger.followUpSpecCi(specTask, ci),
-          );
-          continue;
-        }
-        if (ci.state !== 'green') {
-          return await stay('draft', `CI / Gate is ${ci.state} (${ci.conclusion})`);
-        }
-        const tickets: SpecTicket[] = [];
-        for (const ticket of subs) {
-          tickets.push({
-            number: ticket.number,
-            title: ticket.title,
-            mergeCommit: closedAt(await tracker.issueComments(ticket.number), spec.branch),
-          });
-        }
-        const written = await phase(
-          {
-            ...own,
-            phase: 'pr-writer',
-            decision: {
-              action: 'hand-over',
-              reason: 'the spec gate and CI passed: the PR writer writes the body',
-            },
-          },
-          () => merger.writeSpecPrBody(specTask, gate, ci, tickets),
-          (written) => agentFacts(written.call),
-        );
-        // Before the PR is marked ready: the head CI checked is still the branch's, and
-        // the body names every ticket and its merge commit.
-        const drift = await headDrift(spec.branch, head);
-        if (drift !== undefined) return await stay('draft', drift);
-        const missing = missingFromSpecBody(written.body, tickets);
-        if (missing !== undefined) return await stay('draft', missing);
-        const url = await tracker.openPrFor(spec.branch);
-        if (url === undefined) throw new Error(`no open PR for ${spec.branch}`);
-        // The body keeps the shared PR policy's override block, as a new PR's does.
-        const { body } = prTitleAndBody(spec.title, spec.branch, written.body);
-        await tracker.markReady(url, body);
-        print(`  ✓ spec #${spec.number}: ready ${url}`);
-        await logFinish(spec, 'ready', url);
-        return;
+      const checks = await checkLoop({
+        own,
+        agent: 'merger',
+        iterations: mergerIterations,
+        cap,
+        agentFacts,
+        gatePhase: 'spec-gate',
+        gateName: 'spec gate',
+        printed: `spec #${spec.number} gate`,
+        runGate: () => merger.runGate(),
+        resumeWithGate: (gate) => merger.followUpSpec(specTask, gate),
+        // A push after each follow-up: the fix is on the spec branch before the next run.
+        afterResume: () => sandboxes.push(spec.branch),
+        ci: {
+          branch: spec.branch,
+          printed: `spec #${spec.number} ci`,
+          where: " on the spec PR's head",
+          publish: () => sandboxes.push(spec.branch),
+          resumeWithCi: (ci) => merger.followUpSpecCi(specTask, ci),
+        },
+      });
+      const { gate } = checks;
+      if (checks.stopped === 'gate') {
+        return await stay('draft', `its spec gate failed (exit ${gate.exitCode})`);
       }
+      // A spec always has CI after its gate, so `checked` is set once the gate passes.
+      if (checks.checked === undefined) throw new Error('the spec gate passed without CI');
+      const { ci, head } = checks.checked;
+      if (checks.stopped === 'ci') {
+        return await stay('draft', `CI / Gate is ${ci.state} (${ci.conclusion})`);
+      }
+      const tickets: SpecTicket[] = [];
+      for (const ticket of subs) {
+        tickets.push({
+          number: ticket.number,
+          title: ticket.title,
+          mergeCommit: closedAt(await tracker.issueComments(ticket.number), spec.branch),
+        });
+      }
+      const written = await phase(
+        {
+          ...own,
+          phase: 'pr-writer',
+          decision: {
+            action: 'hand-over',
+            reason: 'the spec gate and CI passed: the PR writer writes the body',
+          },
+        },
+        () => merger.writeSpecPrBody(specTask, gate, ci, tickets),
+        (written) => agentFacts(written.call),
+      );
+      // Before the PR is marked ready: the head CI checked is still the branch's, and
+      // the body names every ticket and its merge commit.
+      const drift = await headDrift(spec.branch, head);
+      if (drift !== undefined) return await stay('draft', drift);
+      const missing = missingFromSpecBody(written.body, tickets);
+      if (missing !== undefined) return await stay('draft', missing);
+      const url = await tracker.openPrFor(spec.branch);
+      if (url === undefined) throw new Error(`no open PR for ${spec.branch}`);
+      // The body keeps the shared PR policy's override block, as a new PR's does.
+      const { body } = prTitleAndBody(spec.title, spec.branch, written.body);
+      await tracker.markReady(url, body);
+      print(`  ✓ spec #${spec.number}: ready ${url}`);
+      await logFinish(spec, 'ready', url);
     } catch (error) {
       await stay('failed', reasonOf(error));
     }
@@ -1690,7 +1766,7 @@ const runLocked = async (
   // updated, then the spec is finished as after a last merge. Its merger closes
   // whatever happens.
   const finishOne = async (spec: Spec): Promise<void> => {
-    const own = { issue: spec.number, branch: spec.branch, specBranch: spec.branch };
+    const own: IssueBranches = { issue: spec.number, branch: spec.branch, specBranch: spec.branch };
     let merger: MergerSandbox;
     try {
       await sandboxes.prepareBase([spec.branch]);
