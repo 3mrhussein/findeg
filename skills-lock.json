@@ -7,6 +7,13 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "chief-of-staff": {
+      "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
+      "computedHash": "a429ec90dfd59d2fc00d1d6ebae34a315068856b5b4b64a9e2f6a1c9c86e7e0f",
+      "skillPath": "skills/in-progress/chief-of-staff/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
     "claude-handoff": {
       "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
       "computedHash": "e903af941877ac195671a1eff550ba42266f5f5a4028ebeae4cd1fec82b88dd4",
@@ -112,6 +119,13 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "perfect-docs": {
+      "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
+      "computedHash": "6221bc87297bacbee693f46d6bb081b5e385ede64017c66a6b40dddddf4ffddf",
+      "skillPath": "skills/in-progress/perfect-docs/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
     "pr": {
       "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
       "computedHash": "a66195583d0f9323004cdd4da169f93449071f29023671f3e31a916e740f6861",
@@ -165,6 +179,13 @@
       "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
       "computedHash": "8a3136caaea8fa439521917a624496769eba40cf8c59f62b4113a0dc916288a3",
       "skillPath": "skills/in-progress/setup-ts-deep-modules/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "software-factory": {
+      "commit": "3e16bfae7f8810fc16e49adce5e7fe0773c79762",
+      "computedHash": "2b1ea5b8cd7d5c122f1503c71326a231791908d4f0aa107f1cec57bb6255e118",
+      "skillPath": "skills/in-progress/software-factory/SKILL.md",
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
