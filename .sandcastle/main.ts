@@ -24,17 +24,29 @@
 //            harness runs the gate (type-check, lint and unit tests of the
 //            affected packages) with no model. A failed gate goes back to the
 //            implementer's session, then the reviewer and the gate run again,
-//            within the implementer's cap of 5 iterations. The PR writer writes
-//            a standalone issue's pull request body from the gate's result.
-//   Publish: per issue, on the host. A standalone issue: push what is left and
-//            mark its draft PR ready with that body. Nothing is merged locally,
-//            so every issue can be accepted or rejected alone. A ticket: no PR.
+//            within the implementer's cap of 5 iterations. A standalone issue's
+//            passing gate is pushed, and the required `CI / Gate` check on that
+//            head is awaited: red CI goes back to the implementer the same way.
+//            Then the PR writer writes the pull request body, from the gate's and
+//            CI's results, to a file in the worktree.
+//   Publish: per issue, on the host. A standalone issue whose gate and CI are
+//            green: the host reads that body and marks its draft PR ready with it.
+//            Otherwise the PR stays a draft, with the reason in the run log.
+//            Nothing is merged locally, so every issue can be accepted or rejected
+//            alone. A ticket: no PR.
 //            A merger agent merges its branch into the spec branch, the harness
 //            runs the gate on the spec branch, then the spec branch is pushed,
 //            the ticket is closed at the merge commit and its branch is deleted.
 //            One ticket merges at a time. A failure leaves the ticket open for
-//            the next run.
-// Every skip, gate and outcome is appended to .sandcastle/logs/run-<time>.jsonl.
+//            the next run. After each merge the spec's draft PR is opened (the
+//            first merge) or updated: its body lists the spec's tickets.
+//            A run cycles: after a cycle's merges the frontier is read again, and
+//            the tickets they unblocked start, up to SANDCASTLE_CYCLES cycles.
+//   Summary: the run's PRs get one comment each: a standalone issue's PR, or a
+//            spec's PR for its tickets. It lists the phases, outcomes, durations
+//            and tokens of the run.
+// Every phase (model, effort, timing, tokens, outcome, decision), agent stream
+// event, skip and outcome is appended to .sandcastle/logs/run-<time>.jsonl.
 //
 // Usage:
 //   pnpm sandcastle
@@ -49,9 +61,19 @@
 //   SANDCASTLE_CPUS              each sandbox's CPU cap (2)
 //   SANDCASTLE_MEMORY_GIB        each sandbox's memory cap, in GiB (4)
 //   SANDCASTLE_TURBO_CONCURRENCY turbo tasks at once inside a sandbox (2)
+//   SANDCASTLE_CYCLES            cycles down the ticket graph per run (1): after a
+//                                cycle's merges, the tickets they unblocked start
+//   SANDCASTLE_FAILED_ATTEMPTS   failed runs an issue or ticket may have, counted from
+//                                its PR's summaries, before it is handed to a human (3)
+//
+// The implementer's model and effort, for one run (the comparison arm); the
+// defaults are in agents.ts:
+//   SANDCASTLE_IMPLEMENTER_MODEL    e.g. claude-sonnet-5-5
+//   SANDCASTLE_IMPLEMENTER_EFFORT   low, medium, high, xhigh or max
 
 import { existsSync, readFileSync } from 'node:fs';
 import { defaultImageName } from '@ai-hero/sandcastle/sandboxes/docker';
+import { agentSettings } from './agents.ts';
 import { FAST_FETCH_ENV } from './fetch.ts';
 import { githubTracker } from './github.ts';
 import { createHost } from './host.ts';
@@ -78,6 +100,8 @@ const fromEnv = (name: string, fallback: number, integer = true): number => {
 const limits = {
   implementerIterations: fromEnv('SANDCASTLE_ITERATIONS', DEFAULT_LIMITS.implementerIterations),
   parallelSandboxes: fromEnv('SANDCASTLE_PARALLEL', DEFAULT_LIMITS.parallelSandboxes),
+  cycles: fromEnv('SANDCASTLE_CYCLES', DEFAULT_LIMITS.cycles),
+  failedAttempts: fromEnv('SANDCASTLE_FAILED_ATTEMPTS', DEFAULT_LIMITS.failedAttempts),
 };
 const resources = {
   cpus: fromEnv('SANDCASTLE_CPUS', DEFAULT_RESOURCES.cpus, false),
@@ -102,6 +126,12 @@ const mode: RunMode =
       }
     : { kind: 'frontier' };
 
+// Each role's model and effort are in agents.ts; the implementer's can be switched
+// for this run.
+const agents = agentSettings(process.env);
+const implementer = agents.implementer;
+console.log(`Implementer: ${implementer.model}, effort ${implementer.effort ?? 'default'}`);
+
 const host = await createHost();
 const runLog = jsonlRunLog();
 console.log(`Run log: ${runLog.path}`);
@@ -111,7 +141,7 @@ const { exitCode } = await runSandcastle({
   variant: VARIANT || undefined,
   lock: hostRunLock(),
   tracker: githubTracker(host),
-  sandboxes: sandcastleSandboxes(host, resources),
+  sandboxes: sandcastleSandboxes(host, { resources, agents, runLog }),
   preflight: sandcastlePreflight({
     host,
     envFile: existsSync('.sandcastle/.env') ? readFileSync('.sandcastle/.env', 'utf8') : undefined,

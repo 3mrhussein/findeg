@@ -32,7 +32,7 @@ Before any sandbox starts, a run checks the following on the host (`preflight.ts
 
 - **Claude token.** `CLAUDE_CODE_OAUTH_TOKEN`, or `ANTHROPIC_API_KEY`, is set and not empty. Sandcastle drops an empty key from the sandbox, so an empty value falls back to the host's environment, as it does.
 - **Host GitHub credential.** `gh auth token` returns one, and `gh` can reach this repository with write access. Write access covers pushing, opening and editing PRs, and editing labels and comments. The check reads the repository's `permissions` object, which for a fine-grained token reflects the account's access to the repository, not each token scope.
-- **Agents' GitHub token.** `GH_TOKEN` is set, and it can read issues and PRs.
+- **Agents' GitHub token.** `GH_TOKEN` is set, and it can read issues and PRs. The agents only read: every write is made on the host, so the token needs read-only permissions (`.env.example` lists them, Actions included for a CI fix's logs).
 - **Colima VM.** The `default` profile is running with at least the CPUs and memory the run needs: 6 CPUs and 12 GiB by default, which is two sandboxes' caps plus headroom. A smaller VM fails with the resize command above.
 - **Sandbox image.** The image exists and its digest label matches `.sandcastle/Dockerfile`. A missing or stale image fails with `pnpm sandcastle:image`.
 
@@ -46,6 +46,18 @@ The first run on a host builds the golden install at `~/.cache/sandcastle/golden
 
 A run takes the host-wide lock at `~/.cache/sandcastle/run.lock` before it touches the tracker or any branch, and releases it when it ends. A second run stops at once, naming the lock.
 
+## Ready for review
+
+A standalone issue's draft PR is marked ready only when all three hold on the same head:
+
+- **Review and gate.** The reviewer has run, and the harness's gate passes (type-check, lint and unit tests of the affected packages).
+- **CI.** After the gate passes, the branch is pushed, and the required check `CI / Gate` on that commit passes. A red check goes back to the implementer's session as a follow-up, and the reviewer, the gate and CI run again, within the iteration cap.
+- **Body.** The PR writer writes the body to `.sandcastle/pr-body.md` in the worktree, quoting the gate's and CI's results. The host reads that file as data and puts it in the PR, then marks the PR ready. The body is passed as a file, never in a command.
+
+Once the PR writer has written the body, and before the host marks the PR ready, the host checks the head again. The branch's local head and its head on origin must both still be the commit CI checked. A head that moved after CI passed (the writer, or a push that did not land) keeps the PR a draft.
+
+A PR that does not meet these stays a draft, and the run log names the reason: a failed gate, CI that is red or gives no result in time (an hour), or a head that moved after CI checked it. The run then fails.
+
 ## Specs and tickets
 
 A spec is an issue with sub-issues. It is never picked. Its tickets are: each open, ready issue whose native parent is an open spec.
@@ -55,8 +67,70 @@ A spec is an issue with sub-issues. It is never picked. Its tickets are: each op
 - **Merging.** When a ticket's gate passes, a merger agent in a sandbox on the spec branch merges the ticket branch and resolves any conflict. The harness then runs the gate on the spec branch, with no model. A failed gate goes back to the merger, within its cap of 3 iterations.
 - **Closing.** Once that gate passes, the host pushes the spec branch, closes the ticket as completed with a comment that names the merge commit, and deletes the ticket branch. Its dependents are then eligible for the next run.
 - **Failure.** A ticket whose gate or merge fails stays open, with the reason in the run log. The next run retries it from the updated spec branch.
+- **Spec PR.** After the first ticket merges, the host opens one draft PR from the spec branch to `develop`, titled by the PR-title policy, with a body that starts `Closes #<spec-id>` and lists the spec's tickets with their state. Each later merge rewrites that list. A re-run finds the open PR and updates it, so it never opens a second one.
+- **Finishing.** When a merge closes the spec's last open ticket, the same merger finishes the spec. The harness runs the spec gate on the spec branch (no model), pushes the branch, then waits for the required `CI / Gate` check on its head. A red gate or red CI goes back to the merger as a follow-up, within its cap of 3 iterations, and both run again. When both pass, the PR writer writes the body from the gate's and CI's results and each ticket's merge commit, and the host checks the spec branch's head as for a standalone PR. It also checks that the body names every ticket. A ticket whose closing comment names a merge commit (`Merged into <spec branch> at <sha>.`) must have that commit in the body too; a ticket closed without such a comment (by its own PR before the spec branch existed, or by hand) needs only its number. Only then does the host mark the spec PR ready. Otherwise the PR stays a draft, with the reason in the run log (`spec-finish`), naming the missing tickets or merge commits.
+
+Any run finishes a spec whose tickets are all closed, not only the one that merges its last ticket. A frontier run, and a manual run naming the spec, finishes an open spec whose tickets are all closed when its branch is on origin and its spec PR is missing or a draft. A missing PR is opened first, then the spec is finished as above. A spec whose PR is ready for review is skipped, and so is one with an open ticket.
 
 Tickets of one spec merge one at a time. A run with `SANDCASTLE_VARIANT` skips spec tickets, because a variant opens a PR and a ticket has none.
+
+## Cycles
+
+A run works down the ticket graph one layer per cycle. A cycle selects the frontier, works and publishes it, merges its tickets, then reads the frontier again: the tickets its merges unblocked start in the same run. `SANDCASTLE_CYCLES` caps the cycles, and defaults to 1, so a run works only the issues ready at its start:
+
+```bash
+SANDCASTLE_CYCLES=3 pnpm sandcastle
+```
+
+A cycle stops the run cycling when it reaches the cap, when no issue is ready (a ticket left open by a failed gate or merge keeps its dependents blocked), or after an agent error: a phase whose agent or check threw. Manual mode (`SANDCASTLE_ISSUES`) works its named issues in one cycle. An invalid value stops the run before it starts. Each cycle's start (`cycle`, with its issues) and the reason cycling stopped (`cycle-stop`) are written to the run log. The run still posts one summary comment on each PR it touched, covering all its cycles.
+
+## Resuming
+
+Re-running Sandcastle after an interruption (a usage limit, an idle or worktree timeout, a crash) continues from what GitHub shows. No label is added for this.
+
+| Work | How GitHub shows it | What the run does |
+| --- | --- | --- |
+| Standalone issue, not started | No Sandcastle branch | Starts from `develop` |
+| Standalone issue, in progress | Its branch has a draft PR | Continues on that branch |
+| Standalone issue, done | Its PR is ready for review | Skips it |
+| Spec ticket, in progress | Open, with its branch pushed | Continues on that branch |
+| Spec ticket, done | Closed | Skips it |
+| Spec, done | Its PR is ready for review (every ticket is closed) | Skips it |
+| Handed to a human | `ready-for-human`, with a comment | Off the frontier |
+
+- **Other PRs.** An open PR that closes an issue keeps it off the frontier, except the issue's own Sandcastle draft.
+- **Continuing.** A continued branch's type is read from the branch, not from the label. Its agent session is new, and it is given the PR's checklist (a ticket's is its spec PR's ticket list) and the branch's commits, newest first. Pushed commits are kept, and the existing PR is updated, never duplicated.
+- **Errors.** After an agent error, the run launches no new sandbox and starts no later phase. A phase already running finishes. Every branch and draft PR stays in place, and the run exits 1. The affected issues are `interrupted` in the run log and the summary, which does not count them as failed runs.
+- **Hand-over.** A frontier run counts each issue's failed runs from the run summaries on its PR and on the issue, each run once: an outcome of `failed` or `draft`. At `SANDCASTLE_FAILED_ATTEMPTS` (default 3) the run that makes the last failure replaces `ready-for-agent` with `ready-for-human`, and posts a comment that gives the last failure and the run log's path.
+
+```bash
+SANDCASTLE_FAILED_ATTEMPTS=2 pnpm sandcastle
+```
+
+## Run records and summaries
+
+Every phase writes one record to `.sandcastle/logs/run-<time>.jsonl`, whether it is an agent call or a check. A phase record holds:
+
+- **What ran.** The issue, the phase (`implementer`, `reviewer`, `gate`, `ci`, `pr-writer`, `merger`, `merge-gate`, `spec-gate`, `type-classifier`), the issue's branch and, for a ticket, its spec branch. The type classifier runs before a branch is chosen, so its branch is `null`; it writes a record only when a model chose the type, not when a label or branch gave it. A gate, CI check or after-merge gate also holds its pass number.
+- **Model and effort.** The model and the effort the call ran with; both are `null` for a check, which runs no model.
+- **Time.** The start, the end and the duration.
+- **Agent use.** The iterations the call ran, the completion signal it emitted, and the token use of each iteration: input, cache read, cache write and output.
+- **Decisions.** A `resume` (a failed gate or CI check goes back to the implementer's or merger's session) or a `hand-over` (the PR writer, or the merger, takes the branch on), each with its reason.
+- **Outcome.** How the phase ended, with its detail: the gate's exit code, CI's conclusion, or the error that stopped it. The type classifier's outcome is the type it chose, or `no-type` with the answer it gave.
+
+Skips, selections, per-issue outcomes, hand-overs and the spec PR writes are records of their own. Each agent's stream of text and tool calls is also logged: a file per call under `.sandcastle/logs/`, and an `agent-event` record for each text and tool call in the run log.
+
+**Summary comment.** Each run posts one comment on each PR it touched: a standalone issue's PR, or a spec's PR for its tickets. An issue with no PR to post on (a standalone issue before its first push, a ticket before its spec's PR exists) gets its comment on the issue itself. Every summary carries the run's id, so a run is counted once. It lists each issue's outcome, then a row per phase with its model, outcome, duration, tokens and decision, and the run's total. A failed post fails the run, and its record is `pr-summary` (or `issue-summary`, on an issue) with the reason. The comments replace the implementer's comments on the issue, which it no longer writes.
+
+## Models
+
+Each role's model and effort are set in one place, `agents.ts`. The implementer's can be switched for one run, as the comparison arm, without a code change:
+
+```bash
+SANDCASTLE_IMPLEMENTER_MODEL=claude-sonnet-5-5 SANDCASTLE_IMPLEMENTER_EFFORT=high pnpm sandcastle
+```
+
+Both are optional. An empty value counts as unset, and an invalid one stops the run before it starts. The model and effort of every phase are in its record, and the run's first line names the implementer's.
 
 ## When something is stuck
 
