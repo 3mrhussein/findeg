@@ -820,10 +820,10 @@ const reasonOf = (error: unknown): string =>
  */
 const typeFacts = ({ answer, call }: TypeAnswer): PhaseFacts => {
   const type = answer.trim();
-  if (isBranchType(type)) return { outcome: type as BranchType, detail: '', call };
+  if (isBranchType(type)) return { outcome: type, detail: '', call };
   return {
     outcome: 'no-type',
-    detail: `answered "${answer.trim().slice(0, 40)}", not a branch type`,
+    detail: `answered "${type.slice(0, 40)}", not a branch type`,
     call,
   };
 };
