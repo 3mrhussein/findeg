@@ -3763,6 +3763,23 @@ describe('cycles', () => {
     ]);
   });
 
+  it('works a manual run naming the same issue twice once, keeping the order of the rest', async () => {
+    const { tracker } = graphTracker(twoLayers(), TWO_LAYER_BLOCKERS);
+    const { sandboxes, ran } = fakeSandboxes();
+    const printed: string[] = [];
+
+    const result = await run({
+      mode: { kind: 'manual', issues: [102, 101, 102, 101], type: 'feat' },
+      tracker,
+      sandboxes,
+      print: (line) => printed.push(line),
+    });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(ran, ['feat/102-sandcastle', 'feat/101-sandcastle']);
+    assert.ok(printed.some((line) => line.includes('#101') && line.includes('#102')));
+  });
+
   it('refuses a cap that is not a positive integer, before any sandbox opens', async () => {
     const { tracker } = graphTracker(twoLayers(), TWO_LAYER_BLOCKERS);
     const { sandboxes, ran } = fakeSandboxes();

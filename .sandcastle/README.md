@@ -83,7 +83,7 @@ A run works down the ticket graph one layer per cycle. A cycle selects the front
 SANDCASTLE_CYCLES=3 pnpm sandcastle
 ```
 
-A cycle stops the run cycling when it reaches the cap, when no issue is ready (a ticket left open by a failed gate or merge keeps its dependents blocked), or after an agent error: a phase whose agent or check threw. Manual mode (`SANDCASTLE_ISSUES`) works its named issues in one cycle. An invalid value stops the run before it starts. Each cycle's start (`cycle`, with its issues) and the reason cycling stopped (`cycle-stop`) are written to the run log. The run still posts one summary comment on each PR it touched, covering all its cycles.
+A cycle stops the run cycling when it reaches the cap, when no issue is ready (a ticket left open by a failed gate or merge keeps its dependents blocked), or after an agent error: a phase whose agent or check threw. Manual mode (`SANDCASTLE_ISSUES`) works its named issues in one cycle, each once: a number named again is dropped at its later places, the order of the rest kept, and the run prints `repeated issues dropped`. An invalid value stops the run before it starts. Each cycle's start (`cycle`, with its issues) and the reason cycling stopped (`cycle-stop`) are written to the run log. The run still posts one summary comment on each PR it touched, covering all its cycles.
 
 ## Resuming
 
