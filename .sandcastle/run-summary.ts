@@ -62,14 +62,71 @@ const rowOf = (issue: SummarizedIssue, phase: PhaseRecord): string => {
   return `| #${issue.number} | ${cell(phaseName(phase))} | ${cell(modelText(phase))} | ${cell(outcome)} | ${duration(phase.durationMs)} | ${tokens} | ${cell(decisionText(phase))} |`;
 };
 
-export const runSummary = (issues: readonly SummarizedIssue[]): string => {
+// Each summary ends with a machine-readable line: the run's log and each issue's
+// outcome. A later run reads it to count the failed runs of an issue (see
+// recordedOutcomes). `--` is escaped, so the line can never end the HTML comment.
+const MARKER_PREFIX = '<!-- sandcastle-run ';
+const MARKER_SUFFIX = ' -->';
+const MARKER_LINE = new RegExp(`^${MARKER_PREFIX}(.*)${MARKER_SUFFIX}$`, 'm');
+
+const markerOf = (issues: readonly SummarizedIssue[], log: string | undefined): string => {
+  const record = {
+    log: log ?? null,
+    outcomes: issues.map((issue) => ({
+      number: issue.number,
+      outcome: issue.outcome,
+      detail: issue.detail,
+    })),
+  };
+  return `${MARKER_PREFIX}${JSON.stringify(record).replaceAll('--', '\\u002d\\u002d')}${MARKER_SUFFIX}`;
+};
+
+/** One issue's outcome in an earlier run, as its summary on the PR recorded it. */
+export interface RecordedOutcome {
+  readonly number: number;
+  readonly outcome: string;
+  readonly detail: string;
+  /** The run log the run wrote, when it wrote one to a file. */
+  readonly log: string | undefined;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+/**
+ * Every outcome the run summaries among `comments` recorded, oldest first. A
+ * comment that is not a summary, or whose marker is unreadable, records nothing.
+ */
+export const recordedOutcomes = (comments: readonly string[]): RecordedOutcome[] =>
+  comments.flatMap((body) => {
+    const json = MARKER_LINE.exec(body)?.[1];
+    if (json === undefined) return [];
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(json);
+    } catch {
+      return [];
+    }
+    if (!isRecord(parsed) || !Array.isArray(parsed.outcomes)) return [];
+    const log = typeof parsed.log === 'string' ? parsed.log : undefined;
+    return parsed.outcomes.flatMap((entry: unknown): RecordedOutcome[] => {
+      if (!isRecord(entry)) return [];
+      const { number, outcome, detail } = entry;
+      if (typeof number !== 'number' || typeof outcome !== 'string') return [];
+      return [{ number, outcome, detail: typeof detail === 'string' ? detail : '', log }];
+    });
+  });
+
+/** The run's summary comment. `log` is the run log's path, when the run writes one. */
+export const runSummary = (issues: readonly SummarizedIssue[], log?: string): string => {
   const outcomes = issues.map(
     (issue) =>
       `- #${issue.number}: ${issue.outcome}${issue.detail === '' ? '' : ` (${issue.detail})`}`,
   );
   const phases = issues.flatMap((issue) => issue.phases.map((phase) => ({ issue, phase })));
   const lines = ['Sandcastle run summary', '', ...outcomes];
-  if (phases.length === 0) return [...lines, '', 'No phase ran.'].join('\n');
+  const marker = markerOf(issues, log);
+  if (phases.length === 0) return [...lines, '', 'No phase ran.', '', marker].join('\n');
 
   const totalMs = phases.reduce((total, { phase }) => total + phase.durationMs, 0);
   const totalTokens = sumTokens(phases.flatMap(({ phase }) => phase.tokens));
@@ -81,5 +138,7 @@ export const runSummary = (issues: readonly SummarizedIssue[]): string => {
     ...phases.map(({ issue, phase }) => rowOf(issue, phase)),
     '',
     `Total: ${duration(totalMs)}, tokens ${tokenText(totalTokens)}.`,
+    '',
+    marker,
   ].join('\n');
 };

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { PhaseRecord } from './orchestrator.ts';
-import { runSummary } from './run-summary.ts';
+import { recordedOutcomes, runSummary } from './run-summary.ts';
 
 const phase = (overrides: Partial<PhaseRecord>): PhaseRecord => ({
   kind: 'phase',
@@ -70,6 +70,8 @@ describe('the run summary', () => {
         '| #5 | implementer ×2 | claude-haiku-5-5 (default) | done | 0m 3s | 1 / 2 / 3 / 4 | resume: the gate failed (exit 1) |',
         '',
         'Total: 4m 13s, tokens 1,001 / 20,002 / 303 / 504.',
+        '',
+        '<!-- sandcastle-run {"log":null,"outcomes":[{"number":5,"outcome":"draft","detail":"https://github.test/pull/9 stays a draft: its gate failed (exit 1)"}]} -->',
       ].join('\n'),
     );
   });
@@ -97,7 +99,56 @@ describe('the run summary', () => {
 
     assert.equal(
       text,
-      'Sandcastle run summary\n\n- #7: no-commits (nothing ahead)\n\nNo phase ran.',
+      'Sandcastle run summary\n\n- #7: no-commits (nothing ahead)\n\nNo phase ran.\n\n<!-- sandcastle-run {"log":null,"outcomes":[{"number":7,"outcome":"no-commits","detail":"nothing ahead"}]} -->',
+    );
+  });
+
+  it('ends with a line that records each outcome and the run log, which a later run reads back', () => {
+    const text = runSummary(
+      [
+        { number: 8, outcome: 'failed', detail: 'a --> b and -- c', phases: [] },
+        { number: 9, outcome: 'merged', detail: '', phases: [] },
+      ],
+      '.sandcastle/logs/run-x.jsonl',
+    );
+
+    assert.deepEqual(recordedOutcomes([text]), [
+      {
+        number: 8,
+        outcome: 'failed',
+        detail: 'a --> b and -- c',
+        log: '.sandcastle/logs/run-x.jsonl',
+      },
+      { number: 9, outcome: 'merged', detail: '', log: '.sandcastle/logs/run-x.jsonl' },
+    ]);
+    // Only the marker's own closing `-->` ends its line: the detail's `-->` is escaped.
+    const markerLine = text.split('\n').at(-1) ?? '';
+    assert.equal(markerLine.split('-->').length, 2);
+  });
+});
+
+describe('the recorded outcomes of earlier runs', () => {
+  it('reads nothing from a comment that is not a run summary, or whose marker is unreadable', () => {
+    assert.deepEqual(
+      recordedOutcomes([
+        'Looks good to me.',
+        '<!-- sandcastle-run {not json} -->',
+        '<!-- sandcastle-run {"log":null,"outcomes":"nope"} -->',
+      ]),
+      [],
+    );
+  });
+
+  it('keeps the oldest-first order of the comments, and each run log', () => {
+    const first = runSummary([{ number: 3, outcome: 'draft', detail: 'x', phases: [] }], 'run-1');
+    const second = runSummary([{ number: 3, outcome: 'interrupted', detail: '', phases: [] }]);
+
+    assert.deepEqual(
+      recordedOutcomes(['Thanks!', first, second]).map((entry) => [entry.outcome, entry.log]),
+      [
+        ['draft', 'run-1'],
+        ['interrupted', undefined],
+      ],
     );
   });
 });

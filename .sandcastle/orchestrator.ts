@@ -41,6 +41,18 @@
 // so a spec's layers are worked one per cycle. No cycle starts after an agent
 // error, or when no issue is ready. Each cycle's start and the stop are logged.
 //
+// A run resumes from GitHub, after any interruption. An issue or ticket whose
+// Sandcastle branch is on origin continues on it, whatever type the branch has, with
+// its PR's checklist (a ticket's: the spec PR's) and its commits as context. An
+// issue whose own draft PR is open stays on the frontier; one whose PR is ready
+// for review does not, and another open PR that closes it keeps it off. Each run's
+// summary on the PR records its outcomes, machine-readably: after the configured
+// number of failed runs, the issue is handed to a human (`ready-for-human`).
+//
+// An agent error (a phase whose port threw) stops the run launching anything new:
+// no sandbox opens, and no later phase starts, though a phase in flight finishes.
+// Those issues are `interrupted`, not failed; their branches and draft PRs stay.
+//
 // Before any of that, the lock and the preflight port come first: a run that
 // cannot work stops before the tracker is read or any sandbox starts.
 //
@@ -50,7 +62,7 @@
 import { decidePrTitleSuggestion } from '../.github/scripts/ci-policy.mjs';
 // The branch policy's types. Its branch-only `hotfix` is left out: hotfixes go to main.
 import { CONVENTIONAL_COMMIT_TYPES as BRANCH_TYPES } from '../.github/scripts/policy/config.mjs';
-import { runSummary, type SummarizedIssue } from './run-summary.ts';
+import { recordedOutcomes, runSummary, type SummarizedIssue } from './run-summary.ts';
 
 // ---------------------------------------------------------------------------
 // Ports
@@ -66,6 +78,7 @@ export interface ParentIssue {
 export interface TrackedIssue {
   readonly number: number;
   readonly title: string;
+  readonly state: 'OPEN' | 'CLOSED';
   readonly labels: readonly string[];
   readonly author: IssueAuthor | null;
   /** Open issues natively linked as blocking this one. */
@@ -96,6 +109,7 @@ export interface ClosingPr {
   readonly number: number;
   readonly state: 'OPEN' | 'CLOSED' | 'MERGED';
   readonly head: string;
+  readonly draft: boolean;
 }
 
 export interface Tracker {
@@ -119,6 +133,15 @@ export interface Tracker {
   updatePrBody(url: string, body: string): Promise<void>;
   /** Posts a comment on a PR. */
   commentPr(url: string, body: string): Promise<void>;
+  /** A PR's body. */
+  prBody(url: string): Promise<string>;
+  /** The bodies of a PR's comments, oldest first. */
+  prComments(url: string): Promise<readonly string[]>;
+  /**
+   * Hands an issue to a human: posts `comment` on it, then replaces its
+   * `ready-for-agent` label with `ready-for-human`, which takes it off the frontier.
+   */
+  handOver(number: number, comment: string): Promise<void>;
   /** A spec's sub-issues, with their states. */
   subIssues(number: number): Promise<readonly SubIssue[]>;
   /**
@@ -148,6 +171,19 @@ export interface Task {
   readonly title: string;
   readonly branch: string;
   readonly variant: string | undefined;
+  /** Set when the branch already exists on origin: the work continues on it. */
+  readonly previous: PreviousWork | undefined;
+}
+
+/**
+ * What an earlier run left on a branch that the next run continues from: the PR's
+ * checklist (a spec PR's ticket list, for a ticket) and the branch's commits.
+ */
+export interface PreviousWork {
+  /** The PR's body, as it stands; empty when no PR is open yet. */
+  readonly checklist: string;
+  /** One line per commit the branch has that its base lacks, newest first. */
+  readonly commits: string;
 }
 
 /** A ticket merged into its spec branch by the merger. */
@@ -220,6 +256,10 @@ export interface Sandboxes {
   ticketMerges(specBranch: string): Promise<ReadonlyMap<number, string>>;
   /** The commit `branch` points at. */
   commitOf(branch: string): Promise<string>;
+  /** The branches on origin, by name. */
+  remoteBranches(): Promise<readonly string[]>;
+  /** One line per commit of origin's `branch` that origin's `base` lacks, newest first. */
+  commitsOn(branch: string, base: string): Promise<string>;
   /** Points local `branch` back at origin's, dropping merges that were not pushed. */
   resetToOrigin(branch: string): Promise<void>;
   /** Deletes `branch` on GitHub if it was pushed, then locally with its worktree. */
@@ -441,6 +481,16 @@ export type RunRecord =
       readonly detail: string;
     }
   | {
+      /** A failed issue or ticket is handed to a human after the configured number of failed runs. */
+      readonly kind: 'hand-over';
+      readonly issue: number;
+      /** The failed runs counted from the PR's summaries, this one included. */
+      readonly attempts: number;
+      readonly action: 'handed-over' | 'failed';
+      /** Why it was handed over, or why the hand-over could not be written. */
+      readonly detail: string;
+    }
+  | {
       readonly kind: 'outcome';
       readonly issue: number;
       readonly branch: string;
@@ -452,6 +502,8 @@ export type RunRecord =
 
 export interface RunLog {
   append(record: RunRecord): void | Promise<void>;
+  /** Where the log is written, when it is a file: a hand-over's comment links it. */
+  readonly path?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -477,6 +529,11 @@ export interface RunLimits {
    * the run's start.
    */
   readonly cycles: number;
+  /**
+   * Failed runs an issue or ticket may have, counted from its PR's run summaries.
+   * The run that makes the last one hands it to a human (frontier runs only).
+   */
+  readonly failedAttempts: number;
 }
 
 export const DEFAULT_LIMITS: RunLimits = {
@@ -484,6 +541,7 @@ export const DEFAULT_LIMITS: RunLimits = {
   mergerIterations: 3,
   parallelSandboxes: 2,
   cycles: 1,
+  failedAttempts: 3,
 };
 
 export interface RunOptions {
@@ -503,9 +561,25 @@ export interface RunOptions {
   readonly now?: () => Date;
 }
 
-type TypeSource = 'label' | 'classifier' | 'manual';
-/** `draft`: the PR is open but stays a draft, with the reason in `detail`. */
-type Outcome = 'opened-pr' | 'updated-pr' | 'draft' | 'merged' | 'no-commits' | 'failed';
+/** `branch`: the type of the Sandcastle branch the issue already has on origin. */
+type TypeSource = 'label' | 'classifier' | 'manual' | 'branch';
+/**
+ * `draft`: the PR is open but stays a draft, with the reason in `detail`.
+ * `interrupted`: an agent error stopped the issue, or the run halted before it
+ * started; its branch and draft PR stay, and the run fails. Not a failed attempt.
+ */
+type Outcome =
+  'opened-pr' | 'updated-pr' | 'draft' | 'merged' | 'no-commits' | 'failed' | 'interrupted';
+
+/** Outcomes that count as a failed attempt in the run summaries. */
+const FAILED_ATTEMPT_OUTCOMES: readonly string[] = ['failed', 'draft'];
+
+/** Thrown where the run launches no more work: an agent error stopped the run. */
+class Halted extends Error {
+  constructor() {
+    super('an agent error elsewhere in the run stopped it before this step');
+  }
+}
 
 /** A spec: the branch its tickets are built on and merged into. */
 interface Spec {
@@ -519,6 +593,10 @@ interface Selected {
   readonly branch: string;
   /** Set for a ticket of an open spec. */
   readonly spec: Spec | undefined;
+  /** True when the branch is on origin already: the work continues on it. */
+  readonly continuing: boolean;
+  /** For a continuing branch: what the earlier run left, read once its branch is fetched. */
+  readonly previous?: PreviousWork;
 }
 
 /**
@@ -605,18 +683,40 @@ const isTrusted = (author: IssueAuthor | null): boolean =>
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
+/** The comment a hand-over posts on the issue: why it stops, and the run log it ends on. */
+const handOverComment = (attempts: number, lastFailure: string, log: string | undefined): string =>
+  [
+    `Sandcastle has failed on this issue in ${plural(attempts, 'run')}, so it is handed to a human: \`ready-for-agent\` is replaced by \`ready-for-human\`.`,
+    '',
+    `Last failure: ${lastFailure}`,
+    '',
+    `Last run log: ${log === undefined ? 'not written to a file' : `\`${log}\``}`,
+  ].join('\n');
+
 // A spec is never picked: its sub-issues are, as tickets on its spec branch.
 const SPEC_REASON = 'a spec: its sub-issues are worked as tickets';
 
-/** Why an issue is not on the frontier, or undefined when it is. */
-const frontierSkipReason = (issue: TrackedIssue): string | undefined => {
+/** The Sandcastle branch names an issue (or spec) of this number can have, one per type. */
+const sandcastleBranchesOf = (number: number, suffix: string): readonly string[] =>
+  BRANCH_TYPES.map((type: string) => `${type}/${number}-sandcastle${suffix}`);
+
+/**
+ * Why an issue is not on the frontier, or undefined when it is. An open PR that
+ * closes it keeps it off, except the issue's own Sandcastle draft: that PR's
+ * branch is resumed. Its own PR that is ready for review is done, so it stays off.
+ */
+const frontierSkipReason = (issue: TrackedIssue, suffix: string): string | undefined => {
   if (!isTrusted(issue.author)) return UNTRUSTED_AUTHOR;
+  if (issue.state === 'CLOSED') return 'already closed';
   if (issue.openBlockers > 0) return `blocked by ${plural(issue.openBlockers, 'open issue')}`;
   if (issue.subIssues.total > 0) return SPEC_REASON;
   if (issue.assignees > 0) return 'assigned';
-  // Its own Sandcastle PR counts too, for now: resuming one is a later change.
-  const openPr = issue.closingPrs.find((pr) => pr.state === 'OPEN');
-  if (openPr) return `open PR #${openPr.number} closes it`;
+  const own = sandcastleBranchesOf(issue.number, suffix);
+  for (const pr of issue.closingPrs) {
+    if (pr.state !== 'OPEN') continue;
+    if (!own.includes(pr.head)) return `open PR #${pr.number} closes it`;
+    if (!pr.draft) return `its PR #${pr.number} is ready for review`;
+  }
   return undefined;
 };
 
@@ -749,21 +849,38 @@ const runLocked = async (
   // The issues the current cycle selected. Each cycle reassigns it.
   let selected: Selected[] = [];
   let failed = 0;
-  // Phases whose port threw: an agent error stops the run cycling.
+  // Phases whose port threw: an agent error stops the run cycling, and the run
+  // launches no more work. The issues they belong to are interrupted, not failed.
   let phaseErrors = 0;
+  const erroredIssues = new Set<number>();
+  const haltedIssues = new Set<number>();
+  // Throws, and marks the issue halted, once an agent error has stopped the run.
+  const guard = (issue: number) => {
+    if (phaseErrors === 0) return;
+    haltedIssues.add(issue);
+    throw new Halted();
+  };
+  const interrupted = (issue: number) => erroredIssues.has(issue) || haltedIssues.has(issue);
+  // The Sandcastle branches on origin, read at each cycle's start: an issue or spec
+  // that has one continues on it, whatever type it was chosen by.
+  let remoteBranches: readonly string[] = [];
+  const variantSuffix = variant ? `-${variant}` : '';
+  const existingBranch = (number: number, suffix: string): string | undefined =>
+    sandcastleBranchesOf(number, suffix).find((branch) => remoteBranches.includes(branch));
   const skip = async (issue: number, reason: string) => {
     print(`  skip #${issue}: ${reason}`);
     await runLog.append({ kind: 'skip', issue, reason });
   };
   const select = async (
     issue: TrackedIssue,
-    type: string,
+    branch: string,
     typeFrom: TypeSource,
     spec: Spec | undefined,
+    continuing: boolean,
   ) => {
-    const branch = `${type}/${issue.number}-sandcastle${variant ? `-${variant}` : ''}`;
     const via = spec === undefined ? '' : `, ticket of #${spec.number} on ${spec.branch}`;
-    print(`  run  #${issue.number}: ${issue.title} → ${branch} (type from ${typeFrom}${via})`);
+    const verb = continuing ? 'resume' : 'run';
+    print(`  ${verb}  #${issue.number}: ${issue.title} → ${branch} (type from ${typeFrom}${via})`);
     await runLog.append({
       kind: 'select',
       issue: issue.number,
@@ -771,11 +888,12 @@ const runLocked = async (
       typeFrom,
       ...(spec === undefined ? {} : { specBranch: spec.branch }),
     });
-    selected.push({ issue, branch, spec });
+    selected.push({ issue, branch, spec, continuing });
   };
 
-  // A spec's branch takes its type the way an issue's does. Each spec is looked
-  // up once per run, however many of its tickets are selected.
+  // A spec's branch takes its type the way an issue's does, unless it has one on
+  // origin already. Each spec is looked up once per run, however many of its
+  // tickets are selected.
   const specs = new Map<number, SpecChoice>();
   const specBranchFor = async (number: number): Promise<SpecChoice> => {
     const spec = await tracker.issue(number);
@@ -784,6 +902,10 @@ const runLocked = async (
     }
     if (!isTrusted(spec.author)) {
       return { ok: false, reason: `its spec #${number} is ${UNTRUSTED_AUTHOR}`, error: false };
+    }
+    const onOrigin = existingBranch(number, '');
+    if (onOrigin !== undefined) {
+      return { ok: true, spec: { number, title: spec.title, branch: onOrigin } };
     }
     const type = await chooseType(spec, sandboxes);
     if (!type.ok) {
@@ -813,14 +935,28 @@ const runLocked = async (
     }
     return choice;
   };
-  const selectIssue = async (issue: TrackedIssue, type: string, typeFrom: TypeSource) => {
+  // An issue continues on the Sandcastle branch it has on origin, whatever its type;
+  // otherwise its type is picked, and its branch is new.
+  const selectIssue = async (issue: TrackedIssue, pickType: () => Promise<TypeChoice>) => {
     const spec = await specFor(issue);
     if (!spec.ok) {
       if (spec.error) failed++;
       await skip(issue.number, spec.reason);
       return;
     }
-    await select(issue, type, typeFrom, spec.spec);
+    const onOrigin = existingBranch(issue.number, variantSuffix);
+    if (onOrigin !== undefined) {
+      await select(issue, onOrigin, 'branch', spec.spec, true);
+      return;
+    }
+    const type = await pickType();
+    if (!type.ok) {
+      if (type.error) failed++;
+      await skip(issue.number, type.reason);
+      return;
+    }
+    const branch = `${type.type}/${issue.number}-sandcastle${variantSuffix}`;
+    await select(issue, branch, type.from, spec.spec, false);
   };
 
   // Issues an earlier cycle of this run selected: a later cycle does not select them again.
@@ -829,16 +965,24 @@ const runLocked = async (
   // stands, less the issues this run has handled already.
   const selectCycle = async (): Promise<void> => {
     selected = [];
+    remoteBranches = await sandboxes.remoteBranches();
     if (mode.kind === 'manual') {
       if (!isBranchType(mode.type)) {
         throw new Error(`The type must be one of ${BRANCH_TYPES.join(', ')}, not "${mode.type}".`);
       }
-      // The maintainer chose these issues, so only the author check applies.
+      const manualType = mode.type;
+      // The maintainer chose these issues, so only the author and state checks apply.
       for (const number of mode.issues) {
         const issue = await tracker.issue(number);
         if (issue === undefined) await skip(number, 'no such issue');
+        else if (issue.state === 'CLOSED') await skip(number, 'already closed');
         else if (!isTrusted(issue.author)) await skip(number, UNTRUSTED_AUTHOR);
-        else await selectIssue(issue, mode.type, 'manual');
+        else
+          await selectIssue(issue, async () => ({
+            ok: true,
+            type: manualType,
+            from: 'manual',
+          }));
       }
       return;
     }
@@ -846,18 +990,12 @@ const runLocked = async (
       .filter((issue) => !handled.has(issue.number))
       .sort((a, b) => a.number - b.number);
     for (const issue of candidates) {
-      const reason = frontierSkipReason(issue);
+      const reason = frontierSkipReason(issue, variantSuffix);
       if (reason !== undefined) {
         await skip(issue.number, reason);
         continue;
       }
-      const type = await chooseType(issue, sandboxes);
-      if (type.ok) {
-        await selectIssue(issue, type.type, type.from);
-      } else {
-        if (type.error) failed++;
-        await skip(issue.number, type.reason);
-      }
+      await selectIssue(issue, () => chooseType(issue, sandboxes));
     }
   };
 
@@ -907,12 +1045,16 @@ const runLocked = async (
     work: () => Promise<T>,
     facts: (value: T) => PhaseFacts,
   ): Promise<T> => {
+    // A phase that has not begun launches nothing once an agent error has stopped
+    // the run; a phase already running finishes.
+    guard(start.issue);
     const startedAt = now();
     let value: T;
     try {
       value = await work();
     } catch (error) {
       phaseErrors++;
+      erroredIssues.add(start.issue);
       await finishPhase(start, startedAt, { outcome: 'error', detail: reasonOf(error) });
       throw error;
     }
@@ -927,8 +1069,15 @@ const runLocked = async (
   // issue's passing gate is pushed, and CI checks that head: red CI goes back to
   // the implementer, then the review, the gate and CI run again. The PR writer
   // runs only once the gate and CI both pass.
-  const work = async ({ issue, branch, spec }: Selected): Promise<Worked | undefined> => {
-    const task: Task = { issue: issue.number, title: issue.title, branch, variant };
+  const work = async ({ issue, branch, spec, previous }: Selected): Promise<Worked | undefined> => {
+    guard(issue.number);
+    const task: Task = {
+      issue: issue.number,
+      title: issue.title,
+      branch,
+      variant,
+      previous,
+    };
     const cap = limits.implementerIterations;
     const standalone = spec === undefined;
     const sandbox = await sandboxes.open(branch, spec?.branch ?? BASE_BRANCH);
@@ -1079,15 +1228,13 @@ const runLocked = async (
           reason: "the ticket's gate passed: the merger merges it into the spec branch",
         },
       },
-      async () => {
-        const call = await merger.merge(task, cap);
-        if (!(await sandboxes.isMerged(task.ticketBranch, task.specBranch))) {
-          throw new Error(`the merger did not merge ${task.ticketBranch} into ${task.specBranch}`);
-        }
-        return call;
-      },
+      () => merger.merge(task, cap),
       (call) => agentFacts(call),
     );
+    // The check is not the merger's error: a merge that did not land is a failed attempt.
+    if (!(await sandboxes.isMerged(task.ticketBranch, task.specBranch))) {
+      throw new Error(`the merger did not merge ${task.ticketBranch} into ${task.specBranch}`);
+    }
     let iterations = merge.tokens.length;
     for (let pass = 1; ; pass++) {
       const gate = await phase(
@@ -1152,6 +1299,14 @@ const runLocked = async (
       specBranch: spec.branch,
     };
     const own = { issue: issue.number, branch, specBranch: spec.branch };
+    // No merger opens once an agent error has stopped the run.
+    if (phaseErrors > 0) {
+      haltedIssues.add(issue.number);
+      return {
+        merged: false,
+        reason: `not merged into ${spec.branch}: an agent error elsewhere in the run stopped it`,
+      };
+    }
     let merger: MergerSandbox;
     try {
       merger = await sandboxes.openSpec(spec.branch);
@@ -1393,21 +1548,37 @@ const runLocked = async (
     return { outcome: worked.prOpened ? 'opened-pr' : 'updated-pr', detail: existing };
   };
 
+  // What an earlier run left on a continuing branch: its PR's checklist (a ticket's
+  // is its spec PR's) and its commits. Read once the branch is fetched.
+  const previousWorkOf = async ({ branch, spec }: Selected): Promise<PreviousWork> => {
+    const url = await tracker.openPrFor(spec?.branch ?? branch);
+    return {
+      checklist: url === undefined ? '' : await tracker.prBody(url),
+      commits: await sandboxes.commitsOn(branch, spec?.branch ?? BASE_BRANCH),
+    };
+  };
+
   // One cycle: every branch it works on is prepared, its issues are worked, then
   // they are published in issue order. A spec branch is created from origin/develop,
   // once, before any ticket forks; a later cycle fetches the spec branch the
   // earlier cycle's merges pushed, so its tickets fork from the merged state.
-  const runCycle = async (cycleSelected: readonly Selected[]): Promise<void> => {
+  const runCycle = async (picked: readonly Selected[]): Promise<void> => {
     const branches = unique(
-      cycleSelected.flatMap(({ branch, spec }) =>
-        spec === undefined ? [branch] : [branch, spec.branch],
-      ),
+      picked.flatMap(({ branch, spec }) => (spec === undefined ? [branch] : [branch, spec.branch])),
     );
     const specBranches = unique(
-      cycleSelected.flatMap(({ spec }) => (spec === undefined ? [] : [spec.branch])),
+      picked.flatMap(({ spec }) => (spec === undefined ? [] : [spec.branch])),
     );
     await sandboxes.prepareBase(branches);
     for (const specBranch of specBranches) await sandboxes.ensureSpecBranch(specBranch);
+    const cycleSelected: Selected[] = [];
+    for (const selection of picked) {
+      cycleSelected.push(
+        selection.continuing
+          ? { ...selection, previous: await previousWorkOf(selection) }
+          : selection,
+      );
+    }
 
     const settled = await settleEach(cycleSelected, limits.parallelSandboxes, work);
 
@@ -1420,7 +1591,11 @@ const runLocked = async (
       // run fails.
       const record = async (outcome: Outcome, detail: string, gatePassed?: boolean) => {
         // A draft is a PR the run did not deliver ready, so the run fails too.
-        const ok = outcome !== 'failed' && outcome !== 'draft' && gatePassed !== false;
+        const ok =
+          outcome !== 'failed' &&
+          outcome !== 'draft' &&
+          outcome !== 'interrupted' &&
+          gatePassed !== false;
         if (!ok) failed++;
         print(
           `  ${ok ? '✓' : '✗'} #${issue.number} (${branch}): ${outcome} ${detail}${gatePassed === false ? ' (gate failed)' : ''}`,
@@ -1436,7 +1611,10 @@ const runLocked = async (
         });
       };
       if (settledIssue?.status !== 'fulfilled') {
-        await record('failed', String(settledIssue?.reason));
+        await record(
+          interrupted(issue.number) ? 'interrupted' : 'failed',
+          String(settledIssue?.reason),
+        );
         continue;
       }
       if (settledIssue.value === undefined) {
@@ -1451,7 +1629,11 @@ const runLocked = async (
           await record('merged', `${spec.branch} at ${merge.commit}`, gate.passed);
           if (!merge.specPr) failed++;
         } else {
-          await record('failed', merge.reason, gate.passed);
+          await record(
+            interrupted(issue.number) ? 'interrupted' : 'failed',
+            merge.reason,
+            gate.passed,
+          );
         }
         continue;
       }
@@ -1511,6 +1693,44 @@ const runLocked = async (
     const prBranch = spec?.branch ?? branch;
     touched.set(prBranch, [...(touched.get(prBranch) ?? []), issue.number]);
   }
+  // After a run's summary is on its PR, the issues it failed are counted from the
+  // summaries there, this one included. One that reaches the configured number of
+  // failed runs is handed to a human. Frontier runs only: a manual run works the
+  // issues the maintainer named, and they keep their labels.
+  const handOverFailed = async (url: string, numbers: readonly number[]): Promise<void> => {
+    if (mode.kind !== 'frontier') return;
+    const recorded = recordedOutcomes(await tracker.prComments(url));
+    for (const number of numbers) {
+      const current = outcomeOf.get(number);
+      if (current === undefined || !FAILED_ATTEMPT_OUTCOMES.includes(current.outcome)) continue;
+      const attempts = recorded.filter(
+        (entry) => entry.number === number && FAILED_ATTEMPT_OUTCOMES.includes(entry.outcome),
+      ).length;
+      if (attempts < limits.failedAttempts) continue;
+      try {
+        await tracker.handOver(number, handOverComment(attempts, current.detail, runLog.path));
+        print(`  ✗ #${number}: handed to a human after ${attempts} failed runs`);
+        await runLog.append({
+          kind: 'hand-over',
+          issue: number,
+          attempts,
+          action: 'handed-over',
+          detail: current.detail,
+        });
+      } catch (error) {
+        failed++;
+        print(`  ✗ #${number}: could not hand over: ${reasonOf(error)}`);
+        await runLog.append({
+          kind: 'hand-over',
+          issue: number,
+          attempts,
+          action: 'failed',
+          detail: reasonOf(error),
+        });
+      }
+    }
+  };
+
   for (const [prBranch, numbers] of touched) {
     const issues: SummarizedIssue[] = numbers.map((number) => ({
       number,
@@ -1519,11 +1739,13 @@ const runLocked = async (
       phases: phasesOf.get(number) ?? [],
     }));
     let pr = prBranch;
+    let posted: string | undefined;
     try {
       const url = await tracker.openPrFor(prBranch);
       if (url === undefined) continue;
       pr = url;
-      await tracker.commentPr(url, runSummary(issues));
+      await tracker.commentPr(url, runSummary(issues, runLog.path));
+      posted = url;
       print(`  summary posted on ${url}`);
       await runLog.append({ kind: 'pr-summary', pr: url, action: 'posted', detail: url });
     } catch (error) {
@@ -1531,6 +1753,7 @@ const runLocked = async (
       print(`  ✗ ${pr}: could not post the run summary: ${reasonOf(error)}`);
       await runLog.append({ kind: 'pr-summary', pr, action: 'failed', detail: reasonOf(error) });
     }
+    if (posted !== undefined) await handOverFailed(posted, numbers);
   }
 
   return { exitCode: failed > 0 ? 1 : 0 };

@@ -63,6 +63,8 @@
 //   SANDCASTLE_TURBO_CONCURRENCY turbo tasks at once inside a sandbox (2)
 //   SANDCASTLE_CYCLES            cycles down the ticket graph per run (1): after a
 //                                cycle's merges, the tickets they unblocked start
+//   SANDCASTLE_FAILED_ATTEMPTS   failed runs an issue or ticket may have, counted from
+//                                its PR's summaries, before it is handed to a human (3)
 //
 // The implementer's model and effort, for one run (the comparison arm); the
 // defaults are in agents.ts:
@@ -99,6 +101,7 @@ const limits = {
   implementerIterations: fromEnv('SANDCASTLE_ITERATIONS', DEFAULT_LIMITS.implementerIterations),
   parallelSandboxes: fromEnv('SANDCASTLE_PARALLEL', DEFAULT_LIMITS.parallelSandboxes),
   cycles: fromEnv('SANDCASTLE_CYCLES', DEFAULT_LIMITS.cycles),
+  failedAttempts: fromEnv('SANDCASTLE_FAILED_ATTEMPTS', DEFAULT_LIMITS.failedAttempts),
 };
 const resources = {
   cpus: fromEnv('SANDCASTLE_CPUS', DEFAULT_RESOURCES.cpus, false),

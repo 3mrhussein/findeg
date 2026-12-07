@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 // CI's `PR title` check, which every PR the run opens must pass.
 import { decidePrTitle } from '../.github/scripts/ci-policy.mjs';
+import { runSummary } from './run-summary.ts';
 import {
   runSandcastle,
   type AgentCall,
@@ -15,6 +16,7 @@ import {
   type MergerSandbox,
   type PhaseRecord,
   type Preflight,
+  type PreviousWork,
   type RunLock,
   type RunMode,
   type RunRecord,
@@ -27,6 +29,7 @@ import {
 const issue = (number: number, overrides: Partial<TrackedIssue> = {}): TrackedIssue => ({
   number,
   title: `Issue ${number}`,
+  state: 'OPEN',
   labels: ['ready-for-agent', 'type:feat'],
   author: { login: 'owner', isBot: false, association: 'OWNER' },
   openBlockers: 0,
@@ -65,10 +68,13 @@ const fakeTracker = (
   events: Record<string, string[]> = {},
   specLog: string[] = [],
   ci: Record<string, CiResult['state'][]> = {},
+  /** PRs and comments from an earlier run, by URL: they are on GitHub before this run starts. */
+  seeded: { bodies?: Record<string, string>; comments?: Record<string, string[]> } = {},
 ) => {
   const prs: { head: string; base: string; title: string; body: string; draft: boolean }[] = [];
   const ready: { url: string; body: string }[] = [];
   const closed: { number: number; comment: string }[] = [];
+  const handed: { number: number; comment: string }[] = [];
   const checked: string[] = [];
   const bodies: { url: string; body: string }[] = [];
   const comments: { url: string; body: string }[] = [];
@@ -121,8 +127,19 @@ const fakeTracker = (
     commentPr: async (url, body) => {
       comments.push({ url, body });
     },
+    prBody: async (url) => {
+      const index = Number(/\d+$/.exec(url)?.[0]) - 1;
+      return seeded.bodies?.[url] ?? prs[index]?.body ?? '';
+    },
+    prComments: async (url) => [
+      ...(seeded.comments?.[url] ?? []),
+      ...comments.filter((comment) => comment.url === url).map((comment) => comment.body),
+    ],
+    handOver: async (number, comment) => {
+      handed.push({ number, comment });
+    },
   };
-  return { tracker, prs, ready, closed, checked, bodies, comments };
+  return { tracker, prs, ready, closed, checked, bodies, comments, handed };
 };
 
 const GATE_COMMAND = 'turbo run type-check lint test --affected';
@@ -150,6 +167,8 @@ const gateResult = (passed: boolean): GateResult => ({
 // it signals completion; a branch in `empty` never commits; a branch in
 // `stopAfter` throws once it has run that many iterations (a run stopped midway).
 const fakeSandboxes = ({
+  remote = [],
+  commitLog = {},
   answers = {},
   failing = [],
   empty = [],
@@ -162,6 +181,10 @@ const fakeSandboxes = ({
   stopAfter = {},
   events = {},
 }: {
+  /** Branches already on origin, from an earlier run. */
+  remote?: string[];
+  /** Each branch's commits, newest first, as one line each. */
+  commitLog?: Record<string, string[]>;
   answers?: Record<string, string>;
   failing?: string[];
   empty?: string[];
@@ -194,6 +217,8 @@ const fakeSandboxes = ({
   // Commits each branch has made, and the head each push sent to GitHub.
   const made: Record<string, number> = {};
   const pushedHeads: string[] = [];
+  // The previous-work context each branch's implementer was given, by branch.
+  const contexts: Record<string, PreviousWork | undefined> = {};
   const headOf = (branch: string) => `${branch}@${made[branch] ?? 0}`;
   let open = 0;
   let mostOpen = 0;
@@ -217,8 +242,9 @@ const fakeSandboxes = ({
       let gateRuns = 0;
       let iterations = 0;
       const sandbox: IssueSandbox = {
-        implementIteration: async () => {
+        implementIteration: async (task) => {
           iterations++;
+          contexts[branch] = task.previous;
           made[branch] = (made[branch] ?? 0) + 1;
           log.push('implement');
           // Yields, so other issues' sandboxes can open meanwhile.
@@ -336,6 +362,8 @@ const fakeSandboxes = ({
     isMerged: async (branch) => merged.has(branch),
     ticketMerges: async () => new Map(mergedCommits),
     commitOf: async (branch) => commits[branch] ?? headOf(branch),
+    remoteBranches: async () => [...new Set([...remote, ...pushed])],
+    commitsOn: async (branch) => (commitLog[branch] ?? []).join('\n'),
     resetToOrigin: async (branch) => {
       specLog.push(`reset:${branch}`);
     },
@@ -354,6 +382,7 @@ const fakeSandboxes = ({
     opened,
     ensured,
     pushedHeads,
+    contexts,
   };
 };
 
@@ -388,7 +417,7 @@ const run = async ({
   tracker: Tracker;
   sandboxes: Sandboxes;
   preflight?: Preflight;
-  runLog?: { append: (record: RunRecord) => void };
+  runLog?: { append: (record: RunRecord) => void; path?: string };
   limits?: Parameters<typeof runSandcastle>[0]['limits'];
   lock?: RunLock;
   print?: (line: string) => void;
@@ -477,12 +506,16 @@ describe('the frontier', () => {
 
   it('skips an issue that an open PR closes, its own Sandcastle PR included', async () => {
     const { tracker } = fakeTracker([
-      issue(20, { closingPrs: [{ number: 90, state: 'OPEN', head: 'fix/20-by-hand' }] }),
-      issue(21, { closingPrs: [{ number: 91, state: 'OPEN', head: 'feat/21-sandcastle' }] }),
+      issue(20, {
+        closingPrs: [{ number: 90, state: 'OPEN', head: 'fix/20-by-hand', draft: false }],
+      }),
+      issue(21, {
+        closingPrs: [{ number: 91, state: 'OPEN', head: 'feat/21-sandcastle', draft: false }],
+      }),
       issue(22, {
         closingPrs: [
-          { number: 92, state: 'CLOSED', head: 'feat/22-sandcastle' },
-          { number: 93, state: 'MERGED', head: 'feat/22-first-part' },
+          { number: 92, state: 'CLOSED', head: 'feat/22-sandcastle', draft: false },
+          { number: 93, state: 'MERGED', head: 'feat/22-first-part', draft: false },
         ],
       }),
     ]);
@@ -496,7 +529,7 @@ describe('the frontier', () => {
       records.filter((record) => record.kind === 'skip'),
       [
         { kind: 'skip', issue: 20, reason: 'open PR #90 closes it' },
-        { kind: 'skip', issue: 21, reason: 'open PR #91 closes it' },
+        { kind: 'skip', issue: 21, reason: 'its PR #91 is ready for review' },
       ],
     );
   });
@@ -646,7 +679,7 @@ describe('manual mode', () => {
         openBlockers: 2,
         subIssues: { total: 1, completed: 0 },
         assignees: 1,
-        closingPrs: [{ number: 95, state: 'OPEN', head: 'fix/51-by-hand' }],
+        closingPrs: [{ number: 95, state: 'OPEN', head: 'fix/51-by-hand', draft: false }],
       }),
     ]);
     const { sandboxes, classified, ran } = fakeSandboxes();
@@ -692,7 +725,7 @@ describe('manual mode', () => {
       [
         issue(55, {
           title: 'Add bulk cancel',
-          closingPrs: [{ number: 96, state: 'OPEN', head: 'feat/55-sandcastle' }],
+          closingPrs: [{ number: 96, state: 'OPEN', head: 'feat/55-sandcastle', draft: false }],
         }),
       ],
       { 'feat/55-sandcastle': 'https://github.test/pull/96' },
@@ -787,7 +820,7 @@ describe('publishing', () => {
     assert.deepEqual(prs, []);
   });
 
-  it('fails the run when an issue fails, and still publishes the others', async () => {
+  it('fails the run when an issue fails, and an agent error stops the others after their current phase', async () => {
     const { tracker, prs } = fakeTracker([issue(63), issue(64)]);
     const { sandboxes, pushed } = fakeSandboxes({ failing: ['feat/63-sandcastle'] });
     const { runLog, records } = memoryRunLog();
@@ -795,14 +828,15 @@ describe('publishing', () => {
     const result = await run({ tracker, sandboxes, runLog });
 
     assert.equal(result.exitCode, 1);
+    // 64's iteration in progress finished and was pushed; it then launched no next phase.
     assert.deepEqual(pushed, ['feat/64-sandcastle']);
     assert.deepEqual(
-      prs.map((pr) => pr.head),
-      ['feat/64-sandcastle'],
+      prs.map((pr) => [pr.head, pr.draft]),
+      [['feat/64-sandcastle', true]],
     );
     assert.deepEqual(
       records.filter((record) => record.kind === 'outcome').map((record) => record.outcome),
-      ['failed', 'opened-pr'],
+      ['interrupted', 'interrupted'],
     );
   });
 });
@@ -867,7 +901,7 @@ describe('pushing progress', () => {
       kind: 'outcome',
       issue: 91,
       branch: 'feat/91-sandcastle',
-      outcome: 'failed',
+      outcome: 'interrupted',
       detail: 'Error: run stopped',
     });
   });
@@ -2344,5 +2378,356 @@ describe('cycles', () => {
       /cycles limit must be a positive integer/,
     );
     assert.deepEqual(ran, []);
+  });
+});
+
+// Resuming from GitHub: what an interrupted run leaves, and what the next run reads.
+describe('resuming', () => {
+  it("a standalone issue whose own draft PR is open continues on its branch, with the PR's checklist and commits, and opens no PR", async () => {
+    const url = 'https://github.test/pull/91';
+    const { tracker, prs, ready } = fakeTracker(
+      [
+        issue(21, {
+          labels: ['ready-for-agent', 'type:fix'],
+          closingPrs: [{ number: 91, state: 'OPEN', head: 'feat/21-sandcastle', draft: true }],
+        }),
+      ],
+      { 'feat/21-sandcastle': url },
+      {},
+      [],
+      {},
+      { bodies: { [url]: '- [ ] the checklist' } },
+    );
+    const { sandboxes, ran, contexts } = fakeSandboxes({
+      remote: ['feat/21-sandcastle'],
+      commitLog: { 'feat/21-sandcastle': ['abc1234 Add the thing'] },
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(ran, ['feat/21-sandcastle']);
+    assert.deepEqual(contexts['feat/21-sandcastle'], {
+      checklist: '- [ ] the checklist',
+      commits: 'abc1234 Add the thing',
+    });
+    // Its type comes from the branch it has, not from the label that names another type.
+    assert.deepEqual(
+      records.filter((record) => record.kind === 'select'),
+      [{ kind: 'select', issue: 21, branch: 'feat/21-sandcastle', typeFrom: 'branch' }],
+    );
+    assert.deepEqual(prs, []);
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      [url],
+    );
+  });
+
+  it('a standalone issue whose own PR is ready for review is not run again', async () => {
+    const { tracker } = fakeTracker([
+      issue(21, {
+        closingPrs: [{ number: 91, state: 'OPEN', head: 'feat/21-sandcastle', draft: false }],
+      }),
+    ]);
+    const { sandboxes, ran } = fakeSandboxes({ remote: ['feat/21-sandcastle'] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(ran, []);
+    assert.deepEqual(
+      records.filter((record) => record.kind === 'skip'),
+      [{ kind: 'skip', issue: 21, reason: 'its PR #91 is ready for review' }],
+    );
+  });
+
+  it('a spec ticket whose branch is pushed continues on it, on its spec branch, whatever type its label names', async () => {
+    const { tracker } = fakeTracker([
+      issue(100, { title: 'Spec: a big change', subIssues: { total: 1, completed: 0 } }),
+      issue(101, {
+        labels: ['ready-for-agent', 'type:fix'],
+        parent: { number: 100, state: 'OPEN' },
+      }),
+    ]);
+    const { sandboxes, ran, opened, contexts } = fakeSandboxes({
+      remote: ['feat/100-sandcastle', 'feat/101-sandcastle'],
+      commitLog: { 'feat/101-sandcastle': ['def5678 Start the ticket'] },
+    });
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(ran, ['feat/101-sandcastle']);
+    assert.deepEqual(opened, [{ branch: 'feat/101-sandcastle', base: 'feat/100-sandcastle' }]);
+    assert.deepEqual(contexts['feat/101-sandcastle'], {
+      checklist: '',
+      commits: 'def5678 Start the ticket',
+    });
+  });
+
+  it('skips a closed ticket, and never picks a spec', async () => {
+    const { tracker } = fakeTracker([
+      issue(100, { title: 'Spec: a big change', subIssues: { total: 2, completed: 1 } }),
+      issue(101, {
+        state: 'CLOSED',
+        parent: { number: 100, state: 'OPEN' },
+      }),
+      issue(102, { parent: { number: 100, state: 'OPEN' } }),
+    ]);
+    const { sandboxes, ran } = fakeSandboxes({ remote: ['feat/100-sandcastle'] });
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.deepEqual(ran, ['feat/102-sandcastle']);
+    assert.deepEqual(
+      records.filter((record) => record.kind === 'skip'),
+      [
+        { kind: 'skip', issue: 100, reason: 'a spec: its sub-issues are worked as tickets' },
+        { kind: 'skip', issue: 101, reason: 'already closed' },
+      ],
+    );
+  });
+
+  it('a run stopped between phases is resumed from GitHub: the next run continues the branch, opens no second PR and keeps every pushed commit', async () => {
+    const url = 'https://github.test/pull/1';
+    const firstEvents: Record<string, string[]> = {};
+    const first = fakeTracker([issue(91)], {}, firstEvents);
+    const firstRun = fakeSandboxes({
+      implementerIterations: 3,
+      stopAfter: { 'feat/91-sandcastle': 2 },
+      events: firstEvents,
+    });
+
+    const interrupted = await run({ tracker: first.tracker, sandboxes: firstRun.sandboxes });
+
+    assert.equal(interrupted.exitCode, 1);
+    assert.equal(first.prs.length, 1);
+    assert.equal(first.prs[0]?.draft, true);
+
+    const secondEvents: Record<string, string[]> = {};
+    const second = fakeTracker(
+      [issue(91)],
+      { 'feat/91-sandcastle': url },
+      secondEvents,
+      [],
+      {},
+      { bodies: { [url]: first.prs[0]?.body ?? '' } },
+    );
+    const resumed = fakeSandboxes({
+      remote: ['feat/91-sandcastle'],
+      implementerIterations: 3,
+      commitLog: { 'feat/91-sandcastle': ['iteration 2', 'iteration 1'] },
+      events: secondEvents,
+    });
+
+    const result = await run({ tracker: second.tracker, sandboxes: resumed.sandboxes });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(resumed.ran, ['feat/91-sandcastle']);
+    assert.equal(resumed.contexts['feat/91-sandcastle']?.commits, 'iteration 2\niteration 1');
+    assert.deepEqual(resumed.pushed, ['feat/91-sandcastle']);
+    assert.deepEqual(second.prs, []);
+    assert.ok(!secondEvents['feat/91-sandcastle']?.includes('open-draft'));
+    assert.deepEqual(
+      second.ready.map((pr) => pr.url),
+      [url],
+    );
+  });
+});
+
+describe('errors', () => {
+  it('after an agent error, no new sandbox opens and the run exits non-zero, with the branches and draft PRs left in place', async () => {
+    const { tracker, prs } = fakeTracker([issue(1), issue(2), issue(3)]);
+    const { sandboxes, ran } = fakeSandboxes({ failing: ['feat/1-sandcastle'] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog, limits: { parallelSandboxes: 1 } });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ran, ['feat/1-sandcastle']);
+    assert.deepEqual(prs, []);
+    assert.deepEqual(
+      outcomeRecords(records).map((record) => [record.issue, record.outcome]),
+      [
+        [1, 'interrupted'],
+        [2, 'interrupted'],
+        [3, 'interrupted'],
+      ],
+    );
+  });
+
+  it('lets a sandbox in flight finish its current phase, and launches no phase after it', async () => {
+    const events: Record<string, string[]> = {};
+    const { tracker, prs } = fakeTracker([issue(1), issue(2)], {}, events);
+    const { sandboxes } = fakeSandboxes({
+      failing: ['feat/1-sandcastle'],
+      implementerIterations: 2,
+      events,
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    // Issue 2's first iteration was in flight: it is pushed, drafted, and no second one starts.
+    assert.deepEqual(events['feat/2-sandcastle'], ['implement', 'push', 'open-draft']);
+    assert.deepEqual(
+      prs.map((pr) => [pr.head, pr.draft]),
+      [['feat/2-sandcastle', true]],
+    );
+    assert.deepEqual(
+      outcomeRecords(records).map((record) => record.outcome),
+      ['interrupted', 'interrupted'],
+    );
+  });
+});
+
+describe('handing over', () => {
+  // An earlier run's summary, as its PR carries it.
+  const priorRun = (number: number, outcome: string, log?: string) =>
+    runSummary([{ number, outcome, detail: 'an earlier failure', phases: [] }], log);
+
+  it('hands a standalone issue to a human at the configured number of failed runs, with a comment that gives the reason and the log', async () => {
+    const url = 'https://github.test/pull/21';
+    const { tracker, handed } = fakeTracker(
+      [issue(21)],
+      { 'feat/21-sandcastle': url },
+      {},
+      [],
+      {},
+      { comments: { [url]: [priorRun(21, 'draft'), priorRun(21, 'failed')] } },
+    );
+    const { sandboxes } = fakeSandboxes({
+      remote: ['feat/21-sandcastle'],
+      gates: { 'feat/21-sandcastle': [false] },
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({
+      tracker,
+      sandboxes,
+      runLog: { ...runLog, path: '.sandcastle/logs/run-test.jsonl' },
+    });
+
+    assert.equal(result.exitCode, 1);
+    assert.equal(handed.length, 1);
+    assert.equal(handed[0]?.number, 21);
+    assert.match(handed[0]?.comment ?? '', /in 3 runs/);
+    assert.match(
+      handed[0]?.comment ?? '',
+      /Last failure: https:\/\/github\.test\/pull\/21 stays a draft: its gate failed \(exit 1\)/,
+    );
+    assert.match(handed[0]?.comment ?? '', /Last run log: `\.sandcastle\/logs\/run-test\.jsonl`/);
+    assert.deepEqual(
+      records.filter((record) => record.kind === 'hand-over'),
+      [
+        {
+          kind: 'hand-over',
+          issue: 21,
+          attempts: 3,
+          action: 'handed-over',
+          detail: 'https://github.test/pull/21 stays a draft: its gate failed (exit 1)',
+        },
+      ],
+    );
+  });
+
+  it('does not hand over below the configured number, and an interrupted run does not count', async () => {
+    const url = 'https://github.test/pull/21';
+    const { tracker, handed } = fakeTracker(
+      [issue(21)],
+      { 'feat/21-sandcastle': url },
+      {},
+      [],
+      {},
+      {
+        comments: {
+          [url]: [priorRun(21, 'interrupted'), priorRun(21, 'interrupted'), priorRun(21, 'draft')],
+        },
+      },
+    );
+    const { sandboxes } = fakeSandboxes({
+      remote: ['feat/21-sandcastle'],
+      gates: { 'feat/21-sandcastle': [false] },
+    });
+
+    await run({ tracker, sandboxes });
+
+    // One prior failed run and this one: two, under the limit of three.
+    assert.deepEqual(handed, []);
+  });
+
+  it('takes the configured limit', async () => {
+    const url = 'https://github.test/pull/21';
+    const { tracker, handed } = fakeTracker(
+      [issue(21)],
+      { 'feat/21-sandcastle': url },
+      {},
+      [],
+      {},
+      { comments: { [url]: [priorRun(21, 'failed')] } },
+    );
+    const { sandboxes } = fakeSandboxes({
+      remote: ['feat/21-sandcastle'],
+      gates: { 'feat/21-sandcastle': [false] },
+    });
+
+    await run({ tracker, sandboxes, limits: { failedAttempts: 2 } });
+
+    assert.equal(handed.length, 1);
+  });
+
+  it("hands over a ticket on its spec PR's count of failed runs", async () => {
+    const specUrl = 'https://github.test/pull/50';
+    const { tracker, handed } = fakeTracker(
+      [
+        issue(100, { title: 'Spec: a big change', subIssues: { total: 1, completed: 0 } }),
+        issue(101, { parent: { number: 100, state: 'OPEN' } }),
+      ],
+      { 'feat/100-sandcastle': specUrl },
+      {},
+      [],
+      {},
+      { comments: { [specUrl]: [priorRun(101, 'failed'), priorRun(101, 'failed')] } },
+    );
+    const { sandboxes } = fakeSandboxes({
+      remote: ['feat/100-sandcastle'],
+      gates: { 'feat/101-sandcastle': [false] },
+    });
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(
+      handed.map((hand) => hand.number),
+      [101],
+    );
+  });
+
+  it('never hands over in a manual run, whose issues keep their labels', async () => {
+    const url = 'https://github.test/pull/21';
+    const { tracker, handed } = fakeTracker(
+      [issue(21)],
+      { 'feat/21-sandcastle': url },
+      {},
+      [],
+      {},
+      {
+        comments: {
+          [url]: [priorRun(21, 'failed'), priorRun(21, 'failed'), priorRun(21, 'failed')],
+        },
+      },
+    );
+    const { sandboxes } = fakeSandboxes({
+      remote: ['feat/21-sandcastle'],
+      gates: { 'feat/21-sandcastle': [false] },
+    });
+
+    await run({ tracker, sandboxes, mode: { kind: 'manual', issues: [21], type: 'feat' } });
+
+    assert.deepEqual(handed, []);
   });
 });
