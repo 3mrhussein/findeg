@@ -49,8 +49,9 @@
 // its PR's checklist (a ticket's: the spec PR's) and its commits as context. An
 // issue whose own draft PR is open stays on the frontier; one whose PR is ready
 // for review does not, and another open PR that closes it keeps it off. Each run's
-// summary on the PR records its outcomes, machine-readably: after the configured
-// number of failed runs, the issue is handed to a human (`ready-for-human`).
+// summary on its PR, or on the issue when it has no PR yet, records its outcomes,
+// machine-readably: after the configured number of failed runs, the issue is handed
+// to a human (`ready-for-human`).
 //
 // An agent error (a phase whose port threw) stops the run launching anything new:
 // no sandbox opens, and no later phase starts, though a phase in flight finishes.
@@ -62,6 +63,7 @@
 // This module decides; the ports act. It reads no files, environment or network,
 // so its tests drive whole runs with in-memory fakes.
 
+import { randomUUID } from 'node:crypto';
 import { decidePrTitleSuggestion } from '../.github/scripts/ci-policy.mjs';
 // The branch policy's types. Its branch-only `hotfix` is left out: hotfixes go to main.
 import { CONVENTIONAL_COMMIT_TYPES as BRANCH_TYPES } from '../.github/scripts/policy/config.mjs';
@@ -136,10 +138,14 @@ export interface Tracker {
   updatePrBody(url: string, body: string): Promise<void>;
   /** Posts a comment on a PR. */
   commentPr(url: string, body: string): Promise<void>;
+  /** Posts a comment on an issue. */
+  commentIssue(number: number, body: string): Promise<void>;
   /** A PR's body. */
   prBody(url: string): Promise<string>;
   /** The bodies of a PR's comments, oldest first. */
   prComments(url: string): Promise<readonly string[]>;
+  /** The bodies of an issue's comments, oldest first. */
+  issueComments(number: number): Promise<readonly string[]>;
   /**
    * Hands an issue to a human: posts `comment` on it, then replaces its
    * `ready-for-agent` label with `ready-for-human`, which takes it off the frontier.
@@ -483,6 +489,14 @@ export type RunRecord =
       readonly pr: string;
       readonly action: 'posted' | 'failed';
       /** The comment's failure, or the PR's URL once posted. */
+      readonly detail: string;
+    }
+  | {
+      /** The run's summary comment on an issue, which has no PR to post on. */
+      readonly kind: 'issue-summary';
+      readonly issue: number;
+      readonly action: 'posted' | 'failed';
+      /** The comment's failure, or the issue's number once posted. */
       readonly detail: string;
     }
   | {
@@ -1794,24 +1808,63 @@ const runLocked = async (
   // Specs whose tickets are all closed, from any earlier run too, are finished last.
   await finishSpecs();
 
-  // One summary comment per PR the run touched: a standalone issue's PR, or the
-  // spec PR its tickets belong to. Each PR is read once, so a PR that is not open
-  // gets none.
+  // One summary per PR the run touched: a standalone issue's PR, or the spec PR its
+  // tickets belong to. An issue with no PR yet (a standalone issue before its first
+  // push, a ticket before its spec's PR) gets its own summary on the issue. Each PR
+  // is read once, so a PR that is not open gets none.
   const touched = new Map<string, number[]>();
   for (const { issue, branch, spec } of allSelected) {
     const prBranch = spec?.branch ?? branch;
     touched.set(prBranch, [...(touched.get(prBranch) ?? []), issue.number]);
   }
-  // After a run's summary is on its PR, the issues it failed are counted from the
-  // summaries there, this one included. One that reaches the configured number of
-  // failed runs is handed to a human. Frontier runs only: a manual run works the
-  // issues the maintainer named, and they keep their labels.
-  const handOverFailed = async (url: string, numbers: readonly number[]): Promise<void> => {
+  // Every summary of this run carries its id, so a run that is on both a PR and an
+  // issue is counted once.
+  const runId = randomUUID();
+
+  // Posts one summary on a PR or an issue. True when it was posted.
+  const postSummary = async (
+    numbers: readonly number[],
+    where: { readonly pr: string } | { readonly issue: number },
+    post: (body: string) => Promise<void>,
+  ): Promise<boolean> => {
+    const issues: SummarizedIssue[] = numbers.map((number) => ({
+      number,
+      outcome: outcomeOf.get(number)?.outcome ?? 'not-run',
+      detail: outcomeOf.get(number)?.detail ?? '',
+      phases: phasesOf.get(number) ?? [],
+    }));
+    const label = 'pr' in where ? where.pr : `#${where.issue}`;
+    const recordOf = (action: 'posted' | 'failed', detail: string): RunRecord =>
+      'pr' in where
+        ? { kind: 'pr-summary', pr: where.pr, action, detail }
+        : { kind: 'issue-summary', issue: where.issue, action, detail };
+    try {
+      await post(runSummary(issues, { id: runId, log: runLog.path }));
+      print(`  summary posted on ${label}`);
+      await runLog.append(recordOf('posted', label));
+      return true;
+    } catch (error) {
+      failed++;
+      print(`  ✗ ${label}: could not post the run summary: ${reasonOf(error)}`);
+      await runLog.append(recordOf('failed', reasonOf(error)));
+      return false;
+    }
+  };
+
+  // After an issue's summary is posted, its failed runs are counted from the summaries
+  // on its PR (when it has one) and on the issue, this one included. One that reaches
+  // the configured number of failed runs is handed to a human. Frontier runs only: a
+  // manual run works the issues the maintainer named, and they keep their labels.
+  const handOverFailed = async (
+    pr: string | undefined,
+    numbers: readonly number[],
+  ): Promise<void> => {
     if (mode.kind !== 'frontier') return;
-    const recorded = recordedOutcomes(await tracker.prComments(url));
+    const onPr = pr === undefined ? [] : await tracker.prComments(pr);
     for (const number of numbers) {
       const current = outcomeOf.get(number);
       if (current === undefined || !FAILED_ATTEMPT_OUTCOMES.includes(current.outcome)) continue;
+      const recorded = recordedOutcomes([...onPr, ...(await tracker.issueComments(number))]);
       const attempts = recorded.filter(
         (entry) => entry.number === number && FAILED_ATTEMPT_OUTCOMES.includes(entry.outcome),
       ).length;
@@ -1841,28 +1894,33 @@ const runLocked = async (
   };
 
   for (const [prBranch, numbers] of touched) {
-    const issues: SummarizedIssue[] = numbers.map((number) => ({
-      number,
-      outcome: outcomeOf.get(number)?.outcome ?? 'not-run',
-      detail: outcomeOf.get(number)?.detail ?? '',
-      phases: phasesOf.get(number) ?? [],
-    }));
-    let pr = prBranch;
-    let posted: string | undefined;
+    let url: string | undefined;
     try {
-      const url = await tracker.openPrFor(prBranch);
-      if (url === undefined) continue;
-      pr = url;
-      await tracker.commentPr(url, runSummary(issues, runLog.path));
-      posted = url;
-      print(`  summary posted on ${url}`);
-      await runLog.append({ kind: 'pr-summary', pr: url, action: 'posted', detail: url });
+      url = await tracker.openPrFor(prBranch);
     } catch (error) {
       failed++;
-      print(`  ✗ ${pr}: could not post the run summary: ${reasonOf(error)}`);
-      await runLog.append({ kind: 'pr-summary', pr, action: 'failed', detail: reasonOf(error) });
+      print(`  ✗ ${prBranch}: could not read its PR: ${reasonOf(error)}`);
+      await runLog.append({
+        kind: 'pr-summary',
+        pr: prBranch,
+        action: 'failed',
+        detail: reasonOf(error),
+      });
+      continue;
     }
-    if (posted !== undefined) await handOverFailed(posted, numbers);
+    if (url !== undefined) {
+      const pr = url;
+      if (await postSummary(numbers, { pr }, (body) => tracker.commentPr(pr, body))) {
+        await handOverFailed(pr, numbers);
+      }
+      continue;
+    }
+    for (const number of numbers) {
+      const posted = await postSummary([number], { issue: number }, (body) =>
+        tracker.commentIssue(number, body),
+      );
+      if (posted) await handOverFailed(undefined, [number]);
+    }
   }
 
   return { exitCode: failed > 0 ? 1 : 0 };

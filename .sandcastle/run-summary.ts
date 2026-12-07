@@ -69,9 +69,17 @@ const MARKER_PREFIX = '<!-- sandcastle-run ';
 const MARKER_SUFFIX = ' -->';
 const MARKER_LINE = new RegExp(`^${MARKER_PREFIX}(.*)${MARKER_SUFFIX}$`, 'm');
 
-const markerOf = (issues: readonly SummarizedIssue[], log: string | undefined): string => {
+/** The run a summary belongs to: its id, and the run log it wrote, when it is a file. */
+export interface SummarizedRun {
+  /** Names the run, so one run's summary on a PR and on an issue counts once. */
+  readonly id?: string | undefined;
+  readonly log?: string | undefined;
+}
+
+const markerOf = (issues: readonly SummarizedIssue[], run: SummarizedRun): string => {
   const record = {
-    log: log ?? null,
+    run: run.id ?? null,
+    log: run.log ?? null,
     outcomes: issues.map((issue) => ({
       number: issue.number,
       outcome: issue.outcome,
@@ -81,13 +89,15 @@ const markerOf = (issues: readonly SummarizedIssue[], log: string | undefined): 
   return `${MARKER_PREFIX}${JSON.stringify(record).replaceAll('--', '\\u002d\\u002d')}${MARKER_SUFFIX}`;
 };
 
-/** One issue's outcome in an earlier run, as its summary on the PR recorded it. */
+/** One issue's outcome in an earlier run, as its summary on a PR or an issue recorded it. */
 export interface RecordedOutcome {
   readonly number: number;
   readonly outcome: string;
   readonly detail: string;
   /** The run log the run wrote, when it wrote one to a file. */
   readonly log: string | undefined;
+  /** The run's id, when its summary had one. */
+  readonly run: string | undefined;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -96,9 +106,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /**
  * Every outcome the run summaries among `comments` recorded, oldest first. A
  * comment that is not a summary, or whose marker is unreadable, records nothing.
+ * A run is recorded once per issue, however many comments carry it: a run's
+ * summary on a PR and on an issue is one run. A summary without a run id is its own run.
  */
-export const recordedOutcomes = (comments: readonly string[]): RecordedOutcome[] =>
-  comments.flatMap((body) => {
+export const recordedOutcomes = (comments: readonly string[]): RecordedOutcome[] => {
+  const seen = new Set<string>();
+  const outcomes = comments.flatMap((body) => {
     const json = MARKER_LINE.exec(body)?.[1];
     if (json === undefined) return [];
     let parsed: unknown;
@@ -109,23 +122,32 @@ export const recordedOutcomes = (comments: readonly string[]): RecordedOutcome[]
     }
     if (!isRecord(parsed) || !Array.isArray(parsed.outcomes)) return [];
     const log = typeof parsed.log === 'string' ? parsed.log : undefined;
+    const run = typeof parsed.run === 'string' ? parsed.run : undefined;
     return parsed.outcomes.flatMap((entry: unknown): RecordedOutcome[] => {
       if (!isRecord(entry)) return [];
       const { number, outcome, detail } = entry;
       if (typeof number !== 'number' || typeof outcome !== 'string') return [];
-      return [{ number, outcome, detail: typeof detail === 'string' ? detail : '', log }];
+      return [{ number, outcome, detail: typeof detail === 'string' ? detail : '', log, run }];
     });
   });
+  return outcomes.filter((entry) => {
+    if (entry.run === undefined) return true;
+    const key = `${entry.run}\n${entry.number}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
 
-/** The run's summary comment. `log` is the run log's path, when the run writes one. */
-export const runSummary = (issues: readonly SummarizedIssue[], log?: string): string => {
+/** The run's summary comment, with the run it belongs to. */
+export const runSummary = (issues: readonly SummarizedIssue[], run: SummarizedRun = {}): string => {
   const outcomes = issues.map(
     (issue) =>
       `- #${issue.number}: ${issue.outcome}${issue.detail === '' ? '' : ` (${issue.detail})`}`,
   );
   const phases = issues.flatMap((issue) => issue.phases.map((phase) => ({ issue, phase })));
   const lines = ['Sandcastle run summary', '', ...outcomes];
-  const marker = markerOf(issues, log);
+  const marker = markerOf(issues, run);
   if (phases.length === 0) return [...lines, '', 'No phase ran.', '', marker].join('\n');
 
   const totalMs = phases.reduce((total, { phase }) => total + phase.durationMs, 0);

@@ -99,7 +99,7 @@ Re-running Sandcastle after an interruption (a usage limit, an idle or worktree 
 - **Other PRs.** An open PR that closes an issue keeps it off the frontier, except the issue's own Sandcastle draft.
 - **Continuing.** A continued branch's type is read from the branch, not from the label. Its agent session is new, and it is given the PR's checklist (a ticket's is its spec PR's ticket list) and the branch's commits, newest first. Pushed commits are kept, and the existing PR is updated, never duplicated.
 - **Errors.** After an agent error, the run launches no new sandbox and starts no later phase. A phase already running finishes. Every branch and draft PR stays in place, and the run exits 1. The affected issues are `interrupted` in the run log and the summary, which does not count them as failed runs.
-- **Hand-over.** A frontier run counts each issue's failed runs from the run summaries on its PR: an outcome of `failed` or `draft`. At `SANDCASTLE_FAILED_ATTEMPTS` (default 3) the run that makes the last failure replaces `ready-for-agent` with `ready-for-human`, and posts a comment that gives the last failure and the run log's path. A ticket is counted on its spec's PR. An issue that failed before its first push has no PR, so it is not counted, and a ticket whose spec PR does not exist yet (before the spec's first merge) is not either.
+- **Hand-over.** A frontier run counts each issue's failed runs from the run summaries on its PR and on the issue, each run once: an outcome of `failed` or `draft`. At `SANDCASTLE_FAILED_ATTEMPTS` (default 3) the run that makes the last failure replaces `ready-for-agent` with `ready-for-human`, and posts a comment that gives the last failure and the run log's path.
 
 ```bash
 SANDCASTLE_FAILED_ATTEMPTS=2 pnpm sandcastle
@@ -118,7 +118,7 @@ Every phase writes one record to `.sandcastle/logs/run-<time>.jsonl`, whether it
 
 Skips, selections, per-issue outcomes, hand-overs and the spec PR writes are records of their own. Each agent's stream of text and tool calls is also logged: a file per call under `.sandcastle/logs/`, and an `agent-event` record for each text and tool call in the run log.
 
-**Summary comment.** Each run posts one comment on each PR it touched: a standalone issue's PR, or a spec's PR for its tickets. It lists each issue's outcome, then a row per phase with its model, outcome, duration, tokens and decision, and the run's total. A failed post fails the run, and its record is `pr-summary` with the reason. The comments replace the implementer's comments on the issue, which it no longer writes.
+**Summary comment.** Each run posts one comment on each PR it touched: a standalone issue's PR, or a spec's PR for its tickets. An issue with no PR to post on (a standalone issue before its first push, a ticket before its spec's PR exists) gets its comment on the issue itself. Every summary carries the run's id, so a run is counted once. It lists each issue's outcome, then a row per phase with its model, outcome, duration, tokens and decision, and the run's total. A failed post fails the run, and its record is `pr-summary` (or `issue-summary`, on an issue) with the reason. The comments replace the implementer's comments on the issue, which it no longer writes.
 
 ## Models
 

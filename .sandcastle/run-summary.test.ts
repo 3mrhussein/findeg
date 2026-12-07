@@ -71,7 +71,7 @@ describe('the run summary', () => {
         '',
         'Total: 4m 13s, tokens 1,001 / 20,002 / 303 / 504.',
         '',
-        '<!-- sandcastle-run {"log":null,"outcomes":[{"number":5,"outcome":"draft","detail":"https://github.test/pull/9 stays a draft: its gate failed (exit 1)"}]} -->',
+        '<!-- sandcastle-run {"run":null,"log":null,"outcomes":[{"number":5,"outcome":"draft","detail":"https://github.test/pull/9 stays a draft: its gate failed (exit 1)"}]} -->',
       ].join('\n'),
     );
   });
@@ -99,7 +99,7 @@ describe('the run summary', () => {
 
     assert.equal(
       text,
-      'Sandcastle run summary\n\n- #7: no-commits (nothing ahead)\n\nNo phase ran.\n\n<!-- sandcastle-run {"log":null,"outcomes":[{"number":7,"outcome":"no-commits","detail":"nothing ahead"}]} -->',
+      'Sandcastle run summary\n\n- #7: no-commits (nothing ahead)\n\nNo phase ran.\n\n<!-- sandcastle-run {"run":null,"log":null,"outcomes":[{"number":7,"outcome":"no-commits","detail":"nothing ahead"}]} -->',
     );
   });
 
@@ -109,7 +109,7 @@ describe('the run summary', () => {
         { number: 8, outcome: 'failed', detail: 'a --> b and -- c', phases: [] },
         { number: 9, outcome: 'merged', detail: '', phases: [] },
       ],
-      '.sandcastle/logs/run-x.jsonl',
+      { id: 'run-x', log: '.sandcastle/logs/run-x.jsonl' },
     );
 
     assert.deepEqual(recordedOutcomes([text]), [
@@ -118,8 +118,15 @@ describe('the run summary', () => {
         outcome: 'failed',
         detail: 'a --> b and -- c',
         log: '.sandcastle/logs/run-x.jsonl',
+        run: 'run-x',
       },
-      { number: 9, outcome: 'merged', detail: '', log: '.sandcastle/logs/run-x.jsonl' },
+      {
+        number: 9,
+        outcome: 'merged',
+        detail: '',
+        log: '.sandcastle/logs/run-x.jsonl',
+        run: 'run-x',
+      },
     ]);
     // Only the marker's own closing `-->` ends its line: the detail's `-->` is escaped.
     const markerLine = text.split('\n').at(-1) ?? '';
@@ -140,7 +147,9 @@ describe('the recorded outcomes of earlier runs', () => {
   });
 
   it('keeps the oldest-first order of the comments, and each run log', () => {
-    const first = runSummary([{ number: 3, outcome: 'draft', detail: 'x', phases: [] }], 'run-1');
+    const first = runSummary([{ number: 3, outcome: 'draft', detail: 'x', phases: [] }], {
+      log: 'run-1',
+    });
     const second = runSummary([{ number: 3, outcome: 'interrupted', detail: '', phases: [] }]);
 
     assert.deepEqual(
@@ -150,5 +159,32 @@ describe('the recorded outcomes of earlier runs', () => {
         ['interrupted', undefined],
       ],
     );
+  });
+
+  it('records a run once per issue, however many of its summaries carry it', () => {
+    const onPr = runSummary([{ number: 4, outcome: 'failed', detail: 'x', phases: [] }], {
+      id: 'run-a',
+    });
+    const onIssue = runSummary([{ number: 4, outcome: 'failed', detail: 'x', phases: [] }], {
+      id: 'run-a',
+    });
+    const otherRun = runSummary([{ number: 4, outcome: 'failed', detail: 'y', phases: [] }], {
+      id: 'run-b',
+    });
+
+    assert.deepEqual(
+      recordedOutcomes([onPr, onIssue, otherRun]).map((entry) => [entry.run, entry.detail]),
+      [
+        ['run-a', 'x'],
+        ['run-b', 'y'],
+      ],
+    );
+  });
+
+  it('counts a summary without a run id as its own run', () => {
+    const first = runSummary([{ number: 4, outcome: 'failed', detail: '', phases: [] }]);
+    const second = runSummary([{ number: 4, outcome: 'failed', detail: '', phases: [] }]);
+
+    assert.equal(recordedOutcomes([first, second]).length, 2);
   });
 });

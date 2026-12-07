@@ -266,6 +266,25 @@ export const githubTracker = (host: Host): Tracker => ({
 
   prBody: async (url) => host.run('gh', ['pr', 'view', url, '--json', 'body', '--jq', '.body']),
 
+  // The comment is a file, as the body is, for an issue with no PR to post on.
+  commentIssue: async (number, body) => {
+    await host.run('gh', ['issue', 'comment', String(number), '--body-file', writeBodyFile(body)]);
+  },
+
+  // The comments' bodies on an issue, oldest first, as a JSON array.
+  issueComments: async (number) => {
+    const out = await host.run('gh', [
+      'issue',
+      'view',
+      String(number),
+      '--json',
+      'comments',
+      '--jq',
+      '[.comments[].body]',
+    ]);
+    return JSON.parse(out) as string[];
+  },
+
   // The comments' bodies, oldest first, as a JSON array so no line break splits one.
   prComments: async (url) => {
     const out = await host.run('gh', [
