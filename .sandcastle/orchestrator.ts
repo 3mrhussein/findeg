@@ -898,11 +898,12 @@ const closedAt = (comments: readonly string[], specBranch: string): string | und
 // when the body names every ticket and every merge commit, else why it stays a draft.
 const missingFromSpecBody = (body: string, tickets: readonly SpecTicket[]): string | undefined => {
   const missing = tickets.flatMap((ticket) => {
-    const listed = new RegExp(`#${ticket.number}(?!\\d)`).test(body);
-    const committed = ticket.mergeCommit !== undefined && body.includes(ticket.mergeCommit);
-    if (listed && committed) return [];
-    if (!listed && !committed) return [`#${ticket.number} and its merge commit`];
-    return [listed ? `the merge commit of #${ticket.number}` : `#${ticket.number}`];
+    const unlisted = !new RegExp(`#${ticket.number}(?!\\d)`).test(body);
+    const uncommitted = ticket.mergeCommit === undefined || !body.includes(ticket.mergeCommit);
+    if (unlisted && uncommitted) return [`#${ticket.number} and its merge commit`];
+    if (unlisted) return [`#${ticket.number}`];
+    if (uncommitted) return [`the merge commit of #${ticket.number}`];
+    return [];
   });
   return missing.length === 0 ? undefined : `the spec PR body does not name ${missing.join(', ')}`;
 };
