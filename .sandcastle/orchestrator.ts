@@ -683,6 +683,16 @@ const isTrusted = (author: IssueAuthor | null): boolean =>
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
+/** The comment a hand-over posts on the issue: why it stops, and the run log it ends on. */
+const handOverComment = (attempts: number, lastFailure: string, log: string | undefined): string =>
+  [
+    `Sandcastle has failed on this issue in ${plural(attempts, 'run')}, so it is handed to a human: \`ready-for-agent\` is replaced by \`ready-for-human\`.`,
+    '',
+    `Last failure: ${lastFailure}`,
+    '',
+    `Last run log: ${log === undefined ? 'not written to a file' : `\`${log}\``}`,
+  ].join('\n');
+
 // A spec is never picked: its sub-issues are, as tickets on its spec branch.
 const SPEC_REASON = 'a spec: its sub-issues are worked as tickets';
 
@@ -1538,10 +1548,6 @@ const runLocked = async (
     return { outcome: worked.prOpened ? 'opened-pr' : 'updated-pr', detail: existing };
   };
 
-  // One cycle: every branch it works on is prepared, its issues are worked, then
-  // they are published in issue order. A spec branch is created from origin/develop,
-  // once, before any ticket forks; a later cycle fetches the spec branch the
-  // earlier cycle's merges pushed, so its tickets fork from the merged state.
   // What an earlier run left on a continuing branch: its PR's checklist (a ticket's
   // is its spec PR's) and its commits. Read once the branch is fetched.
   const previousWorkOf = async ({ branch, spec }: Selected): Promise<PreviousWork> => {
@@ -1552,6 +1558,10 @@ const runLocked = async (
     };
   };
 
+  // One cycle: every branch it works on is prepared, its issues are worked, then
+  // they are published in issue order. A spec branch is created from origin/develop,
+  // once, before any ticket forks; a later cycle fetches the spec branch the
+  // earlier cycle's merges pushed, so its tickets fork from the merged state.
   const runCycle = async (picked: readonly Selected[]): Promise<void> => {
     const branches = unique(
       picked.flatMap(({ branch, spec }) => (spec === undefined ? [branch] : [branch, spec.branch])),
@@ -1748,13 +1758,3 @@ const runLocked = async (
 
   return { exitCode: failed > 0 ? 1 : 0 };
 };
-
-/** The comment a hand-over posts on the issue: why it stops, and the run log it ends on. */
-const handOverComment = (attempts: number, lastFailure: string, log: string | undefined): string =>
-  [
-    `Sandcastle has failed on this issue in ${plural(attempts, 'run')}, so it is handed to a human: \`ready-for-agent\` is replaced by \`ready-for-human\`.`,
-    '',
-    `Last failure: ${lastFailure}`,
-    '',
-    `Last run log: ${log === undefined ? 'not written to a file' : `\`${log}\``}`,
-  ].join('\n');
