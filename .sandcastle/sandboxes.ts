@@ -649,28 +649,6 @@ export const sandcastleSandboxes = (
     openSpec: async (branch) =>
       mergerSandbox(await createSandboxWithRetry(branch, BASE_BRANCH), branch),
 
-    // Each ticket's merge commit on the spec branch, from the merges the branch has
-    // made since develop. A merge's subject names its ticket, as `#<n>`; the newest
-    // merge of a ticket wins.
-    ticketMerges: async (specBranch) => {
-      host.assertUnchanged();
-      const log = await host.run('git', [
-        'log',
-        '--merges',
-        '--format=%H %s',
-        `origin/${BASE_BRANCH}..refs/heads/${specBranch}`,
-      ]);
-      const merges = new Map<number, string>();
-      for (const line of log.split('\n')) {
-        const [commit, ...subject] = line.split(' ');
-        const ticket = /#(\d+)/.exec(subject.join(' '))?.[1];
-        if (commit && ticket !== undefined && !merges.has(Number(ticket))) {
-          merges.set(Number(ticket), commit);
-        }
-      }
-      return merges;
-    },
-
     isMerged: async (branch, into) => {
       host.assertUnchanged();
       // Commits of `branch` that `into` lacks: none once the branch is merged.
@@ -681,6 +659,19 @@ export const sandcastleSandboxes = (
     commitOf: async (branch) => {
       host.assertUnchanged();
       return host.run('git', ['rev-parse', `refs/heads/${branch}`]);
+    },
+
+    // Read from origin itself, so a push that did not land is seen as no head.
+    pushedHead: async (branch) => {
+      host.assertUnchanged();
+      const listed = await host.run('git', [
+        'ls-remote',
+        '--heads',
+        'origin',
+        `refs/heads/${branch}`,
+      ]);
+      const [sha] = listed.trim().split('\t');
+      return sha ? sha : undefined;
     },
 
     remoteBranches: async () => {

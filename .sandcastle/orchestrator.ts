@@ -219,7 +219,7 @@ export interface SpecTask {
 export interface SpecTicket {
   readonly number: number;
   readonly title: string;
-  /** Its merge commit on the spec branch; undefined when no merge of it is there. */
+  /** Its merge commit on the spec branch, from its closing comment; undefined when there is none. */
   readonly mergeCommit: string | undefined;
 }
 
@@ -273,10 +273,10 @@ export interface Sandboxes {
   openSpec(branch: string): Promise<MergerSandbox>;
   /** True when every commit of `branch` is in `into`. */
   isMerged(branch: string, into: string): Promise<boolean>;
-  /** The merge commit of each ticket merged into `specBranch`, by the ticket's number. */
-  ticketMerges(specBranch: string): Promise<ReadonlyMap<number, string>>;
   /** The commit `branch` points at. */
   commitOf(branch: string): Promise<string>;
+  /** The commit origin's `branch` points at, or undefined when origin has no such branch. */
+  pushedHead(branch: string): Promise<string | undefined>;
   /** The branches on origin, by name. */
   remoteBranches(): Promise<readonly string[]>;
   /** One line per commit of origin's `branch` that origin's `base` lacks, newest first. */
@@ -883,6 +883,30 @@ type SpecChoice =
   | { readonly ok: true; readonly spec: Spec | undefined }
   | { readonly ok: false; readonly reason: string; readonly error: boolean };
 
+// The merge commit a ticket's closing comment names, "Merged into <spec branch> at <sha>.",
+// newest first. Undefined when no such comment is there.
+const closedAt = (comments: readonly string[], specBranch: string): string | undefined => {
+  const prefix = `Merged into ${specBranch} at `;
+  for (const comment of [...comments].reverse()) {
+    const text = comment.trim();
+    if (text.startsWith(prefix) && text.endsWith('.')) return text.slice(prefix.length, -1);
+  }
+  return undefined;
+};
+
+// What a spec PR's body does not name: each ticket, and its merge commit. Undefined
+// when the body names every ticket and every merge commit, else why it stays a draft.
+const missingFromSpecBody = (body: string, tickets: readonly SpecTicket[]): string | undefined => {
+  const missing = tickets.flatMap((ticket) => {
+    const listed = new RegExp(`#${ticket.number}(?!\\d)`).test(body);
+    const committed = ticket.mergeCommit !== undefined && body.includes(ticket.mergeCommit);
+    if (listed && committed) return [];
+    if (!listed && !committed) return [`#${ticket.number} and its merge commit`];
+    return [listed ? `the merge commit of #${ticket.number}` : `#${ticket.number}`];
+  });
+  return missing.length === 0 ? undefined : `the spec PR body does not name ${missing.join(', ')}`;
+};
+
 export const runSandcastle = async (options: RunOptions): Promise<{ exitCode: number }> => {
   const print = options.print ?? console.log;
   const limits = resolveLimits(options.limits);
@@ -1149,6 +1173,17 @@ const runLocked = async (
       return answer.answer;
     };
 
+  // The reason a branch's head is not the one CI checked, or undefined when the local
+  // branch and origin both still point at it. CI checks the pushed head, so a head that
+  // moved after CI passed is not the head that passed.
+  const headDrift = async (branch: string, checked: string): Promise<string | undefined> => {
+    const local = await sandboxes.commitOf(branch);
+    const pushed = await sandboxes.pushedHead(branch);
+    if (local === checked && pushed === checked) return undefined;
+    const onOrigin = pushed === undefined ? 'is not on origin' : `at ${pushed} on origin`;
+    return `the head moved after CI / Gate checked ${checked}: the branch is at ${local} locally and ${onOrigin}`;
+  };
+
   // Implement, then review and gate until the gate passes or the implementer's
   // iterations run out. Undefined when the branch has no commits. Every
   // implementer iteration, and every follow-up, is pushed as it ends. A ticket
@@ -1290,6 +1325,9 @@ const runLocked = async (
           () => sandbox.writePrBody(task, gate, ci),
           (written) => agentFacts(written.call),
         );
+        // The PR is marked ready only on the head CI checked, pushed and local alike.
+        const drift = await headDrift(branch, head);
+        if (drift !== undefined) return { gate, body: undefined, draftReason: drift, prOpened };
         return { gate, body: written.body, draftReason: undefined, prOpened };
       }
     } finally {
@@ -1571,12 +1609,14 @@ const runLocked = async (
         if (ci.state !== 'green') {
           return await stay('draft', `CI / Gate is ${ci.state} (${ci.conclusion})`);
         }
-        const merges = await sandboxes.ticketMerges(spec.branch);
-        const tickets = subs.map((ticket) => ({
-          number: ticket.number,
-          title: ticket.title,
-          mergeCommit: merges.get(ticket.number),
-        }));
+        const tickets: SpecTicket[] = [];
+        for (const ticket of subs) {
+          tickets.push({
+            number: ticket.number,
+            title: ticket.title,
+            mergeCommit: closedAt(await tracker.issueComments(ticket.number), spec.branch),
+          });
+        }
         const written = await phase(
           {
             ...own,
@@ -1589,6 +1629,12 @@ const runLocked = async (
           () => merger.writeSpecPrBody(specTask, gate, ci, tickets),
           (written) => agentFacts(written.call),
         );
+        // Before the PR is marked ready: the head CI checked is still the branch's, and
+        // the body names every ticket and its merge commit.
+        const drift = await headDrift(spec.branch, head);
+        if (drift !== undefined) return await stay('draft', drift);
+        const missing = missingFromSpecBody(written.body, tickets);
+        if (missing !== undefined) return await stay('draft', missing);
         const url = await tracker.openPrFor(spec.branch);
         if (url === undefined) throw new Error(`no open PR for ${spec.branch}`);
         // The body keeps the shared PR policy's override block, as a new PR's does.
