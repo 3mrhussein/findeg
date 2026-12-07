@@ -23,6 +23,8 @@ import {
   type PhaseName,
   type RunLog,
   type Sandboxes,
+  type SpecTask,
+  type SpecTicket,
   type Task,
   type TokenUsage,
   type WrittenBody,
@@ -197,6 +199,8 @@ const fillPrompt = (template: string, values: Readonly<Record<string, string>>):
 const GATE_FIX_PROMPT = readFileSync('./.sandcastle/gate-fix-prompt.md', 'utf8');
 const CI_FIX_PROMPT = readFileSync('./.sandcastle/ci-fix-prompt.md', 'utf8');
 const MERGE_FIX_PROMPT = readFileSync('./.sandcastle/merge-fix-prompt.md', 'utf8');
+const SPEC_GATE_FIX_PROMPT = readFileSync('./.sandcastle/spec-gate-fix-prompt.md', 'utf8');
+const SPEC_CI_FIX_PROMPT = readFileSync('./.sandcastle/spec-ci-fix-prompt.md', 'utf8');
 
 const gateFixPrompt = (task: Task, gate: GateResult): string =>
   fillPrompt(GATE_FIX_PROMPT, {
@@ -227,6 +231,24 @@ const mergeFixPrompt = (task: MergeTask, gate: GateResult): string =>
     GATE_COMMAND: gate.command,
     GATE_EXIT_CODE: String(gate.exitCode),
     GATE_OUTPUT: factSafe(gate.output),
+  });
+
+const specGateFixPrompt = (spec: SpecTask, gate: GateResult): string =>
+  fillPrompt(SPEC_GATE_FIX_PROMPT, {
+    SPEC: String(spec.number),
+    SPEC_BRANCH: spec.branch,
+    GATE_COMMAND: gate.command,
+    GATE_EXIT_CODE: String(gate.exitCode),
+    GATE_OUTPUT: factSafe(gate.output),
+  });
+
+const specCiFixPrompt = (spec: SpecTask, ci: CiResult): string =>
+  fillPrompt(SPEC_CI_FIX_PROMPT, {
+    SPEC: String(spec.number),
+    SPEC_BRANCH: spec.branch,
+    CI_CONCLUSION: factSafe(ci.conclusion),
+    CI_URL: factSafe(ci.url ?? '(no link)'),
+    CI_SUMMARY: factSafe(ci.summary) || '(no summary)',
   });
 
 // Hooks only for worktree sandboxes. The type classifier bind-mounts the real
@@ -260,6 +282,16 @@ const copyToWorktree: string[] = [];
 // !`command` blocks, so text from an issue must never carry a backtick (or a
 // {{placeholder}}) into a prompt.
 const promptSafe = (text: string): string => text.replace(/[`{}]/g, "'");
+
+// The spec PR writer's tickets, one line each, as its prompt argument. Titles are
+// maintainers' text, so they go through promptSafe like every prompt argument.
+const ticketLines = (tickets: readonly SpecTicket[]): string =>
+  tickets
+    .map(
+      (ticket) =>
+        `- #${ticket.number} ${promptSafe(ticket.title)}: ${ticket.mergeCommit ?? 'no merge commit found here'}`,
+    )
+    .join('\n');
 
 /** A worktree sandbox, as Sandcastle creates it. */
 type WorktreeSandbox = Awaited<ReturnType<typeof sandcastle.createSandbox>>;
@@ -448,10 +480,25 @@ export const sandcastleSandboxes = (
     };
   };
 
-  // The merger's sandbox: on the spec branch, where the ticket branch is merged in.
+  // The merger's sandbox: on the spec branch, where each ticket branch is merged
+  // in and where the spec is finished. Its session is the merger's latest run, so
+  // a failed after-merge gate, spec gate or CI check resumes it.
   const mergerSandbox = (sandbox: WorktreeSandbox, specBranch: string): MergerSandbox => {
-    // The merger's latest run: a failed after-merge gate resumes its session.
     let merger: sandcastle.SandboxRunResult | undefined;
+    const resumeMerger = async (
+      issue: number,
+      prompt: string,
+      name: string,
+    ): Promise<AgentCall> => {
+      if (merger?.resume === undefined) {
+        throw new Error(`The merger's session for ${specBranch} cannot be resumed.`);
+      }
+      merger = await merger.resume(prompt, {
+        name,
+        logging: agentLogging(runLog, 'merger', issue),
+      });
+      return callOf(agents.merger, merger);
+    };
     return {
       merge: async (task: MergeTask, maxIterations: number) => {
         merger = await sandbox.run({
@@ -469,17 +516,51 @@ export const sandcastleSandboxes = (
         });
         return callOf(agents.merger, merger);
       },
-      followUp: async (task: MergeTask, gate: GateResult) => {
-        if (merger?.resume === undefined) {
-          throw new Error(`The merger's session for ${specBranch} cannot be resumed.`);
-        }
-        merger = await merger.resume(mergeFixPrompt(task, gate), {
-          name: 'merger (after-merge gate follow-up)',
-          logging: agentLogging(runLog, 'merger', task.issue),
-        });
-        return callOf(agents.merger, merger);
-      },
+      followUp: (task: MergeTask, gate: GateResult) =>
+        resumeMerger(task.issue, mergeFixPrompt(task, gate), 'merger (after-merge gate follow-up)'),
       runGate: () => runGateIn(sandbox, BASE_BRANCH),
+      // The spec gate is the same command on the same branch; only its phase differs.
+      runSpecGate: () => runGateIn(sandbox, BASE_BRANCH),
+      followUpSpec: (spec: SpecTask, gate: GateResult) =>
+        resumeMerger(spec.number, specGateFixPrompt(spec, gate), 'merger (spec gate follow-up)'),
+      followUpSpecCi: (spec: SpecTask, ci: CiResult) =>
+        resumeMerger(spec.number, specCiFixPrompt(spec, ci), 'merger (spec CI follow-up)'),
+      writeSpecPrBody: async (
+        spec: SpecTask,
+        gate: GateResult,
+        ci: CiResult,
+        tickets: readonly SpecTicket[],
+      ): Promise<WrittenBody> => {
+        // A file left by an earlier run must not stand in for this one's body.
+        const file = await worktreeFile(specBranch, PR_BODY_FILE);
+        rmSync(file, { force: true });
+        const result = await sandbox.run({
+          name: 'pr-writer',
+          maxIterations: 1,
+          agent: providers.prWriter,
+          promptFile: './.sandcastle/spec-pr-prompt.md',
+          promptArgs: {
+            SPEC: String(spec.number),
+            SPEC_BRANCH: spec.branch,
+            SPEC_TITLE: promptSafe(spec.title),
+            BASE: BASE_BRANCH,
+            TICKETS: ticketLines(tickets),
+            GATE_COMMAND: factSafe(gate.command),
+            GATE_RESULT: `passed (exit code 0) in ${minutesAndSeconds(gate.durationMs)}`,
+            GATE_OUTPUT: factSafe(gate.output) || '(no output)',
+            CI_RESULT: factSafe(
+              `${ci.conclusion} for the required check "CI / Gate"${ci.url ? `, at ${ci.url}` : ''}`,
+            ),
+            PR_BODY_FILE,
+          },
+          logging: agentLogging(runLog, 'pr-writer', spec.number),
+        });
+        // As for a standalone PR: the body is a file the host reads as data.
+        if (!existsSync(file)) throw new Error(`The PR writer wrote no ${PR_BODY_FILE}`);
+        const body = readFileSync(file, 'utf8');
+        if (!body.trim()) throw new Error(`The PR writer's ${PR_BODY_FILE} is empty`);
+        return { body, call: callOf(agents.prWriter, result) };
+      },
       close: async () => {
         await sandbox.close();
       },
@@ -542,6 +623,28 @@ export const sandcastleSandboxes = (
 
     openSpec: async (branch) =>
       mergerSandbox(await createSandboxWithRetry(branch, BASE_BRANCH), branch),
+
+    // Each ticket's merge commit on the spec branch, from the merges the branch has
+    // made since develop. A merge's subject names its ticket, as `#<n>`; the newest
+    // merge of a ticket wins.
+    ticketMerges: async (specBranch) => {
+      host.assertUnchanged();
+      const log = await host.run('git', [
+        'log',
+        '--merges',
+        '--format=%H %s',
+        `origin/${BASE_BRANCH}..refs/heads/${specBranch}`,
+      ]);
+      const merges = new Map<number, string>();
+      for (const line of log.split('\n')) {
+        const [commit, ...subject] = line.split(' ');
+        const ticket = /#(\d+)/.exec(subject.join(' '))?.[1];
+        if (commit && ticket !== undefined && !merges.has(Number(ticket))) {
+          merges.set(Number(ticket), commit);
+        }
+      }
+      return merges;
+    },
 
     isMerged: async (branch, into) => {
       host.assertUnchanged();

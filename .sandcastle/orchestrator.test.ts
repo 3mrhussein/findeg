@@ -157,6 +157,7 @@ const fakeSandboxes = ({
   implementerIterations = 1,
   mergeFailing = [],
   afterMergeGates = {},
+  specGates = {},
   specLog = [],
   stopAfter = {},
   events = {},
@@ -172,6 +173,8 @@ const fakeSandboxes = ({
   mergeFailing?: string[];
   /** Each ticket branch's after-merge gate results, in order; the last repeats. */
   afterMergeGates?: Record<string, boolean[]>;
+  /** Each spec branch's spec gate results, in order; the last repeats. Default: it passes. */
+  specGates?: Record<string, boolean[]>;
   specLog?: string[];
   /** Branch → the number of iterations after which the run stops there. */
   stopAfter?: Record<string, number>;
@@ -182,6 +185,8 @@ const fakeSandboxes = ({
   const ensured: string[] = [];
   const merged = new Set<string>();
   const commits: Record<string, string> = {};
+  // Each ticket's merge commit on its spec branch, as the spec's merges are found.
+  const mergedCommits = new Map<number, string>();
   const classified: string[] = [];
   const prepared: (readonly string[])[] = [];
   const ran: string[] = [];
@@ -270,13 +275,15 @@ const fakeSandboxes = ({
     openSpec: async (specBranch) => {
       let ticket = '';
       const gateRuns: Record<string, number> = {};
+      let specGateRuns = 0;
       const merger: MergerSandbox = {
         merge: async (task) => {
           ticket = task.ticketBranch;
           specLog.push(`merge:${task.ticketBranch}`);
           if (!mergeFailing.includes(task.ticketBranch)) {
             merged.add(task.ticketBranch);
-            commits[specBranch] = `merge-commit-of-${task.issue}`;
+            commits[specBranch] = `${specBranch}@merge-commit-of-${task.issue}`;
+            mergedCommits.set(task.issue, commits[specBranch]);
           }
           return agentCall('merger');
         },
@@ -291,6 +298,35 @@ const fakeSandboxes = ({
           gateRuns[ticket] = runs + 1;
           return gateResult(results[Math.min(runs, results.length - 1)] ?? true);
         },
+        runSpecGate: async () => {
+          specLog.push(`spec-gate:${specBranch}`);
+          const results = specGates[specBranch] ?? [true];
+          const runs = specGateRuns++;
+          return gateResult(results[Math.min(runs, results.length - 1)] ?? true);
+        },
+        followUpSpec: async (spec, gate) => {
+          specLog.push(`spec-follow-up:${spec.branch}:${gate.exitCode}`);
+          return agentCall('merger');
+        },
+        followUpSpecCi: async (spec, ci) => {
+          specLog.push(`spec-follow-up-ci:${spec.branch}:${ci.state}`);
+          return agentCall('merger');
+        },
+        writeSpecPrBody: async (spec, gate, ci, tickets) => {
+          specLog.push('spec-pr-body');
+          const lines = tickets.map((ticket) => `- #${ticket.number}: ${ticket.mergeCommit}`);
+          return {
+            body: [
+              `Closes #${spec.number}`,
+              '',
+              `## Evidence\n\n${gate.command}: ${gate.passed ? 'passed' : 'failed'}\n\nCI / Gate: ${ci.conclusion} ${ci.url}`,
+              '',
+              '## Tickets',
+              ...lines,
+            ].join('\n'),
+            call: agentCall('pr-writer'),
+          };
+        },
         close: async () => {
           specLog.push('close-merger');
         },
@@ -298,6 +334,7 @@ const fakeSandboxes = ({
       return merger;
     },
     isMerged: async (branch) => merged.has(branch),
+    ticketMerges: async () => new Map(mergedCommits),
     commitOf: async (branch) => commits[branch] ?? headOf(branch),
     resetToOrigin: async (branch) => {
       specLog.push(`reset:${branch}`);
@@ -875,13 +912,17 @@ describe('pushing progress', () => {
       prs.map((pr) => pr.head),
       ['feat/100-sandcastle'],
     );
-    assert.deepEqual(ready, []);
+    // The spec's only ticket is its last open one, so the spec PR is marked ready.
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      ['https://github.test/pull/1'],
+    );
     assert.deepEqual(outcomeRecords(records).at(-1), {
       kind: 'outcome',
       issue: 101,
       branch: 'feat/101-sandcastle',
       outcome: 'merged',
-      detail: 'feat/100-sandcastle at merge-commit-of-101',
+      detail: 'feat/100-sandcastle at feat/100-sandcastle@merge-commit-of-101',
       gatePassed: true,
     });
   });
@@ -1371,13 +1412,19 @@ describe('spec tickets', () => {
     assert.deepEqual(specLog, [
       'merge:feat/101-sandcastle',
       'after-merge:feat/101-sandcastle',
-      'close-merger',
       'push:feat/100-sandcastle',
       'close:#101',
+      'spec-gate:feat/100-sandcastle',
+      'push:feat/100-sandcastle',
+      'spec-pr-body',
+      'close-merger',
       'delete:feat/101-sandcastle',
     ]);
     assert.deepEqual(closed, [
-      { number: 101, comment: 'Merged into feat/100-sandcastle at merge-commit-of-101.' },
+      {
+        number: 101,
+        comment: 'Merged into feat/100-sandcastle at feat/100-sandcastle@merge-commit-of-101.',
+      },
     ]);
     // The ticket opens no PR; its first merge opens its spec's draft PR.
     assert.deepEqual(
@@ -1403,9 +1450,12 @@ describe('spec tickets', () => {
       'after-merge:feat/101-sandcastle',
       'merge-follow-up:feat/101-sandcastle',
       'after-merge:feat/101-sandcastle',
-      'close-merger',
       'push:feat/100-sandcastle',
       'close:#101',
+      'spec-gate:feat/100-sandcastle',
+      'push:feat/100-sandcastle',
+      'spec-pr-body',
+      'close-merger',
       'delete:feat/101-sandcastle',
     ]);
     assert.equal(closed.length, 1);
@@ -1504,15 +1554,18 @@ describe('spec tickets', () => {
     assert.deepEqual(specLog, [
       'merge:feat/101-sandcastle',
       'after-merge:feat/101-sandcastle',
-      'close-merger',
       'push:feat/100-sandcastle',
       'close:#101',
+      'close-merger',
       'delete:feat/101-sandcastle',
       'merge:feat/102-sandcastle',
       'after-merge:feat/102-sandcastle',
-      'close-merger',
       'push:feat/100-sandcastle',
       'close:#102',
+      'spec-gate:feat/100-sandcastle',
+      'push:feat/100-sandcastle',
+      'spec-pr-body',
+      'close-merger',
       'delete:feat/102-sandcastle',
     ]);
     assert.deepEqual(
@@ -1694,7 +1747,7 @@ describe('the spec PR', () => {
       closed.map((close) => close.number),
       [101],
     );
-    assert.deepEqual(records.at(-1), {
+    assert.deepEqual(records.filter((record) => record.kind === 'spec-pr').at(-1), {
       kind: 'spec-pr',
       spec: 100,
       branch: 'feat/100-sandcastle',
@@ -1711,6 +1764,179 @@ describe('the spec PR', () => {
 
     assert.deepEqual(prs, []);
     assert.deepEqual(bodies, []);
+  });
+});
+
+// The spec finish's run records: one per spec the run tried to finish.
+const finishRecords = (records: RunRecord[]) =>
+  records.flatMap((record) => (record.kind === 'spec-finish' ? [record] : []));
+
+describe('finishing a spec', () => {
+  // The URLs of the PRs the run marked ready.
+  const finished = (ready: { url: string; body: string }[]) => ready.map((pr) => pr.url);
+  // Spec #100 with tickets #101 and #102; #102 is blocked, so only #101 merges in the run.
+  const oneMergeable = (): TrackedIssue[] => [
+    issue(100, { title: 'Spec: a big change', subIssues: { total: 2, completed: 0 } }),
+    issue(101, { parent: { number: 100, state: 'OPEN' } }),
+    issue(102, { parent: { number: 100, state: 'OPEN' }, openBlockers: 1 }),
+  ];
+
+  it('marks the spec PR ready once every ticket is closed, its spec gate passes and CI / Gate is green on the same head', async () => {
+    const specLog: string[] = [];
+    const { tracker, ready, prs } = fakeTracker(specAndTickets(), {}, {}, specLog);
+    const { sandboxes } = fakeSandboxes({ specLog });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(finished(ready), ['https://github.test/pull/1']);
+    assert.equal(prs[0]?.draft, true);
+    // The spec gate and CI run after the last merge, and the writer's body goes last.
+    assert.deepEqual(specLog.slice(specLog.indexOf('close:#102')), [
+      'close:#102',
+      'spec-gate:feat/100-sandcastle',
+      'push:feat/100-sandcastle',
+      'spec-pr-body',
+      'close-merger',
+      'delete:feat/102-sandcastle',
+    ]);
+    assert.deepEqual(
+      phaseRecords(records, 'spec-gate').map((record) => [record.pass, record.outcome]),
+      [[1, 'passed']],
+    );
+    assert.deepEqual(
+      phaseRecords(records, 'ci').map((record) => [record.outcome, record.head]),
+      [['green', 'feat/100-sandcastle@merge-commit-of-102']],
+    );
+    assert.deepEqual(
+      phaseRecords(records, 'pr-writer').map((record) => record.decision?.action),
+      ['hand-over'],
+    );
+    assert.deepEqual(
+      finishRecords(records).map((record) => record.action),
+      ['ready'],
+    );
+  });
+
+  it('writes the ready body from the spec gate, CI and every ticket with its merge commit, and keeps the policy block', async () => {
+    const { tracker, ready, prs } = fakeTracker(specAndTickets());
+    const { sandboxes } = fakeSandboxes();
+
+    await run({ tracker, sandboxes });
+
+    const body = ready[0]?.body ?? '';
+    assert.ok(body.startsWith('Closes #100\n'));
+    assert.ok(body.includes('- #101: feat/100-sandcastle@merge-commit-of-101'));
+    assert.ok(body.includes('- #102: feat/100-sandcastle@merge-commit-of-102'));
+    assert.ok(body.includes('CI / Gate: success https://github.test/runs/1'));
+    assert.equal(decidePrTitle({ title: prs[0]?.title ?? '', body }).ok, true);
+  });
+
+  it("sends a red spec gate to the merger's session as a follow-up, then runs the gate and CI again and marks the PR ready", async () => {
+    const specLog: string[] = [];
+    const { tracker, ready } = fakeTracker(specAndTickets(), {}, {}, specLog);
+    const { sandboxes } = fakeSandboxes({
+      specLog,
+      specGates: { 'feat/100-sandcastle': [false, true] },
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(finished(ready), ['https://github.test/pull/1']);
+    const gate = specLog.filter((step) => step.startsWith('spec-'));
+    assert.deepEqual(gate, [
+      'spec-gate:feat/100-sandcastle',
+      'spec-follow-up:feat/100-sandcastle:1',
+      'spec-gate:feat/100-sandcastle',
+      'spec-pr-body',
+    ]);
+    assert.deepEqual(
+      phaseRecords(records, 'spec-gate').map((record) => [record.pass, record.outcome]),
+      [
+        [1, 'failed'],
+        [2, 'passed'],
+      ],
+    );
+    assert.deepEqual(phaseRecords(records, 'merger').at(-1)?.decision?.action, 'resume');
+    assert.deepEqual(
+      finishRecords(records).map((record) => record.action),
+      ['ready'],
+    );
+  });
+
+  it('sends red CI on the spec PR head to the merger as a follow-up, pushes the fix, and marks the PR ready once CI is green', async () => {
+    const specLog: string[] = [];
+    const { tracker, ready } = fakeTracker(specAndTickets(), {}, {}, specLog, {
+      'feat/100-sandcastle': ['red', 'green'],
+    });
+    const { sandboxes } = fakeSandboxes({ specLog });
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(finished(ready), ['https://github.test/pull/1']);
+    assert.ok(specLog.includes('spec-follow-up-ci:feat/100-sandcastle:red'));
+    const followUp = specLog.indexOf('spec-follow-up-ci:feat/100-sandcastle:red');
+    assert.deepEqual(specLog.slice(followUp + 1, followUp + 3), [
+      'push:feat/100-sandcastle',
+      'spec-gate:feat/100-sandcastle',
+    ]);
+    assert.equal(specLog.at(-1), 'delete:feat/102-sandcastle');
+  });
+
+  it("leaves the spec PR a draft, with the reason in the run log, when red CI is still red at the merger's cap", async () => {
+    const { tracker, ready, prs } = fakeTracker(specAndTickets(), {}, {}, [], {
+      'feat/100-sandcastle': ['red'],
+    });
+    const { sandboxes } = fakeSandboxes();
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.equal(prs[0]?.draft, true);
+    assert.deepEqual(finishRecords(records).at(-1), {
+      kind: 'spec-finish',
+      spec: 100,
+      branch: 'feat/100-sandcastle',
+      action: 'draft',
+      detail: 'CI / Gate is red (failure)',
+    });
+  });
+
+  it("leaves the spec PR a draft when the spec gate still fails at the merger's cap", async () => {
+    const { tracker, ready } = fakeTracker(specAndTickets());
+    const { sandboxes } = fakeSandboxes({
+      specGates: { 'feat/100-sandcastle': [false] },
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(
+      finishRecords(records).map((record) => [record.action, record.detail]),
+      [['draft', 'its spec gate failed (exit 1)']],
+    );
+  });
+
+  it('does not finish a spec while one of its tickets is still open', async () => {
+    const specLog: string[] = [];
+    const { tracker, ready } = fakeTracker(oneMergeable(), {}, {}, specLog);
+    const { sandboxes } = fakeSandboxes({ specLog });
+
+    await run({ tracker, sandboxes });
+
+    assert.deepEqual(ready, []);
+    assert.equal(
+      specLog.some((step) => step.startsWith('spec-')),
+      false,
+    );
   });
 });
 
@@ -1910,8 +2136,14 @@ describe('run records and summaries', () => {
     assert.equal(comments.length, 1);
     assert.equal(comments[0]?.url, 'https://github.test/pull/1');
     const body = comments[0]?.body ?? '';
-    assert.match(body, /- #101: merged \(feat\/100-sandcastle at merge-commit-of-101\)/);
-    assert.match(body, /- #102: merged \(feat\/100-sandcastle at merge-commit-of-102\)/);
+    assert.match(
+      body,
+      /- #101: merged \(feat\/100-sandcastle at feat\/100-sandcastle@merge-commit-of-101\)/,
+    );
+    assert.match(
+      body,
+      /- #102: merged \(feat\/100-sandcastle at feat\/100-sandcastle@merge-commit-of-102\)/,
+    );
     assert.match(body, /\| #101 \| merger \| fake-merger \(default\) \| done \|/);
     assert.match(body, /\| #102 \| merge-gate 1 \| — \| passed \(exit 0\) \|/);
   });
