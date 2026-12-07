@@ -147,6 +147,7 @@ const fakeTracker = (
     },
     issueComments: async (number) => [
       ...(seeded.issueComments?.[number] ?? []),
+      ...closed.filter((close) => close.number === number).map((close) => close.comment),
       ...issueSummaries.filter((summary) => summary.number === number).map((s) => s.body),
     ],
     prBody: async (url) => {
@@ -202,6 +203,9 @@ const fakeSandboxes = ({
   specLog = [],
   stopAfter = {},
   events = {},
+  headMoves = [],
+  unpushed = [],
+  specBodyOmits = [],
 }: {
   /** Branches already on origin, from an earlier run. */
   remote?: string[];
@@ -225,13 +229,17 @@ const fakeSandboxes = ({
   stopAfter?: Record<string, number>;
   /** Receives each branch's log; pass the same object to fakeTracker to interleave PR events. */
   events?: Record<string, string[]>;
+  /** Branches whose head the PR writer moves by one commit it does not push. */
+  headMoves?: string[];
+  /** Branches whose pushes never reach origin. */
+  unpushed?: string[];
+  /** Spec PR body lines the spec PR writer leaves out: `#<n>` drops a ticket, `sha:<n>` its merge commit. */
+  specBodyOmits?: string[];
 } = {}) => {
   const opened: { branch: string; base: string }[] = [];
   const ensured: string[] = [];
   const merged = new Set<string>();
   const commits: Record<string, string> = {};
-  // Each ticket's merge commit on its spec branch, as the spec's merges are found.
-  const mergedCommits = new Map<number, string>();
   const classified: string[] = [];
   const prepared: (readonly string[])[] = [];
   const ran: string[] = [];
@@ -239,6 +247,8 @@ const fakeSandboxes = ({
   // Commits each branch has made, and the head each push sent to GitHub.
   const made: Record<string, number> = {};
   const pushedHeads: string[] = [];
+  // The head origin has for each branch: what its last push sent.
+  const pushedAt: Record<string, string> = {};
   // The previous-work context each branch's implementer was given, by branch.
   const contexts: Record<string, PreviousWork | undefined> = {};
   const headOf = (branch: string) => `${branch}@${made[branch] ?? 0}`;
@@ -298,6 +308,7 @@ const fakeSandboxes = ({
         },
         writePrBody: async (task, gate, ci) => {
           log.push('pr-body');
+          if (headMoves.includes(branch)) made[branch] = (made[branch] ?? 0) + 1;
           return {
             body: `## Summary\n\nWork for #${task.issue}.\n\n## Evidence\n\n${gate.command}: ${gate.passed ? 'passed' : 'failed'}\n\nCI / Gate: ${ci.conclusion} ${ci.url}`,
             call: agentCall('pr-writer'),
@@ -313,6 +324,7 @@ const fakeSandboxes = ({
       // Pushes after each iteration repeat; the list names each branch pushed.
       if (!pushed.includes(branch)) pushed.push(branch);
       pushedHeads.push(headOf(branch));
+      if (!unpushed.includes(branch)) pushedAt[branch] = commits[branch] ?? headOf(branch);
       events[branch]?.push('push');
       // The spec flow's log names only spec branch pushes.
       if (ensured.includes(branch)) specLog.push(`push:${branch}`);
@@ -331,7 +343,6 @@ const fakeSandboxes = ({
           if (!mergeFailing.includes(task.ticketBranch)) {
             merged.add(task.ticketBranch);
             commits[specBranch] = `${specBranch}@merge-commit-of-${task.issue}`;
-            mergedCommits.set(task.issue, commits[specBranch]);
           }
           return agentCall('merger');
         },
@@ -362,7 +373,14 @@ const fakeSandboxes = ({
         },
         writeSpecPrBody: async (spec, gate, ci, tickets) => {
           specLog.push('spec-pr-body');
-          const lines = tickets.map((ticket) => `- #${ticket.number}: ${ticket.mergeCommit}`);
+          if (headMoves.includes(specBranch)) commits[specBranch] = `${specBranch}@moved-after-ci`;
+          const lines = tickets.flatMap((ticket) =>
+            specBodyOmits.includes(`#${ticket.number}`)
+              ? []
+              : [
+                  `- #${ticket.number}: ${specBodyOmits.includes(`sha:${ticket.number}`) ? 'none' : (ticket.mergeCommit ?? 'none')}`,
+                ],
+          );
           return {
             body: [
               `Closes #${spec.number}`,
@@ -382,8 +400,8 @@ const fakeSandboxes = ({
       return merger;
     },
     isMerged: async (branch) => merged.has(branch),
-    ticketMerges: async () => new Map(mergedCommits),
     commitOf: async (branch) => commits[branch] ?? headOf(branch),
+    pushedHead: async (branch) => pushedAt[branch],
     remoteBranches: async () => [...new Set([...remote, ...pushed])],
     commitsOn: async (branch) => (commitLog[branch] ?? []).join('\n'),
     resetToOrigin: async (branch) => {
@@ -1420,6 +1438,68 @@ describe('the CI check', () => {
   });
 });
 
+describe('the checks before a PR is marked ready', () => {
+  it('leaves a PR a draft, with the reason, when the head moved after CI / Gate passed', async () => {
+    const events: Record<string, string[]> = {};
+    const { tracker, ready } = fakeTracker([issue(120)], {}, events, [], {
+      'feat/120-sandcastle': ['green'],
+    });
+    const { sandboxes } = fakeSandboxes({ events, headMoves: ['feat/120-sandcastle'] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(outcomeRecords(records).at(-1), {
+      kind: 'outcome',
+      issue: 120,
+      branch: 'feat/120-sandcastle',
+      outcome: 'draft',
+      detail:
+        'https://github.test/pull/1 stays a draft: the head moved after CI / Gate checked feat/120-sandcastle@1: the branch is at feat/120-sandcastle@2 locally and at feat/120-sandcastle@1 on origin',
+      gatePassed: true,
+    });
+  });
+
+  it('leaves a PR a draft, with the reason, when the branch never reached origin after CI / Gate checked it', async () => {
+    const { tracker, ready } = fakeTracker([issue(121)], {}, {}, [], {
+      'feat/121-sandcastle': ['green'],
+    });
+    const { sandboxes } = fakeSandboxes({ unpushed: ['feat/121-sandcastle'] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(outcomeRecords(records).at(-1), {
+      kind: 'outcome',
+      issue: 121,
+      branch: 'feat/121-sandcastle',
+      outcome: 'draft',
+      detail:
+        'https://github.test/pull/1 stays a draft: the head moved after CI / Gate checked feat/121-sandcastle@1: the branch is at feat/121-sandcastle@1 locally and is not on origin',
+      gatePassed: true,
+    });
+  });
+
+  it('marks a standalone PR ready when the local and pushed heads are the head CI checked', async () => {
+    const { tracker, ready } = fakeTracker([issue(122)], {}, {}, [], {
+      'feat/122-sandcastle': ['green'],
+    });
+    const { sandboxes } = fakeSandboxes();
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      ['https://github.test/pull/1'],
+    );
+  });
+});
+
 describe('parallelism', () => {
   const issues = [80, 81, 82, 83, 84].map((n) => issue(n));
 
@@ -2109,11 +2189,124 @@ describe('finishing a spec', () => {
       false,
     );
   });
+  it('leaves the spec PR a draft, with the reason, when its head moved after CI / Gate passed', async () => {
+    const specLog: string[] = [];
+    const { tracker, ready } = fakeTracker(specAndTickets(), {}, {}, specLog);
+    const { sandboxes } = fakeSandboxes({ specLog, headMoves: ['feat/100-sandcastle'] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(
+      finishRecords(records).map((record) => [record.action, record.detail]),
+      [
+        [
+          'draft',
+          'the head moved after CI / Gate checked feat/100-sandcastle@merge-commit-of-102: the branch is at feat/100-sandcastle@moved-after-ci locally and at feat/100-sandcastle@merge-commit-of-102 on origin',
+        ],
+      ],
+    );
+  });
+
+  it('leaves the spec PR a draft, naming the ticket its body does not list', async () => {
+    const specLog: string[] = [];
+    const { tracker, ready } = fakeTracker(specAndTickets(), {}, {}, specLog);
+    const { sandboxes } = fakeSandboxes({ specLog, specBodyOmits: ['#101'] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(
+      finishRecords(records).map((record) => [record.action, record.detail]),
+      [['draft', 'the spec PR body does not name #101 and its merge commit']],
+    );
+  });
+
+  it('leaves the spec PR a draft, naming the merge commit of a ticket its body does not give', async () => {
+    const specLog: string[] = [];
+    const { tracker, ready } = fakeTracker(specAndTickets(), {}, {}, specLog);
+    const { sandboxes } = fakeSandboxes({ specLog, specBodyOmits: ['sha:102'] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(
+      finishRecords(records).map((record) => [record.action, record.detail]),
+      [['draft', 'the spec PR body does not name the merge commit of #102']],
+    );
+  });
+
+  it('names a ticket closed by hand with no closing comment as missing its merge commit', async () => {
+    const specLog: string[] = [];
+    const issues = [
+      ...specAndTickets(),
+      issue(103, {
+        state: 'CLOSED',
+        labels: [],
+        parent: { number: 100, state: 'OPEN' },
+      }),
+    ];
+    const { tracker, ready } = fakeTracker(issues, {}, {}, specLog);
+    const { sandboxes } = fakeSandboxes({ specLog });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(
+      finishRecords(records).map((record) => [record.action, record.detail]),
+      [['draft', 'the spec PR body does not name the merge commit of #103']],
+    );
+  });
+
+  it("takes a ticket's merge commit from its closing comment, even for a ticket an earlier run closed", async () => {
+    const specLog: string[] = [];
+    const issues = [
+      ...specAndTickets(),
+      issue(103, {
+        state: 'CLOSED',
+        labels: [],
+        parent: { number: 100, state: 'OPEN' },
+      }),
+    ];
+    const { tracker, ready, prs } = fakeTracker(
+      issues,
+      {},
+      {},
+      specLog,
+      {},
+      {
+        issueComments: { 103: ['Merged into feat/100-sandcastle at 0123abc.'] },
+      },
+    );
+    const { sandboxes } = fakeSandboxes({ specLog });
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(finished(ready), ['https://github.test/pull/1']);
+    assert.equal(prs[0]?.draft, true);
+    assert.ok(ready[0]?.body.includes('- #103: 0123abc'));
+  });
 });
 
 describe('finishing a spec in any run', () => {
   const SPEC_BRANCH = 'feat/100-sandcastle';
   const DRAFT_URL = 'https://github.test/pull/50';
+  // Tickets #101 and #102 closed by an earlier run, each with the closing comment that run wrote.
+  const CLOSED_EARLIER = {
+    issueComments: {
+      101: [`Merged into ${SPEC_BRANCH} at 1111111.`],
+      102: [`Merged into ${SPEC_BRANCH} at 2222222.`],
+    },
+  };
   // Spec #100 whose tickets #101 and #102 are both closed already, so no ticket is merged here.
   const allClosed = (overrides: Partial<TrackedIssue> = {}): TrackedIssue[] => [
     issue(100, {
@@ -2139,6 +2332,8 @@ describe('finishing a spec in any run', () => {
       { [SPEC_BRANCH]: DRAFT_URL },
       {},
       specLog,
+      {},
+      CLOSED_EARLIER,
     );
     const { sandboxes, ran } = fakeSandboxes({ remote: [SPEC_BRANCH], specLog });
     const { runLog, records } = memoryRunLog();
@@ -2162,7 +2357,7 @@ describe('finishing a spec in any run', () => {
   });
 
   it('a frontier run opens the PR of a spec whose tickets are all closed and that has none, then finishes it', async () => {
-    const { tracker, ready, prs } = fakeTracker(allClosed(), {});
+    const { tracker, ready, prs } = fakeTracker(allClosed(), {}, {}, [], {}, CLOSED_EARLIER);
     const { sandboxes } = fakeSandboxes({ remote: [SPEC_BRANCH] });
     const { runLog, records } = memoryRunLog();
 
@@ -2189,6 +2384,8 @@ describe('finishing a spec in any run', () => {
       { [SPEC_BRANCH]: DRAFT_URL },
       {},
       specLog,
+      {},
+      CLOSED_EARLIER,
     );
     const { sandboxes } = fakeSandboxes({ remote: [SPEC_BRANCH], specLog });
     const { runLog, records } = memoryRunLog();
@@ -2240,7 +2437,7 @@ describe('finishing a spec in any run', () => {
   });
 
   it('a frontier run skips an all-closed spec with no branch on origin, since no ticket of it was merged', async () => {
-    const { tracker, prs } = fakeTracker(allClosed());
+    const { tracker, prs } = fakeTracker(allClosed(), {}, {}, [], {}, CLOSED_EARLIER);
     const { sandboxes } = fakeSandboxes({ remote: [] });
     const { runLog, records } = memoryRunLog();
 
@@ -2264,9 +2461,14 @@ describe('finishing a spec in any run', () => {
   });
 
   it('a manual run naming the spec finishes it, with no issue worked', async () => {
-    const { tracker, ready } = fakeTracker(allClosed({ closingPrs: [specPr(true)] }), {
-      [SPEC_BRANCH]: DRAFT_URL,
-    });
+    const { tracker, ready } = fakeTracker(
+      allClosed({ closingPrs: [specPr(true)] }),
+      { [SPEC_BRANCH]: DRAFT_URL },
+      {},
+      [],
+      {},
+      CLOSED_EARLIER,
+    );
     const { sandboxes, ran } = fakeSandboxes({ remote: [SPEC_BRANCH] });
     const { runLog, records } = memoryRunLog();
 
@@ -2290,9 +2492,14 @@ describe('finishing a spec in any run', () => {
   });
 
   it('logs a failed finish as spec-finish and fails the run, without throwing', async () => {
-    const { tracker, ready } = fakeTracker(allClosed({ closingPrs: [specPr(true)] }), {
-      [SPEC_BRANCH]: DRAFT_URL,
-    });
+    const { tracker, ready } = fakeTracker(
+      allClosed({ closingPrs: [specPr(true)] }),
+      { [SPEC_BRANCH]: DRAFT_URL },
+      {},
+      [],
+      {},
+      CLOSED_EARLIER,
+    );
     const { sandboxes: working } = fakeSandboxes({ remote: [SPEC_BRANCH] });
     const sandboxes = {
       ...working,
