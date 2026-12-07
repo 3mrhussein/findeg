@@ -2247,7 +2247,7 @@ describe('finishing a spec', () => {
     );
   });
 
-  it('names a ticket closed by hand with no closing comment as missing its merge commit', async () => {
+  it('marks the spec PR ready when a ticket closed by hand has no closing comment and its body names only its number', async () => {
     const specLog: string[] = [];
     const issues = [
       ...specAndTickets(),
@@ -2263,11 +2263,38 @@ describe('finishing a spec', () => {
 
     const result = await run({ tracker, sandboxes, runLog });
 
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      ['https://github.test/pull/1'],
+    );
+    assert.deepEqual(
+      finishRecords(records).map((record) => record.action),
+      ['ready'],
+    );
+  });
+
+  it('keeps the spec PR a draft, naming the ticket, when a ticket with no closing comment is missing from the body', async () => {
+    const specLog: string[] = [];
+    const issues = [
+      ...specAndTickets(),
+      issue(103, {
+        state: 'CLOSED',
+        labels: [],
+        parent: { number: 100, state: 'OPEN' },
+      }),
+    ];
+    const { tracker, ready } = fakeTracker(issues, {}, {}, specLog);
+    const { sandboxes } = fakeSandboxes({ specLog, specBodyOmits: ['#103'] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
     assert.equal(result.exitCode, 1);
     assert.deepEqual(ready, []);
     assert.deepEqual(
       finishRecords(records).map((record) => [record.action, record.detail]),
-      [['draft', 'the spec PR body does not name the merge commit of #103']],
+      [['draft', 'the spec PR body does not name #103']],
     );
   });
 

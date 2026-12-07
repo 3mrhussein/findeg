@@ -957,12 +957,14 @@ const closedAt = (comments: readonly string[], specBranch: string): string | und
   return undefined;
 };
 
-// What a spec PR's body does not name: each ticket, and its merge commit. Undefined
-// when the body names every ticket and every merge commit, else why it stays a draft.
+// What a spec PR's body does not name: each ticket, and its merge commit when its closing
+// comment gives one. A ticket closed another way (by its own PR before the spec branch
+// existed, or by hand) has no merge commit to name, so only its number is required.
+// Undefined when the body names everything required, else why the PR stays a draft.
 const missingFromSpecBody = (body: string, tickets: readonly SpecTicket[]): string | undefined => {
   const missing = tickets.flatMap((ticket) => {
     const unlisted = !new RegExp(`#${ticket.number}(?!\\d)`).test(body);
-    const uncommitted = ticket.mergeCommit === undefined || !body.includes(ticket.mergeCommit);
+    const uncommitted = ticket.mergeCommit !== undefined && !body.includes(ticket.mergeCommit);
     if (unlisted && uncommitted) return [`#${ticket.number} and its merge commit`];
     if (unlisted) return [`#${ticket.number}`];
     if (uncommitted) return [`the merge commit of #${ticket.number}`];
