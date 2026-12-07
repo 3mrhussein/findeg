@@ -709,6 +709,20 @@ export const sandcastleSandboxes = (
       return host.run('git', ['rev-parse', `refs/heads/${branch}`]);
     },
 
+    mergeCommitOf: async (branch, into) => {
+      host.assertUnchanged();
+      // Merges on `into` above `branch`'s head: the oldest one brought the head in.
+      const merges = await host.run('git', [
+        'rev-list',
+        '--merges',
+        '--ancestry-path',
+        '--reverse',
+        `${branch}..${into}`,
+      ]);
+      const [first] = merges.split('\n').filter((line) => line.trim() !== '');
+      return first?.trim();
+    },
+
     // Read from origin itself, so a push that did not land is seen as no head.
     pushedHead: async (branch) => {
       host.assertUnchanged();

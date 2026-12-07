@@ -76,7 +76,10 @@ const fakeTracker = (
     /** Comments on issues, by number, from an earlier run. */
     issueComments?: Record<number, string[]>;
   } = {},
+  /** Issues whose close fails once each, in order: the next close of each one is refused. */
+  closeFailures: number[] = [],
 ) => {
+  const pendingCloseFailures = [...closeFailures];
   const prs: { head: string; base: string; title: string; body: string; draft: boolean }[] = [];
   const ready: { url: string; body: string }[] = [];
   const closed: { number: number; comment: string }[] = [];
@@ -119,6 +122,11 @@ const fakeTracker = (
       if (head !== undefined) events[head]?.push('ready');
     },
     closeIssue: async (number, comment) => {
+      const refused = pendingCloseFailures.indexOf(number);
+      if (refused !== -1) {
+        pendingCloseFailures.splice(refused, 1);
+        throw new Error(`GitHub refused to close #${number}`);
+      }
       closed.push({ number, comment });
       specLog.push(`close:#${number}`);
     },
@@ -207,6 +215,7 @@ const fakeSandboxes = ({
   unpushed = [],
   specBodyOmits = [],
   closingLines = {},
+  alreadyMerged = [],
 }: {
   /** Branches already on origin, from an earlier run. */
   remote?: string[];
@@ -238,6 +247,8 @@ const fakeSandboxes = ({
   specBodyOmits?: string[];
   /** Branch → the first line its PR writer writes; `''` leaves it out. Default: `Closes #<issue>`. */
   closingLines?: Record<string, string>;
+  /** Ticket branches already merged into their spec branch, as an earlier run left them. */
+  alreadyMerged?: string[];
 } = {}) => {
   // The first line of a PR body the writer writes for `branch` closing issue `number`.
   const closingBlock = (branch: string, number: number): string[] => {
@@ -246,7 +257,9 @@ const fakeSandboxes = ({
   };
   const opened: { branch: string; base: string }[] = [];
   const ensured: string[] = [];
-  const merged = new Set<string>();
+  const merged = new Set<string>(alreadyMerged);
+  // The merge commit each ticket branch reached its spec branch at, in this run.
+  const mergedAt: Record<string, string> = {};
   const commits: Record<string, string> = {};
   const classified: string[] = [];
   const prepared: (readonly string[])[] = [];
@@ -370,6 +383,7 @@ const fakeSandboxes = ({
           if (!mergeFailing.includes(task.ticketBranch)) {
             merged.add(task.ticketBranch);
             commits[specBranch] = `${specBranch}@merge-commit-of-${task.issue}`;
+            mergedAt[task.ticketBranch] = commits[specBranch];
           }
           return agentCall('merger');
         },
@@ -424,6 +438,7 @@ const fakeSandboxes = ({
       return merger;
     },
     isMerged: async (branch) => merged.has(branch),
+    mergeCommitOf: async (branch) => mergedAt[branch],
     commitOf: async (branch) => commits[branch] ?? headOf(branch),
     pushedHead: async (branch) => pushedAt[branch],
     remoteBranches: async () => [...new Set([...remote, ...pushed])],
@@ -1756,6 +1771,105 @@ describe('spec tickets', () => {
       prs.map((pr) => pr.head),
       ['feat/100-sandcastle'],
     );
+  });
+
+  it('closes a ticket whose branch is already on its spec branch without running an agent, and deletes the branch', async () => {
+    const specLog: string[] = [];
+    const { tracker, closed } = fakeTracker(specAndTickets().slice(0, 2), {}, {}, specLog);
+    const { sandboxes, ran } = fakeSandboxes({
+      specLog,
+      remote: ['feat/101-sandcastle'],
+      alreadyMerged: ['feat/101-sandcastle'],
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(ran, []);
+    assert.ok(!specLog.some((step) => step.startsWith('merge:')));
+    // With no merge commit to be found, the comment names the spec branch's head.
+    assert.deepEqual(closed, [
+      { number: 101, comment: 'Merged into feat/100-sandcastle at feat/100-sandcastle@0.' },
+    ]);
+    assert.ok(specLog.includes('delete:feat/101-sandcastle'));
+    assert.deepEqual(
+      outcomeRecords(records).map((record) => [record.issue, record.outcome]),
+      [[101, 'merged']],
+    );
+  });
+
+  it('works a ticket whose branch on origin has commits the spec branch lacks, as before', async () => {
+    const { tracker, closed } = fakeTracker(specAndTickets().slice(0, 2));
+    const { sandboxes, ran } = fakeSandboxes({ remote: ['feat/101-sandcastle'] });
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(ran, ['feat/101-sandcastle']);
+    assert.equal(closed.length, 1);
+    assert.match(
+      closed[0]?.comment ?? '',
+      /^Merged into feat\/100-sandcastle at feat\/100-sandcastle@merge-commit-of-101\.$/,
+    );
+  });
+
+  it('closes a ticket whose close failed in an earlier run, without working it again', async () => {
+    const specLog: string[] = [];
+    const { tracker, closed } = fakeTracker(
+      specAndTickets().slice(0, 2),
+      {},
+      {},
+      specLog,
+      {},
+      {},
+      [101],
+    );
+    const { sandboxes, ran } = fakeSandboxes({ specLog });
+    const first = await run({ tracker, sandboxes });
+    assert.equal(first.exitCode, 1);
+    assert.deepEqual(closed, []);
+    assert.ok(specLog.includes('push:feat/100-sandcastle'));
+    const worked = ran.length;
+
+    const { runLog, records } = memoryRunLog();
+    const second = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(second.exitCode, 0);
+    assert.equal(ran.length, worked, 'no agent runs for the reconciled ticket');
+    assert.deepEqual(closed, [
+      {
+        number: 101,
+        comment: 'Merged into feat/100-sandcastle at feat/100-sandcastle@merge-commit-of-101.',
+      },
+    ]);
+    assert.ok(specLog.includes('delete:feat/101-sandcastle'));
+    assert.deepEqual(
+      outcomeRecords(records).map((record) => [record.issue, record.outcome]),
+      [[101, 'merged']],
+    );
+  });
+
+  it('unblocks a dependent of a ticket reconciled on the next run', async () => {
+    const specLog: string[] = [];
+    const { tracker, closed } = graphTracker(specAndTickets(), { 102: [101] }, [101]);
+    const { sandboxes } = fakeSandboxes({ specLog });
+    await run({ tracker, sandboxes });
+    assert.deepEqual(closed, []);
+    assert.ok(!specLog.includes('merge:feat/102-sandcastle'));
+
+    const { runLog, records } = memoryRunLog();
+    const result = await run({ tracker, sandboxes, runLog, limits: { cycles: 2 } });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(
+      outcomeRecords(records).map((record) => [record.issue, record.outcome]),
+      [
+        [101, 'merged'],
+        [102, 'merged'],
+      ],
+    );
+    assert.ok(specLog.includes('merge:feat/102-sandcastle'));
   });
 
   it('runs the after-merge gate before closing the ticket, and sends a failure back to the merger as a follow-up', async () => {
@@ -3218,8 +3332,12 @@ const twoLayers = (): TrackedIssue[] => [
 ];
 const TWO_LAYER_BLOCKERS: Record<number, number[]> = { 103: [101], 104: [102] };
 
-const graphTracker = (issues: TrackedIssue[], blockers: Record<number, readonly number[]>) => {
-  const fake = fakeTracker(issues);
+const graphTracker = (
+  issues: TrackedIssue[],
+  blockers: Record<number, readonly number[]>,
+  closeFailures: number[] = [],
+) => {
+  const fake = fakeTracker(issues, {}, {}, [], {}, {}, closeFailures);
   const isOpen = (number: number) => !fake.closed.some((close) => close.number === number);
   const tracker: Tracker = {
     ...fake.tracker,
