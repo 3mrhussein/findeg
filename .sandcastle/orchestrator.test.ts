@@ -2194,6 +2194,7 @@ describe('finishing a spec', () => {
       false,
     );
   });
+
   it('leaves the spec PR a draft, with the reason, when its head moved after CI / Gate passed', async () => {
     const specLog: string[] = [];
     const { tracker, ready } = fakeTracker(specAndTickets(), {}, {}, specLog);

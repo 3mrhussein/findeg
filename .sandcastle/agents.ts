@@ -47,9 +47,7 @@ const isEffort = (value: string): value is Effort => (EFFORTS as readonly string
  * replaced by SANDCASTLE_IMPLEMENTER_MODEL and SANDCASTLE_IMPLEMENTER_EFFORT when
  * they are set. An empty variable counts as unset.
  */
-export const agentSettings = (
-  env: Readonly<Record<string, string | undefined>>,
-): AgentSettings => {
+export const agentSettings = (env: Readonly<Record<string, string | undefined>>): AgentSettings => {
   const model = env.SANDCASTLE_IMPLEMENTER_MODEL || undefined;
   const effort = env.SANDCASTLE_IMPLEMENTER_EFFORT || undefined;
   if (model !== undefined && !MODEL.test(model)) {
