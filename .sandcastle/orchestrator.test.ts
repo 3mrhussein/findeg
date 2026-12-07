@@ -70,7 +70,12 @@ const fakeTracker = (
   specLog: string[] = [],
   ci: Record<string, CiResult['state'][]> = {},
   /** PRs and comments from an earlier run, by URL: they are on GitHub before this run starts. */
-  seeded: { bodies?: Record<string, string>; comments?: Record<string, string[]> } = {},
+  seeded: {
+    bodies?: Record<string, string>;
+    comments?: Record<string, string[]>;
+    /** Comments on issues, by number, from an earlier run. */
+    issueComments?: Record<number, string[]>;
+  } = {},
 ) => {
   const prs: { head: string; base: string; title: string; body: string; draft: boolean }[] = [];
   const ready: { url: string; body: string }[] = [];
@@ -79,6 +84,7 @@ const fakeTracker = (
   const checked: string[] = [];
   const bodies: { url: string; body: string }[] = [];
   const comments: { url: string; body: string }[] = [];
+  const issueSummaries: { number: number; body: string }[] = [];
   const ciRuns: Record<string, number> = {};
   // A PR opened in this run is open for the rest of it, as on GitHub.
   const urlOf = (index: number) => `https://github.test/pull/${index + 1}`;
@@ -136,6 +142,13 @@ const fakeTracker = (
     commentPr: async (url, body) => {
       comments.push({ url, body });
     },
+    commentIssue: async (number, body) => {
+      issueSummaries.push({ number, body });
+    },
+    issueComments: async (number) => [
+      ...(seeded.issueComments?.[number] ?? []),
+      ...issueSummaries.filter((summary) => summary.number === number).map((s) => s.body),
+    ],
     prBody: async (url) => {
       const index = Number(/\d+$/.exec(url)?.[0]) - 1;
       return seeded.bodies?.[url] ?? prs[index]?.body ?? '';
@@ -148,7 +161,7 @@ const fakeTracker = (
       handed.push({ number, comment });
     },
   };
-  return { tracker, prs, ready, closed, checked, bodies, comments, handed };
+  return { tracker, prs, ready, closed, checked, bodies, comments, issueSummaries, handed };
 };
 
 const GATE_COMMAND = 'turbo run type-check lint test --affected';
@@ -2797,9 +2810,14 @@ describe('errors', () => {
 });
 
 describe('handing over', () => {
-  // An earlier run's summary, as its PR carries it.
-  const priorRun = (number: number, outcome: string, log?: string) =>
-    runSummary([{ number, outcome, detail: 'an earlier failure', phases: [] }], log);
+  // An earlier run's summary, as its PR or issue carries it. Each one is its own run
+  // unless the test names it.
+  let earlier = 0;
+  const priorRun = (number: number, outcome: string, log?: string, id?: string) =>
+    runSummary([{ number, outcome, detail: 'an earlier failure', phases: [] }], {
+      id: id ?? `earlier-run-${++earlier}`,
+      log,
+    });
 
   it('hands a standalone issue to a human at the configured number of failed runs, with a comment that gives the reason and the log', async () => {
     const url = 'https://github.test/pull/21';
@@ -2939,6 +2957,119 @@ describe('handing over', () => {
 
     await run({ tracker, sandboxes, mode: { kind: 'manual', issues: [21], type: 'feat' } });
 
+    assert.deepEqual(handed, []);
+  });
+
+  it("posts a ticket's summary on the ticket while its spec has no PR, and hands it over at the configured number", async () => {
+    const { tracker, handed, comments, issueSummaries } = fakeTracker(
+      [
+        issue(100, { title: 'Spec: a big change', subIssues: { total: 1, completed: 0 } }),
+        issue(101, { parent: { number: 100, state: 'OPEN' } }),
+      ],
+      {},
+      {},
+      [],
+      {},
+      { issueComments: { 101: [priorRun(101, 'failed'), priorRun(101, 'failed')] } },
+    );
+    const { sandboxes } = fakeSandboxes({ gates: { 'feat/101-sandcastle': [false] } });
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(comments, []);
+    assert.deepEqual(
+      issueSummaries.map((summary) => summary.number),
+      [101],
+    );
+    assert.match(issueSummaries[0]?.body ?? '', /sandcastle-run /);
+    assert.deepEqual(
+      handed.map((hand) => [hand.number, /in 3 runs/.test(hand.comment)]),
+      [[101, true]],
+    );
+  });
+
+  it('counts a standalone issue that fails before its first push, and hands it over at the configured number', async () => {
+    const { tracker, handed, issueSummaries } = fakeTracker(
+      [issue(21)],
+      {},
+      {},
+      [],
+      {},
+      { issueComments: { 21: [priorRun(21, 'failed'), priorRun(21, 'failed')] } },
+    );
+    const { sandboxes } = fakeSandboxes();
+    const pushFails: typeof sandboxes = {
+      ...sandboxes,
+      push: async () => {
+        throw new Error('push rejected');
+      },
+    };
+
+    const result = await run({ tracker, sandboxes: pushFails });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(
+      issueSummaries.map((summary) => summary.number),
+      [21],
+    );
+    assert.deepEqual(
+      handed.map((hand) => hand.number),
+      [21],
+    );
+  });
+
+  it('counts a run that is on both the spec PR and the ticket once', async () => {
+    const specUrl = 'https://github.test/pull/50';
+    const { tracker, handed } = fakeTracker(
+      [
+        issue(100, { title: 'Spec: a big change', subIssues: { total: 1, completed: 0 } }),
+        issue(101, { parent: { number: 100, state: 'OPEN' } }),
+      ],
+      { 'feat/100-sandcastle': specUrl },
+      {},
+      [],
+      {},
+      {
+        comments: { [specUrl]: [priorRun(101, 'failed', undefined, 'run-a')] },
+        issueComments: {
+          101: [
+            priorRun(101, 'failed', undefined, 'run-a'),
+            priorRun(101, 'failed', undefined, 'run-b'),
+          ],
+        },
+      },
+    );
+    const { sandboxes } = fakeSandboxes({ gates: { 'feat/101-sandcastle': [false] } });
+
+    await run({ tracker, sandboxes });
+
+    // Two earlier runs, each once, and this one: three, so the ticket is handed over.
+    assert.equal(handed.length, 1);
+    assert.match(handed[0]?.comment ?? '', /in 3 runs/);
+  });
+
+  it('does not hand over on a run counted on both the spec PR and the ticket twice', async () => {
+    const specUrl = 'https://github.test/pull/50';
+    const { tracker, handed } = fakeTracker(
+      [
+        issue(100, { title: 'Spec: a big change', subIssues: { total: 1, completed: 0 } }),
+        issue(101, { parent: { number: 100, state: 'OPEN' } }),
+      ],
+      { 'feat/100-sandcastle': specUrl },
+      {},
+      [],
+      {},
+      {
+        comments: { [specUrl]: [priorRun(101, 'failed', undefined, 'run-a')] },
+        issueComments: { 101: [priorRun(101, 'failed', undefined, 'run-a')] },
+      },
+    );
+    const { sandboxes } = fakeSandboxes({ gates: { 'feat/101-sandcastle': [false] } });
+
+    await run({ tracker, sandboxes });
+
+    // One earlier run, counted once, and this one: two, under the limit of three.
     assert.deepEqual(handed, []);
   });
 });
