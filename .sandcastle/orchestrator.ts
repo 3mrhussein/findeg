@@ -634,6 +634,22 @@ export type RunMode =
   | { readonly kind: 'frontier' }
   | { readonly kind: 'manual'; readonly issues: readonly number[]; readonly type: string };
 
+/** The numbers with repeats removed, each at its first place, and the repeated ones in first-seen order. */
+export const firstSeen = (numbers: readonly number[]): { issues: number[]; repeated: number[] } => {
+  const seen = new Set<number>();
+  const repeated = new Set<number>();
+  const issues: number[] = [];
+  for (const number of numbers) {
+    if (seen.has(number)) {
+      repeated.add(number);
+      continue;
+    }
+    seen.add(number);
+    issues.push(number);
+  }
+  return { issues, repeated: [...repeated] };
+};
+
 /** Runaway and resource limits of a run. */
 export interface RunLimits {
   /** Implementer iterations per issue per run, gate follow-ups included. */
@@ -1170,8 +1186,13 @@ const runLocked = async (
         throw new Error(`The type must be one of ${BRANCH_TYPES.join(', ')}, not "${mode.type}".`);
       }
       const manualType = mode.type;
+      // A number named twice is worked once, at its first place in the list.
+      const { issues, repeated } = firstSeen(mode.issues);
+      if (repeated.length > 0) {
+        print(`  repeated issues dropped: ${repeated.map((n) => `#${n}`).join(', ')}`);
+      }
       // The maintainer chose these issues, so only the author and state checks apply.
-      for (const number of mode.issues) {
+      for (const number of issues) {
         const issue = await tracker.issue(number);
         if (issue === undefined) await skip(number, 'no such issue');
         // A named issue with sub-issues is a spec, never worked as an issue. It is
