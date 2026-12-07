@@ -2720,7 +2720,7 @@ describe('finishing a spec in any run', () => {
     );
   });
 
-  it('a manual run naming a spec with an open ticket skips it, and works it as no issue', async () => {
+  it('a manual run naming a spec with an open ticket skips it instead of working it as an issue', async () => {
     const specLog: string[] = [];
     // #101 is closed; #102 is open, so the spec is not finished, and no sandbox opens for it.
     const { tracker, ready } = fakeTracker(
