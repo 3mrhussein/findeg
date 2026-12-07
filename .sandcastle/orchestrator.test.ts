@@ -249,7 +249,7 @@ const fakeSandboxes = ({
       classified.push(title);
       const answer = answers[title];
       if (answer === undefined) throw new Error(`no scripted answer for "${title}"`);
-      return answer;
+      return { answer, call: agentCall('type-classifier') };
     },
     prepareBase: async (branches) => {
       prepared.push(branches);
@@ -632,12 +632,10 @@ describe('the branch type', () => {
 
     assert.deepEqual(classified, ['Crash when the cart is empty']);
     assert.deepEqual(ran, ['fix/41-sandcastle']);
-    assert.deepEqual(records[0], {
-      kind: 'select',
-      issue: 41,
-      branch: 'fix/41-sandcastle',
-      typeFrom: 'classifier',
-    });
+    assert.deepEqual(
+      records.filter((record) => record.kind === 'select'),
+      [{ kind: 'select', issue: 41, branch: 'fix/41-sandcastle', typeFrom: 'classifier' }],
+    );
   });
 
   it('skips the issue when the model answers anything but a branch type', async () => {
@@ -683,12 +681,129 @@ describe('the branch type', () => {
     const result = await run({ tracker, sandboxes, runLog });
 
     assert.equal(result.exitCode, 1);
-    assert.deepEqual(ran, ['feat/46-sandcastle']);
-    assert.deepEqual(records[0], {
-      kind: 'skip',
-      issue: 45,
-      reason: 'the type classifier failed: Error: no scripted answer for "No scripted answer"',
+    // The classifier's error is an agent error: no sandbox opens after it.
+    assert.deepEqual(ran, []);
+    assert.deepEqual(
+      records.filter((record) => record.kind === 'skip'),
+      [
+        {
+          kind: 'skip',
+          issue: 45,
+          reason: 'the type classifier failed: Error: no scripted answer for "No scripted answer"',
+        },
+      ],
+    );
+  });
+
+  it('records the type classifier as a phase with its model, effort, tokens and outcome', async () => {
+    const { tracker } = fakeTracker([
+      issue(41, { title: 'Crash when the cart is empty', labels: ['ready-for-agent'] }),
+    ]);
+    const { sandboxes } = fakeSandboxes({
+      answers: { 'Crash when the cart is empty': 'fix' },
     });
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    const classifiers = phaseRecords(records, 'type-classifier');
+    assert.equal(classifiers.length, 1);
+    const [classifier] = classifiers;
+    assert.deepEqual(
+      {
+        kind: classifier?.kind,
+        issue: classifier?.issue,
+        branch: classifier?.branch,
+        model: classifier?.model,
+        effort: classifier?.effort,
+        iterations: classifier?.iterations,
+        tokens: classifier?.tokens,
+        completionSignal: classifier?.completionSignal,
+        decision: classifier?.decision,
+        outcome: classifier?.outcome,
+        detail: classifier?.detail,
+      },
+      {
+        kind: 'phase',
+        issue: 41,
+        branch: null,
+        model: 'fake-type-classifier',
+        effort: 'default',
+        iterations: 1,
+        tokens: [TOKENS],
+        completionSignal: null,
+        decision: null,
+        outcome: 'fix',
+        detail: '',
+      },
+    );
+    const started = Date.parse(classifier?.startedAt ?? '');
+    const ended = Date.parse(classifier?.endedAt ?? '');
+    assert.equal(classifier?.durationMs, ended - started);
+  });
+
+  it('records the reason none was chosen as the classifier phase outcome', async () => {
+    const { tracker } = fakeTracker([
+      issue(42, { title: 'Ship it now', labels: ['ready-for-agent'] }),
+    ]);
+    const { sandboxes, ran } = fakeSandboxes({ answers: { 'Ship it now': 'feature' } });
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.deepEqual(ran, []);
+    const [classifier] = phaseRecords(records, 'type-classifier');
+    assert.equal(classifier?.outcome, 'no-type');
+    assert.equal(classifier?.detail, 'answered "feature", not a branch type');
+    assert.equal(classifier?.model, 'fake-type-classifier');
+  });
+
+  it('records the classifier error as its phase outcome, with the error as its detail', async () => {
+    const { tracker } = fakeTracker([
+      issue(45, { title: 'No scripted answer', labels: ['ready-for-agent'] }),
+    ]);
+    const { sandboxes } = fakeSandboxes();
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    const [classifier] = phaseRecords(records, 'type-classifier');
+    assert.equal(classifier?.outcome, 'error');
+    assert.equal(classifier?.detail, 'no scripted answer for "No scripted answer"');
+    assert.equal(classifier?.model, null);
+    assert.equal(classifier?.iterations, 0);
+  });
+
+  it('writes no classifier phase when the type comes from a label or a branch', async () => {
+    const { tracker } = fakeTracker([
+      issue(47, { labels: ['ready-for-agent', 'type:docs'] }),
+      issue(48, { labels: ['ready-for-agent'] }),
+    ]);
+    const { sandboxes, classified, ran } = fakeSandboxes({ remote: ['fix/48-sandcastle'] });
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.deepEqual(classified, []);
+    assert.deepEqual(ran, ['docs/47-sandcastle', 'fix/48-sandcastle']);
+    assert.deepEqual(phaseRecords(records, 'type-classifier'), []);
+  });
+
+  it("lists the classifier's row in the run summary of the issue it classified", async () => {
+    const { tracker, comments } = fakeTracker([
+      issue(41, { title: 'Crash when the cart is empty', labels: ['ready-for-agent'] }),
+    ]);
+    const { sandboxes } = fakeSandboxes({
+      answers: { 'Crash when the cart is empty': 'fix' },
+    });
+
+    await run({ tracker, sandboxes });
+
+    const body = comments[0]?.body ?? '';
+    assert.match(
+      body,
+      /\| #41 \| type-classifier \| fake-type-classifier \(default\) \| fix \| \d+m \d+s \| 100 \/ 2,000 \/ 300 \/ 50 \| — \|/,
+    );
   });
 });
 

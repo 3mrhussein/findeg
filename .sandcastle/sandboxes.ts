@@ -605,7 +605,7 @@ export const sandcastleSandboxes = (
         },
         output: sandcastle.Output.string({ tag: 'type' }),
       });
-      return result.output;
+      return { answer: result.output, call: callOf(agents.typeClassifier, result) };
     },
 
     // New branches fork from the latest develop, not from the current branch,
