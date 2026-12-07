@@ -70,6 +70,16 @@ A spec is an issue with sub-issues. It is never picked. Its tickets are: each op
 
 Tickets of one spec merge one at a time. A run with `SANDCASTLE_VARIANT` skips spec tickets, because a variant opens a PR and a ticket has none.
 
+## Cycles
+
+A run works down the ticket graph one layer per cycle. A cycle selects the frontier, works and publishes it, merges its tickets, then reads the frontier again: the tickets its merges unblocked start in the same run. `SANDCASTLE_CYCLES` caps the cycles, and defaults to 1, so a run works only the issues ready at its start:
+
+```bash
+SANDCASTLE_CYCLES=3 pnpm sandcastle
+```
+
+A cycle stops the run cycling when it reaches the cap, when no issue is ready (a ticket left open by a failed gate or merge keeps its dependents blocked), or after an agent error: a phase whose agent or check threw. Manual mode (`SANDCASTLE_ISSUES`) works its named issues in one cycle. An invalid value stops the run before it starts. Each cycle's start (`cycle`, with its issues) and the reason cycling stopped (`cycle-stop`) are written to the run log. The run still posts one summary comment on each PR it touched, covering all its cycles.
+
 ## Run records and summaries
 
 Every phase writes one record to `.sandcastle/logs/run-<time>.jsonl`, whether it is an agent call or a check. A phase record holds:
