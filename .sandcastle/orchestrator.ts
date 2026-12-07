@@ -1150,10 +1150,10 @@ const runLocked = async (
       for (const number of mode.issues) {
         const issue = await tracker.issue(number);
         if (issue === undefined) await skip(number, 'no such issue');
-        // A named spec whose tickets are all closed is finished, not worked.
-        else if (issue.subIssues.total > 0 && issue.subIssues.completed === issue.subIssues.total) {
-          namedSpecs.push(issue);
-        } else if (issue.state === 'CLOSED') await skip(number, 'already closed');
+        // A named issue with sub-issues is a spec, never worked as an issue. It is
+        // finished once its tickets are all closed; finishSpecs() skips it otherwise.
+        else if (issue.subIssues.total > 0) namedSpecs.push(issue);
+        else if (issue.state === 'CLOSED') await skip(number, 'already closed');
         else if (!isTrusted(issue.author)) await skip(number, UNTRUSTED_AUTHOR);
         else
           await selectIssue(issue, async () => ({
