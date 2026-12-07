@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -49,7 +49,7 @@ describe('reading the PR writer body file', () => {
     assert.throws(() => readPrBodyFile(path('link.md'), label), /symlink/);
   });
 
-  it('rejects a symlink to a file outside the worktree without following it', () => {
+  it('rejects a symlink to a directory outside the worktree without following it', () => {
     const outside = mkdtempSync(join(tmpdir(), 'pr-body-outside-'));
     try {
       symlinkSync(outside, path('dir-link.md'));

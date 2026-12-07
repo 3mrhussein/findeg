@@ -10,6 +10,9 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from '
 /** The largest body the host reads: 256 KiB. */
 export const PR_BODY_MAX_BYTES = 256 * 1024;
 
+const tooLarge = (label: string): Error =>
+  new Error(`The PR writer's ${label} is larger than ${PR_BODY_MAX_BYTES} bytes`);
+
 /**
  * Reads the body at `file` as UTF-8. Returns undefined when nothing is there. Throws
  * when the entry is a symlink or another non-regular file, or when it is larger than
@@ -26,9 +29,7 @@ export const readPrBodyFile = (file: string, label: string): string | undefined 
   if (stat.isSymbolicLink())
     throw new Error(`The PR writer's ${label} is a symlink, not a regular file`);
   if (!stat.isFile()) throw new Error(`The PR writer's ${label} is not a regular file`);
-  if (stat.size > PR_BODY_MAX_BYTES) {
-    throw new Error(`The PR writer's ${label} is larger than ${PR_BODY_MAX_BYTES} bytes`);
-  }
+  if (stat.size > PR_BODY_MAX_BYTES) throw tooLarge(label);
 
   // The lstat can be raced by a swap, so the open refuses a symlink, does not block on
   // a FIFO, and the checks repeat on the open descriptor. The read is capped too: the
@@ -40,16 +41,15 @@ export const readPrBodyFile = (file: string, label: string): string | undefined 
   try {
     const opened = fstatSync(fd);
     if (!opened.isFile()) throw new Error(`The PR writer's ${label} is not a regular file`);
+    // One byte more than the cap, so a file that grew past it is detected.
     const buffer = Buffer.alloc(PR_BODY_MAX_BYTES + 1);
     let length = 0;
-    for (;;) {
+    while (length < buffer.length) {
       const read = readSync(fd, buffer, length, buffer.length - length, null);
-      if (read === 0 || length === buffer.length) break;
+      if (read === 0) break;
       length += read;
     }
-    if (length > PR_BODY_MAX_BYTES) {
-      throw new Error(`The PR writer's ${label} is larger than ${PR_BODY_MAX_BYTES} bytes`);
-    }
+    if (length > PR_BODY_MAX_BYTES) throw tooLarge(label);
     return buffer.subarray(0, length).toString('utf8');
   } finally {
     closeSync(fd);
