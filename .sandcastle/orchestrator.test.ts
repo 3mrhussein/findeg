@@ -216,6 +216,7 @@ const fakeSandboxes = ({
   specBodyOmits = [],
   closingLines = {},
   alreadyMerged = [],
+  onSpecGate = () => {},
 }: {
   /** Branches already on origin, from an earlier run. */
   remote?: string[];
@@ -249,6 +250,8 @@ const fakeSandboxes = ({
   closingLines?: Record<string, string>;
   /** Ticket branches already merged into their spec branch, as an earlier run left them. */
   alreadyMerged?: string[];
+  /** Runs as each spec gate starts: a test changes the tickets then, as a maintainer would. */
+  onSpecGate?: () => void;
 } = {}) => {
   // The first line of a PR body the writer writes for `branch` closing issue `number`.
   const closingBlock = (branch: string, number: number): string[] => {
@@ -402,6 +405,7 @@ const fakeSandboxes = ({
             return gateResult(results[Math.min(runs, results.length - 1)] ?? true);
           }
           specLog.push(`spec-gate:${specBranch}`);
+          onSpecGate();
           const results = specGates[specBranch] ?? [true];
           const runs = specGateRuns++;
           return gateResult(results[Math.min(runs, results.length - 1)] ?? true);
@@ -3097,6 +3101,188 @@ describe('finishing a spec in any run', () => {
     assert.deepEqual(
       handed.map((hand) => hand.number),
       [100],
+    );
+  });
+});
+
+describe('the guards on finishing a spec', () => {
+  const SPEC_BRANCH = 'feat/100-sandcastle';
+  const DRAFT_URL = 'https://github.test/pull/50';
+  // Tickets #101 and #102 closed by an earlier run, each with the closing comment that run wrote.
+  const CLOSED_EARLIER = {
+    issueComments: {
+      101: [`Merged into ${SPEC_BRANCH} at 1111111.`],
+      102: [`Merged into ${SPEC_BRANCH} at 2222222.`],
+    },
+  };
+  // Spec #100 whose tickets #101 and #102 are both closed already.
+  const allClosed = (overrides: Partial<TrackedIssue> = {}): TrackedIssue[] => [
+    issue(100, {
+      title: 'Spec: a big change',
+      subIssues: { total: 2, completed: 2 },
+      ...overrides,
+    }),
+    issue(101, { parent: { number: 100, state: 'OPEN' }, state: 'CLOSED' }),
+    issue(102, { parent: { number: 100, state: 'OPEN' }, state: 'CLOSED' }),
+  ];
+  const specPr = (draft: boolean): ClosingPr => ({
+    number: 50,
+    state: 'OPEN',
+    head: SPEC_BRANCH,
+    draft,
+  });
+  // Replaces one issue in the tracker's list, as GitHub would change it.
+  const change = (list: TrackedIssue[], number: number, overrides: Partial<TrackedIssue>) => {
+    const index = list.findIndex((candidate) => candidate.number === number);
+    const current = list[index];
+    if (current !== undefined) list[index] = { ...current, ...overrides };
+  };
+  const reasonsFor = (records: RunRecord[], number: number) =>
+    records.flatMap((record) =>
+      record.kind === 'skip' && record.issue === number ? [record.reason] : [],
+    );
+
+  it('a ticket reopened during the spec gate keeps the PR a draft, naming it', async () => {
+    const specLog: string[] = [];
+    const list = allClosed({ closingPrs: [specPr(true)] });
+    const { tracker, ready } = fakeTracker(
+      list,
+      { [SPEC_BRANCH]: DRAFT_URL },
+      {},
+      specLog,
+      {},
+      CLOSED_EARLIER,
+    );
+    const { sandboxes } = fakeSandboxes({
+      remote: [SPEC_BRANCH],
+      specLog,
+      onSpecGate: () => change(list, 101, { state: 'OPEN' }),
+    });
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.deepEqual(ready, []);
+    const [finish] = finishRecords(records);
+    assert.equal(finish?.action, 'draft');
+    assert.match(finish?.detail ?? '', /#101/);
+  });
+
+  it('a ticket reopened during CI keeps the PR a draft, naming it', async () => {
+    const list = allClosed({ closingPrs: [specPr(true)] });
+    const { tracker, ready } = fakeTracker(
+      list,
+      { [SPEC_BRANCH]: DRAFT_URL },
+      {},
+      [],
+      {},
+      CLOSED_EARLIER,
+    );
+    const ciGate = tracker.ciGate;
+    tracker.ciGate = async (head) => {
+      change(list, 102, { state: 'OPEN' });
+      return ciGate(head);
+    };
+    const { sandboxes } = fakeSandboxes({ remote: [SPEC_BRANCH] });
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.deepEqual(ready, []);
+    const [finish] = finishRecords(records);
+    assert.equal(finish?.action, 'draft');
+    assert.match(finish?.detail ?? '', /#102/);
+  });
+
+  it('a ticket added and closed during CI, which the PR body does not name, keeps the PR a draft', async () => {
+    const list = allClosed({ closingPrs: [specPr(true)] });
+    const { tracker, ready } = fakeTracker(
+      list,
+      { [SPEC_BRANCH]: DRAFT_URL },
+      {},
+      [],
+      {},
+      CLOSED_EARLIER,
+    );
+    const ciGate = tracker.ciGate;
+    tracker.ciGate = async (head) => {
+      list.push(issue(103, { parent: { number: 100, state: 'OPEN' }, state: 'CLOSED' }));
+      return ciGate(head);
+    };
+    const { sandboxes } = fakeSandboxes({ remote: [SPEC_BRANCH] });
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.deepEqual(ready, []);
+    const [finish] = finishRecords(records);
+    assert.equal(finish?.action, 'draft');
+    assert.match(finish?.detail ?? '', /#103/);
+  });
+
+  it('a spec closed by another open PR is skipped with the reason, and no PR is opened or marked ready', async () => {
+    const otherPr: ClosingPr = { number: 77, state: 'OPEN', head: 'fix/555-other', draft: false };
+    const { tracker, ready, prs } = fakeTracker(
+      allClosed({ closingPrs: [otherPr] }),
+      {},
+      {},
+      [],
+      {},
+      CLOSED_EARLIER,
+    );
+    const { sandboxes } = fakeSandboxes({ remote: [SPEC_BRANCH] });
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.deepEqual(prs, []);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(finishRecords(records), []);
+    assert.ok(reasonsFor(records, 100).includes('open PR #77 closes it'));
+  });
+
+  it('a frontier run skips a spec labelled ready-for-human, opening and marking nothing', async () => {
+    const { tracker, ready, prs } = fakeTracker(
+      allClosed({ labels: ['ready-for-human'] }),
+      {},
+      {},
+      [],
+      {},
+      CLOSED_EARLIER,
+    );
+    const { sandboxes } = fakeSandboxes({ remote: [SPEC_BRANCH] });
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.deepEqual(prs, []);
+    assert.deepEqual(ready, []);
+    assert.ok(reasonsFor(records, 100).includes('handed to a human (ready-for-human)'));
+  });
+
+  it('a manual run naming a spec labelled ready-for-human finishes it', async () => {
+    const { tracker, ready, prs } = fakeTracker(
+      allClosed({ labels: ['ready-for-human'] }),
+      {},
+      {},
+      [],
+      {},
+      CLOSED_EARLIER,
+    );
+    const { sandboxes } = fakeSandboxes({ remote: [SPEC_BRANCH] });
+    const { runLog } = memoryRunLog();
+
+    await run({
+      mode: { kind: 'manual', issues: [100], type: 'feat' },
+      tracker,
+      sandboxes,
+      runLog,
+    });
+
+    assert.equal(prs.length, 1);
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      [DRAFT_URL.replace('/50', '/1')],
     );
   });
 });

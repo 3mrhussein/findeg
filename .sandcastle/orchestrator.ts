@@ -37,7 +37,8 @@
 // and the host marks the spec PR ready. Otherwise it stays a draft, with the reason.
 // Any run finishes a spec whose tickets are all closed, after its cycles: a frontier
 // run reads the open specs, and a manual run finishes the specs it names. A spec
-// whose PR is ready is skipped; a missing PR is opened before the finish.
+// whose PR is ready is skipped, as is one another open PR closes, and one labelled
+// `ready-for-human` in a frontier run. A missing PR is opened before the finish.
 //
 // A run works in cycles, up to `cycles` (SANDCASTLE_CYCLES, default 1). After a
 // cycle's merges, the frontier is read again and the tickets they unblocked start,
@@ -1748,6 +1749,23 @@ const runLocked = async (
     });
   };
 
+  // A spec's tickets as its PR body names them: each with the merge commit that
+  // closed it on the spec branch, read from its closing comment.
+  const specTicketsOf = async (
+    specBranch: string,
+    subs: readonly SubIssue[],
+  ): Promise<SpecTicket[]> => {
+    const tickets: SpecTicket[] = [];
+    for (const ticket of subs) {
+      tickets.push({
+        number: ticket.number,
+        title: ticket.title,
+        mergeCommit: closedAt(await tracker.issueComments(ticket.number), specBranch),
+      });
+    }
+    return tickets;
+  };
+
   // Finishes a spec once every one of its tickets is closed, from the merger that
   // merged the last one, or from the merger a later run opens for it. The spec gate
   // runs on the spec branch, then CI on its pushed head. A red gate, or red CI, goes
@@ -1807,14 +1825,7 @@ const runLocked = async (
       if (checks.stopped === 'ci') {
         return await stay('draft', `CI / Gate is ${ci.state} (${ci.conclusion})`);
       }
-      const tickets: SpecTicket[] = [];
-      for (const ticket of subs) {
-        tickets.push({
-          number: ticket.number,
-          title: ticket.title,
-          mergeCommit: closedAt(await tracker.issueComments(ticket.number), spec.branch),
-        });
-      }
+      const tickets = await specTicketsOf(spec.branch, subs);
       const written = await phase(
         {
           ...own,
@@ -1842,7 +1853,16 @@ const runLocked = async (
           `the spec PR body closes ${other}, which is not #${spec.number}`,
         );
       }
-      const missing = missingFromSpecBody(written.body, tickets);
+      // The sub-issues are read again: a ticket reopened or added during the gate or CI
+      // is not in the snapshot the body was written from. Each one must be closed, and
+      // named in the body.
+      const current = await tracker.subIssues(spec.number);
+      const open = current.filter((ticket) => ticket.state === 'OPEN');
+      if (open.length > 0) {
+        const list = open.map((ticket) => `#${ticket.number}`).join(', ');
+        return await stay('draft', `${plural(open.length, 'ticket')} still open: ${list}`);
+      }
+      const missing = missingFromSpecBody(written.body, await specTicketsOf(spec.branch, current));
       if (missing !== undefined) return await stay('draft', missing);
       const url = await tracker.openPrFor(spec.branch);
       if (url === undefined) throw new Error(`no open PR for ${spec.branch}`);
@@ -1880,10 +1900,19 @@ const runLocked = async (
     const openTickets = subs.filter((ticket) => ticket.state === 'OPEN').length;
     if (openTickets > 0) return blocked(`${plural(openTickets, 'ticket')} still open`);
     if (!isTrusted(spec.author)) return skipped(UNTRUSTED_AUTHOR);
+    // A spec handed to a human is left to them: a manual run naming it still finishes it.
+    if (mode.kind === 'frontier' && spec.labels.includes('ready-for-human')) {
+      return skipped('handed to a human (ready-for-human)');
+    }
     const branch = existingBranch(spec.number, '');
     if (branch === undefined) {
       return skipped('no spec branch on origin: none of its tickets was merged');
     }
+    // Another open PR that closes the spec would be a second spec PR: it is left alone.
+    const competing = spec.closingPrs.find(
+      (candidate) => candidate.state === 'OPEN' && candidate.head !== branch,
+    );
+    if (competing !== undefined) return skipped(`open PR #${competing.number} closes it`);
     const pr = spec.closingPrs.find(
       (candidate) => candidate.state === 'OPEN' && candidate.head === branch,
     );
