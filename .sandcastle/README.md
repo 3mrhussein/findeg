@@ -66,6 +66,7 @@ A spec is an issue with sub-issues. It is never picked. Its tickets are: each op
 - **Closing.** Once that gate passes, the host pushes the spec branch, closes the ticket as completed with a comment that names the merge commit, and deletes the ticket branch. Its dependents are then eligible for the next run.
 - **Failure.** A ticket whose gate or merge fails stays open, with the reason in the run log. The next run retries it from the updated spec branch.
 - **Spec PR.** After the first ticket merges, the host opens one draft PR from the spec branch to `develop`, titled by the PR-title policy, with a body that starts `Closes #<spec-id>` and lists the spec's tickets with their state. Each later merge rewrites that list. A re-run finds the open PR and updates it, so it never opens a second one.
+- **Finishing.** When a merge closes the spec's last open ticket, the same merger finishes the spec. The harness runs the spec gate on the spec branch (no model), pushes the branch, then waits for the required `CI / Gate` check on its head. A red gate or red CI goes back to the merger as a follow-up, within its cap of 3 iterations, and both run again. When both pass, the PR writer writes the body from the gate's and CI's results and each ticket's merge commit, and the host marks the spec PR ready. Otherwise the PR stays a draft, with the reason in the run log (`spec-finish`). A spec whose tickets were all closed by an earlier run is not finished by a later one: only a merge in the run finishes it.
 
 Tickets of one spec merge one at a time. A run with `SANDCASTLE_VARIANT` skips spec tickets, because a variant opens a PR and a ticket has none.
 
@@ -73,7 +74,7 @@ Tickets of one spec merge one at a time. A run with `SANDCASTLE_VARIANT` skips s
 
 Every phase writes one record to `.sandcastle/logs/run-<time>.jsonl`, whether it is an agent call or a check. A phase record holds:
 
-- **What ran.** The issue, the phase (`implementer`, `reviewer`, `gate`, `ci`, `pr-writer`, `merger`, `merge-gate`), the issue's branch and, for a ticket, its spec branch. A gate, CI check or after-merge gate also holds its pass number.
+- **What ran.** The issue, the phase (`implementer`, `reviewer`, `gate`, `ci`, `pr-writer`, `merger`, `merge-gate`, `spec-gate`), the issue's branch and, for a ticket, its spec branch. A gate, CI check or after-merge gate also holds its pass number.
 - **Model and effort.** The model and the effort the call ran with; both are `null` for a check, which runs no model.
 - **Time.** The start, the end and the duration.
 - **Agent use.** The iterations the call ran, the completion signal it emitted, and the token use of each iteration: input, cache read, cache write and output.
