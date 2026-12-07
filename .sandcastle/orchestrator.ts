@@ -3,7 +3,12 @@
 //   Lock       A host-wide lock: one run at a time, taken before anything else.
 //   Tracker    GitHub: the ready-for-agent issues, their PRs and their closing.
 //   Sandboxes  Sandcastle plus the host's git: agents, the gate, sandboxes and pushes.
-//   RunLog     A JSONL file: one record per decision and per gate.
+//   RunLog     A JSONL file: one record per phase (an agent call or a check), per
+//              decision, per agent stream event and per summary comment.
+//
+// Every phase is timed and recorded with its model, effort, tokens and outcome,
+// and each run posts one summary comment on each PR it touched (summarise in
+// run-summary.ts). The agents' GitHub token is read-only: the host writes.
 //
 // Agents write code; the harness runs the gate. Per issue: the implementer
 // works the issue, the reviewer refines the branch, then the gate (type-check,
@@ -33,6 +38,7 @@
 import { decidePrTitleSuggestion } from '../.github/scripts/ci-policy.mjs';
 // The branch policy's types. Its branch-only `hotfix` is left out: hotfixes go to main.
 import { CONVENTIONAL_COMMIT_TYPES as BRANCH_TYPES } from '../.github/scripts/policy/config.mjs';
+import { runSummary, type SummarizedIssue } from './run-summary.ts';
 
 // ---------------------------------------------------------------------------
 // Ports
@@ -99,6 +105,8 @@ export interface Tracker {
   markReady(url: string, body: string): Promise<void>;
   /** Replaces an open PR's body, and leaves its draft state as it is. */
   updatePrBody(url: string, body: string): Promise<void>;
+  /** Posts a comment on a PR. */
+  commentPr(url: string, body: string): Promise<void>;
   /** A spec's sub-issues, with their states. */
   subIssues(number: number): Promise<readonly SubIssue[]>;
   /**
@@ -194,10 +202,29 @@ export interface Sandboxes {
   push(branch: string): Promise<void>;
 }
 
-/** What one implementer iteration reported. */
-export interface IterationResult {
-  /** True when the agent signalled that the issue is done. */
-  readonly completed: boolean;
+/** Token use of one agent iteration, as the agent's session reports it. */
+export interface TokenUsage {
+  readonly input: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+  readonly output: number;
+}
+
+/** What one agent call did: which model and effort ran it, and what each iteration used. */
+export interface AgentCall {
+  readonly model: string;
+  /** The reasoning effort, or `default` when the agent's own default applies. */
+  readonly effort: string;
+  /** One entry per iteration the call ran; null where the agent reports no usage. */
+  readonly tokens: readonly (TokenUsage | null)[];
+  /** The completion signal the agent emitted, when it signalled that its work is done. */
+  readonly completionSignal: string | undefined;
+}
+
+/** The PR writer's body, and the call that wrote it. */
+export interface WrittenBody {
+  readonly body: string;
+  readonly call: AgentCall;
 }
 
 /** The gate's result: the harness runs it as a plain command, with no model. */
@@ -211,44 +238,101 @@ export interface GateResult {
   readonly durationMs: number;
 }
 
-/** What one agent call did. */
-export interface AgentRun {
-  /** The iterations it ran: each counts against the agent's cap. */
-  readonly iterations: number;
-}
-
 export interface IssueSandbox {
   /**
    * Runs one implementer iteration. The orchestrator runs them one at a time,
    * so it can push the commits each one made before the next starts.
    */
-  implementIteration(task: Task): Promise<IterationResult>;
+  implementIteration(task: Task): Promise<AgentCall>;
   /** Resumes the implementer's last session for one iteration, with the failed gate. */
-  followUp(task: Task, gate: GateResult): Promise<AgentRun>;
+  followUp(task: Task, gate: GateResult): Promise<AgentCall>;
   /** Resumes the implementer's last session for one iteration, with CI's failed check. */
-  followUpCi(task: Task, ci: CiResult): Promise<AgentRun>;
+  followUpCi(task: Task, ci: CiResult): Promise<AgentCall>;
   /** True when the branch has commits its base branch doesn't. */
   hasWork(): Promise<boolean>;
-  review(task: Task): Promise<void>;
+  review(task: Task): Promise<AgentCall>;
   /** Runs the gate inside the sandbox, against the base it was opened on. A failed gate is a result, not an error. */
   runGate(): Promise<GateResult>;
   /**
    * Returns the PR body the PR writer wrote, from the branch, the gate's result and
    * CI's. Called only once both have passed.
    */
-  writePrBody(task: Task, gate: GateResult, ci: CiResult): Promise<string>;
+  writePrBody(task: Task, gate: GateResult, ci: CiResult): Promise<WrittenBody>;
   close(): Promise<void>;
 }
 
 /** The merger: a sandbox on a spec branch, where a ticket branch is merged in. */
 export interface MergerSandbox {
   /** Runs the merger for at most `maxIterations`: it merges the ticket branch into the spec branch. */
-  merge(task: MergeTask, maxIterations: number): Promise<AgentRun>;
+  merge(task: MergeTask, maxIterations: number): Promise<AgentCall>;
   /** Resumes the merger's session for one iteration, with the failed after-merge gate. */
-  followUp(task: MergeTask, gate: GateResult): Promise<AgentRun>;
+  followUp(task: MergeTask, gate: GateResult): Promise<AgentCall>;
   /** Runs the gate on the spec branch, compared with develop. */
   runGate(): Promise<GateResult>;
   close(): Promise<void>;
+}
+
+/** The phases a run records: an agent's role, or a check the harness runs. */
+export type PhaseName =
+  'implementer' | 'reviewer' | 'pr-writer' | 'merger' | 'gate' | 'ci' | 'merge-gate';
+
+/**
+ * How a phase ended. An agent: `done` (it signalled completion, or it has no such
+ * signal), `incomplete` (it did not). A gate: `passed` or `failed`. CI: `green`,
+ * `red` or `unknown`. Any phase whose port threw: `error`.
+ */
+export type PhaseOutcome =
+  'done' | 'incomplete' | 'passed' | 'failed' | 'green' | 'red' | 'unknown' | 'error';
+
+/**
+ * A phase that continues work another phase started. `resume`: the implementer's
+ * or merger's session continues with a failed check. `hand-over`: the phase takes
+ * the branch on from the one before.
+ */
+export interface PhaseDecision {
+  readonly action: 'resume' | 'hand-over';
+  readonly reason: string;
+}
+
+/**
+ * One phase of one issue's work: an agent call or a check. Its model and effort
+ * are null for a check, which runs no model.
+ */
+export interface PhaseRecord {
+  readonly kind: 'phase';
+  /** The issue whose work the phase is part of: for a ticket, the ticket. */
+  readonly issue: number;
+  readonly phase: PhaseName;
+  /** The issue's own branch: its standalone branch, or its ticket branch. */
+  readonly branch: string;
+  /** For a spec ticket: the spec branch it is built on and merged into. */
+  readonly specBranch?: string;
+  /** 1 for the first gate, CI check or after-merge gate of the issue in this run, then 2, 3, ... */
+  readonly pass?: number;
+  readonly model: string | null;
+  readonly effort: string | null;
+  readonly startedAt: string;
+  readonly endedAt: string;
+  readonly durationMs: number;
+  /** Agent iterations the call ran; 0 for a check. */
+  readonly iterations: number;
+  /** Token use of each iteration, in order; null where the agent reports none. */
+  readonly tokens: readonly (TokenUsage | null)[];
+  /** The completion signal the agent emitted, or null. */
+  readonly completionSignal: string | null;
+  readonly decision: PhaseDecision | null;
+  readonly outcome: PhaseOutcome;
+  /** The reason or detail: a gate's exit code, CI's conclusion, or an error's message. */
+  readonly detail: string;
+  /** The gate's and the after-merge gate's command, and its exit code. */
+  readonly command?: string;
+  readonly exitCode?: number;
+  /** For a gate or CI check: the implementer's iterations so far in this run, against the cap. */
+  readonly implementerIterations?: number;
+  /** For an after-merge gate: the merger's iterations so far for the ticket, against the cap. */
+  readonly mergerIterations?: number;
+  /** For a CI check: the commit CI checked. */
+  readonly head?: string;
 }
 
 export type RunRecord =
@@ -262,45 +346,15 @@ export type RunRecord =
       /** For a ticket: the spec branch it is built on and merged into. */
       readonly specBranch?: string;
     }
+  | PhaseRecord
   | {
-      readonly kind: 'gate';
+      /** One line of an agent's stream: its text, or a tool it called. */
+      readonly kind: 'agent-event';
       readonly issue: number;
-      readonly branch: string;
-      /** 1 for the first gate of the issue in this run, then 2, 3, ... */
-      readonly pass: number;
-      readonly passed: boolean;
-      readonly command: string;
-      readonly exitCode: number;
-      readonly durationMs: number;
-      /** Implementer iterations used so far in this run, against the cap. */
-      readonly implementerIterations: number;
-    }
-  | {
-      readonly kind: 'merge-gate';
-      readonly issue: number;
-      readonly specBranch: string;
-      readonly ticketBranch: string;
-      /** 1 for the first after-merge gate of the ticket in this run, then 2, 3, ... */
-      readonly pass: number;
-      readonly passed: boolean;
-      readonly command: string;
-      readonly exitCode: number;
-      readonly durationMs: number;
-      /** Merger iterations used so far for the ticket, against the cap. */
-      readonly mergerIterations: number;
-    }
-  | {
-      readonly kind: 'ci';
-      readonly issue: number;
-      readonly branch: string;
-      /** The commit CI checked: the head the gate passed on. */
-      readonly head: string;
-      /** 1 for the first CI check of the issue in this run, then 2, 3, ... */
-      readonly pass: number;
-      readonly state: CiResult['state'];
-      readonly conclusion: string;
-      /** Implementer iterations used so far in this run, against the cap. */
-      readonly implementerIterations: number;
+      readonly phase: PhaseName;
+      readonly iteration: number;
+      readonly event: 'text' | 'toolCall';
+      readonly detail: string;
     }
   | {
       readonly kind: 'spec-pr';
@@ -308,6 +362,14 @@ export type RunRecord =
       readonly branch: string;
       readonly action: 'opened' | 'updated' | 'failed';
       /** The PR's URL, or why it could not be written. */
+      readonly detail: string;
+    }
+  | {
+      /** The run's summary comment on a PR it touched. */
+      readonly kind: 'pr-summary';
+      readonly pr: string;
+      readonly action: 'posted' | 'failed';
+      /** The comment's failure, or the PR's URL once posted. */
       readonly detail: string;
     }
   | {
@@ -362,6 +424,8 @@ export interface RunOptions {
   readonly limits?: Partial<RunLimits> | undefined;
   /** Progress lines for the person watching the run. */
   readonly print?: (line: string) => void;
+  /** The phases' clock. Defaults to the current time. */
+  readonly now?: () => Date;
 }
 
 type TypeSource = 'label' | 'classifier' | 'manual';
@@ -521,6 +585,56 @@ const unique = <T>(items: readonly T[]): T[] => [...new Set(items)];
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/** A phase's record before its port runs: everything but what the port returned. */
+type PhaseStart = Omit<
+  PhaseRecord,
+  | 'kind'
+  | 'model'
+  | 'effort'
+  | 'startedAt'
+  | 'endedAt'
+  | 'durationMs'
+  | 'iterations'
+  | 'tokens'
+  | 'completionSignal'
+  | 'outcome'
+  | 'detail'
+  | 'command'
+  | 'exitCode'
+  | 'head'
+>;
+
+/** What a phase's port returned, as its record needs it. */
+interface PhaseFacts {
+  readonly outcome: PhaseOutcome;
+  readonly detail: string;
+  /** For an agent phase: the call it made. */
+  readonly call?: AgentCall;
+  /** For a gate or CI check: its command and exit code, or the commit it checked. */
+  readonly check?: Pick<PhaseRecord, 'command' | 'exitCode' | 'head'>;
+}
+
+// An agent phase is done when its call signalled completion (the implementer
+// signals it; the other roles' calls are done when they return).
+const agentFacts = (call: AgentCall, outcome: PhaseOutcome = 'done'): PhaseFacts => ({
+  outcome,
+  detail: '',
+  call,
+});
+
+const implementerFacts = (call: AgentCall): PhaseFacts =>
+  agentFacts(call, call.completionSignal === undefined ? 'incomplete' : 'done');
+
+const gateFacts = (gate: GateResult): PhaseFacts => ({
+  outcome: gate.passed ? 'passed' : 'failed',
+  detail: `exit ${gate.exitCode}`,
+  check: { command: gate.command, exitCode: gate.exitCode },
+});
+
+const ciFacts =
+  (head: string) =>
+  (ci: CiResult): PhaseFacts => ({ outcome: ci.state, detail: ci.conclusion, check: { head } });
+
 /** A spec's branch, or why its tickets cannot be worked. */
 type SpecChoice =
   | { readonly ok: true; readonly spec: Spec | undefined }
@@ -544,7 +658,7 @@ export const runSandcastle = async (options: RunOptions): Promise<{ exitCode: nu
 };
 
 const runLocked = async (
-  { mode, variant, tracker, sandboxes, preflight, runLog }: RunOptions,
+  { mode, variant, tracker, sandboxes, preflight, runLog, now = () => new Date() }: RunOptions,
   limits: RunLimits,
   print: (line: string) => void,
 ): Promise<{ exitCode: number }> => {
@@ -679,6 +793,50 @@ const runLocked = async (
     return { title: suggestion.title, body: `${body.trim()}\n\n${suggestion.body}` };
   };
 
+  // Every phase's record: its timing, what its agent used, how it ended. The
+  // records of each issue also feed its run summary.
+  const phasesOf = new Map<number, PhaseRecord[]>();
+  const outcomeOf = new Map<number, { outcome: string; detail: string }>();
+  const finishPhase = async (start: PhaseStart, startedAt: Date, facts: PhaseFacts) => {
+    const endedAt = now();
+    const call = facts.call;
+    const record: PhaseRecord = {
+      ...start,
+      ...facts.check,
+      kind: 'phase',
+      model: call?.model ?? null,
+      effort: call?.effort ?? null,
+      startedAt: startedAt.toISOString(),
+      endedAt: endedAt.toISOString(),
+      durationMs: endedAt.getTime() - startedAt.getTime(),
+      iterations: call?.tokens.length ?? 0,
+      tokens: call?.tokens ?? [],
+      completionSignal: call?.completionSignal ?? null,
+      outcome: facts.outcome,
+      detail: facts.detail,
+    };
+    phasesOf.set(start.issue, [...(phasesOf.get(start.issue) ?? []), record]);
+    await runLog.append(record);
+  };
+  // Runs one phase and writes its record. A port that throws is recorded as an
+  // `error` phase, and the error goes on to the caller.
+  const phase = async <T>(
+    start: PhaseStart,
+    work: () => Promise<T>,
+    facts: (value: T) => PhaseFacts,
+  ): Promise<T> => {
+    const startedAt = now();
+    let value: T;
+    try {
+      value = await work();
+    } catch (error) {
+      await finishPhase(start, startedAt, { outcome: 'error', detail: reasonOf(error) });
+      throw error;
+    }
+    await finishPhase(start, startedAt, facts(value));
+    return value;
+  };
+
   // Implement, then review and gate until the gate passes or the implementer's
   // iterations run out. Undefined when the branch has no commits. Every
   // implementer iteration, and every follow-up, is pushed as it ends. A ticket
@@ -691,6 +849,11 @@ const runLocked = async (
     const cap = limits.implementerIterations;
     const standalone = spec === undefined;
     const sandbox = await sandboxes.open(branch, spec?.branch ?? BASE_BRANCH);
+    const own = {
+      issue: issue.number,
+      branch,
+      ...(spec === undefined ? {} : { specBranch: spec.branch }),
+    };
     let prOpened = false;
     // The commits so far go to GitHub. A standalone issue's first push also
     // opens its draft PR, unless one is open already: one PR per issue.
@@ -707,29 +870,31 @@ const runLocked = async (
       let iterations = 0;
       let completed = false;
       while (!completed && iterations < cap) {
-        completed = (await sandbox.implementIteration(task)).completed;
+        const call = await phase(
+          { ...own, phase: 'implementer', decision: null },
+          () => sandbox.implementIteration(task),
+          implementerFacts,
+        );
+        completed = call.completionSignal !== undefined;
         iterations++;
         await pushProgress();
       }
       if (!(await sandbox.hasWork())) return undefined;
       for (let pass = 1; ; pass++) {
-        await sandbox.review(task);
-        const gate = await sandbox.runGate();
-        const { command, exitCode, durationMs, passed } = gate;
+        await phase(
+          { ...own, phase: 'reviewer', decision: null },
+          () => sandbox.review(task),
+          (call) => agentFacts(call),
+        );
+        const gate = await phase(
+          { ...own, phase: 'gate', pass, decision: null, implementerIterations: iterations },
+          () => sandbox.runGate(),
+          gateFacts,
+        );
+        const { exitCode, passed } = gate;
         print(
           `  gate #${issue.number} pass ${pass}: ${passed ? 'passed' : `failed (exit ${exitCode})`}, ${iterations}/${cap} implementer iterations`,
         );
-        await runLog.append({
-          kind: 'gate',
-          issue: issue.number,
-          branch,
-          pass,
-          passed,
-          command,
-          exitCode,
-          durationMs,
-          implementerIterations: iterations,
-        });
         if (!passed) {
           if (iterations >= cap) {
             return {
@@ -739,7 +904,19 @@ const runLocked = async (
               prOpened,
             };
           }
-          iterations += (await sandbox.followUp(task, gate)).iterations;
+          const resumed = await phase(
+            {
+              ...own,
+              phase: 'implementer',
+              decision: {
+                action: 'resume',
+                reason: `the gate failed (exit ${exitCode}): the implementer resumes its session`,
+              },
+            },
+            () => sandbox.followUp(task, gate),
+            implementerFacts,
+          );
+          iterations += resumed.tokens.length;
           await pushProgress();
           continue;
         }
@@ -749,22 +926,28 @@ const runLocked = async (
         // The gate passed on this head: push it, then CI checks the pushed head.
         await pushProgress();
         const head = await sandboxes.commitOf(branch);
-        const ci = await tracker.ciGate(head);
+        const ci = await phase(
+          { ...own, phase: 'ci', pass, decision: null, implementerIterations: iterations },
+          () => tracker.ciGate(head),
+          ciFacts(head),
+        );
         print(
           `  ci #${issue.number} pass ${pass}: ${ci.state} (${ci.conclusion})${ci.url ? ` ${ci.url}` : ''}`,
         );
-        await runLog.append({
-          kind: 'ci',
-          issue: issue.number,
-          branch,
-          head,
-          pass,
-          state: ci.state,
-          conclusion: ci.conclusion,
-          implementerIterations: iterations,
-        });
         if (ci.state === 'red' && iterations < cap) {
-          iterations += (await sandbox.followUpCi(task, ci)).iterations;
+          const resumed = await phase(
+            {
+              ...own,
+              phase: 'implementer',
+              decision: {
+                action: 'resume',
+                reason: `CI / Gate is red (${ci.conclusion}): the implementer resumes its session`,
+              },
+            },
+            () => sandbox.followUpCi(task, ci),
+            implementerFacts,
+          );
+          iterations += resumed.tokens.length;
           await pushProgress();
           continue;
         }
@@ -776,8 +959,19 @@ const runLocked = async (
             prOpened,
           };
         }
-        const body = await sandbox.writePrBody(task, gate, ci);
-        return { gate, body, draftReason: undefined, prOpened };
+        const written = await phase(
+          {
+            ...own,
+            phase: 'pr-writer',
+            decision: {
+              action: 'hand-over',
+              reason: 'the gate and CI passed: the PR writer writes the body',
+            },
+          },
+          () => sandbox.writePrBody(task, gate, ci),
+          (written) => agentFacts(written.call),
+        );
+        return { gate, body: written.body, draftReason: undefined, prOpened };
       }
     } finally {
       await sandbox.close();
@@ -789,37 +983,59 @@ const runLocked = async (
   // spec branch's commit once the gate passes.
   const mergeAfterGate = async (task: MergeTask): Promise<string> => {
     const merger = await sandboxes.openSpec(task.specBranch);
+    const own = { issue: task.issue, branch: task.ticketBranch, specBranch: task.specBranch };
     try {
       const cap = limits.mergerIterations;
-      let iterations = (await merger.merge(task, cap)).iterations;
-      if (!(await sandboxes.isMerged(task.ticketBranch, task.specBranch))) {
-        throw new Error(`the merger did not merge ${task.ticketBranch} into ${task.specBranch}`);
-      }
+      const merge = await phase(
+        {
+          ...own,
+          phase: 'merger',
+          decision: {
+            action: 'hand-over',
+            reason: "the ticket's gate passed: the merger merges it into the spec branch",
+          },
+        },
+        async () => {
+          const call = await merger.merge(task, cap);
+          if (!(await sandboxes.isMerged(task.ticketBranch, task.specBranch))) {
+            throw new Error(
+              `the merger did not merge ${task.ticketBranch} into ${task.specBranch}`,
+            );
+          }
+          return call;
+        },
+        (call) => agentFacts(call),
+      );
+      let iterations = merge.tokens.length;
       for (let pass = 1; ; pass++) {
-        const gate = await merger.runGate();
-        const { command, exitCode, durationMs, passed } = gate;
+        const gate = await phase(
+          { ...own, phase: 'merge-gate', pass, decision: null, mergerIterations: iterations },
+          () => merger.runGate(),
+          gateFacts,
+        );
+        const { exitCode, passed } = gate;
         print(
           `  merge #${task.issue} pass ${pass}: ${passed ? 'passed' : `failed (exit ${exitCode})`}, ${iterations}/${cap} merger iterations`,
         );
-        await runLog.append({
-          kind: 'merge-gate',
-          issue: task.issue,
-          specBranch: task.specBranch,
-          ticketBranch: task.ticketBranch,
-          pass,
-          passed,
-          command,
-          exitCode,
-          durationMs,
-          mergerIterations: iterations,
-        });
         if (passed) return await sandboxes.commitOf(task.specBranch);
         if (iterations >= cap) {
           throw new Error(
             `the after-merge gate still failed (exit ${exitCode}) at the merger's cap of ${cap} iterations`,
           );
         }
-        iterations += (await merger.followUp(task, gate)).iterations;
+        const resumed = await phase(
+          {
+            ...own,
+            phase: 'merger',
+            decision: {
+              action: 'resume',
+              reason: `the after-merge gate failed (exit ${exitCode}): the merger resumes its session`,
+            },
+          },
+          () => merger.followUp(task, gate),
+          (call) => agentFacts(call),
+        );
+        iterations += resumed.tokens.length;
       }
     } finally {
       await merger.close();
@@ -994,6 +1210,7 @@ const runLocked = async (
       print(
         `  ${ok ? '✓' : '✗'} #${issue.number} (${branch}): ${outcome} ${detail}${gatePassed === false ? ' (gate failed)' : ''}`,
       );
+      outcomeOf.set(issue.number, { outcome, detail });
       await runLog.append({
         kind: 'outcome',
         issue: issue.number,
@@ -1028,6 +1245,36 @@ const runLocked = async (
       await record(published.outcome, published.detail, worked.gate.passed);
     } catch (error) {
       await record('failed', `publish failed: ${String(error)}`);
+    }
+  }
+
+  // One summary comment per PR the run touched: a standalone issue's PR, or the
+  // spec PR its tickets belong to. Each PR is read once, so a PR that is not open
+  // gets none.
+  const touched = new Map<string, number[]>();
+  for (const { issue, branch, spec } of selected) {
+    const prBranch = spec?.branch ?? branch;
+    touched.set(prBranch, [...(touched.get(prBranch) ?? []), issue.number]);
+  }
+  for (const [prBranch, numbers] of touched) {
+    const issues: SummarizedIssue[] = numbers.map((number) => ({
+      number,
+      outcome: outcomeOf.get(number)?.outcome ?? 'not-run',
+      detail: outcomeOf.get(number)?.detail ?? '',
+      phases: phasesOf.get(number) ?? [],
+    }));
+    let pr = prBranch;
+    try {
+      const url = await tracker.openPrFor(prBranch);
+      if (url === undefined) continue;
+      pr = url;
+      await tracker.commentPr(url, runSummary(issues));
+      print(`  summary posted on ${url}`);
+      await runLog.append({ kind: 'pr-summary', pr: url, action: 'posted', detail: url });
+    } catch (error) {
+      failed++;
+      print(`  ✗ ${pr}: could not post the run summary: ${reasonOf(error)}`);
+      await runLog.append({ kind: 'pr-summary', pr, action: 'failed', detail: reasonOf(error) });
     }
   }
 

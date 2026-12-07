@@ -8,10 +8,12 @@ import { describe, it } from 'node:test';
 import { decidePrTitle } from '../.github/scripts/ci-policy.mjs';
 import {
   runSandcastle,
+  type AgentCall,
   type CiResult,
   type GateResult,
   type IssueSandbox,
   type MergerSandbox,
+  type PhaseRecord,
   type Preflight,
   type RunLock,
   type RunMode,
@@ -69,6 +71,7 @@ const fakeTracker = (
   const closed: { number: number; comment: string }[] = [];
   const checked: string[] = [];
   const bodies: { url: string; body: string }[] = [];
+  const comments: { url: string; body: string }[] = [];
   const ciRuns: Record<string, number> = {};
   // A PR opened in this run is open for the rest of it, as on GitHub.
   const urlOf = (index: number) => `https://github.test/pull/${index + 1}`;
@@ -115,11 +118,23 @@ const fakeTracker = (
     updatePrBody: async (url, body) => {
       bodies.push({ url, body });
     },
+    commentPr: async (url, body) => {
+      comments.push({ url, body });
+    },
   };
-  return { tracker, prs, ready, closed, checked, bodies };
+  return { tracker, prs, ready, closed, checked, bodies, comments };
 };
 
 const GATE_COMMAND = 'turbo run type-check lint test --affected';
+
+// What one fake agent iteration reports: fixed tokens, under a model named for its role.
+const TOKENS = { input: 100, cacheRead: 2000, cacheWrite: 300, output: 50 };
+const agentCall = (role: string, completed = false, iterations = 1): AgentCall => ({
+  model: `fake-${role}`,
+  effort: 'default',
+  tokens: Array.from({ length: iterations }, () => TOKENS),
+  completionSignal: completed ? '<promise>COMPLETE</promise>' : undefined,
+});
 
 const gateResult = (passed: boolean): GateResult => ({
   passed,
@@ -207,21 +222,22 @@ const fakeSandboxes = ({
           if (stopAfter[branch] !== undefined && iterations > stopAfter[branch]) {
             throw new Error('run stopped');
           }
-          return { completed: iterations >= implementerIterations };
+          return agentCall('implementer', iterations >= implementerIterations);
         },
         followUp: async (_task, gate) => {
           made[branch] = (made[branch] ?? 0) + 1;
           log.push(`follow-up:${gate.output}`);
-          return { iterations: 1 };
+          return agentCall('implementer');
         },
         followUpCi: async (_task, ci) => {
           made[branch] = (made[branch] ?? 0) + 1;
           log.push(`follow-up-ci:${ci.summary}`);
-          return { iterations: 1 };
+          return agentCall('implementer');
         },
         hasWork: async () => !empty.includes(branch) && iterations > 0,
         review: async () => {
           log.push('review');
+          return agentCall('reviewer');
         },
         runGate: async () => {
           log.push('gate');
@@ -229,7 +245,10 @@ const fakeSandboxes = ({
         },
         writePrBody: async (task, gate, ci) => {
           log.push('pr-body');
-          return `## Summary\n\nWork for #${task.issue}.\n\n## Evidence\n\n${gate.command}: ${gate.passed ? 'passed' : 'failed'}\n\nCI / Gate: ${ci.conclusion} ${ci.url}`;
+          return {
+            body: `## Summary\n\nWork for #${task.issue}.\n\n## Evidence\n\n${gate.command}: ${gate.passed ? 'passed' : 'failed'}\n\nCI / Gate: ${ci.conclusion} ${ci.url}`,
+            call: agentCall('pr-writer'),
+          };
         },
         close: async () => {
           open--;
@@ -259,11 +278,11 @@ const fakeSandboxes = ({
             merged.add(task.ticketBranch);
             commits[specBranch] = `merge-commit-of-${task.issue}`;
           }
-          return { iterations: 1 };
+          return agentCall('merger');
         },
         followUp: async (task) => {
           specLog.push(`merge-follow-up:${task.ticketBranch}`);
-          return { iterations: 1 };
+          return agentCall('merger');
         },
         runGate: async () => {
           specLog.push(`after-merge:${ticket}`);
@@ -338,18 +357,17 @@ const run = async ({
   print?: (line: string) => void;
 }) => runSandcastle({ mode, variant, tracker, sandboxes, preflight, runLog, limits, lock, print });
 
-const gateRecords = (records: RunRecord[]) =>
+const phaseRecords = (records: RunRecord[], phase?: PhaseRecord['phase']): PhaseRecord[] =>
   records.flatMap((record) =>
-    record.kind === 'gate'
-      ? [
-          {
-            pass: record.pass,
-            passed: record.passed,
-            implementerIterations: record.implementerIterations,
-          },
-        ]
-      : [],
+    record.kind === 'phase' && (phase === undefined || record.phase === phase) ? [record] : [],
   );
+
+const gateRecords = (records: RunRecord[]) =>
+  phaseRecords(records, 'gate').map((record) => ({
+    pass: record.pass,
+    passed: record.outcome === 'passed',
+    implementerIterations: record.implementerIterations,
+  }));
 
 describe('the frontier', () => {
   it('runs every eligible issue, in issue-number order, with no model choosing them', async () => {
@@ -690,7 +708,7 @@ describe('publishing', () => {
       ready[0]?.body ?? '',
       /BEGIN_COMMIT_OVERRIDE\nfeat: add dispatch button\nEND_COMMIT_OVERRIDE/,
     );
-    assert.deepEqual(records.at(-1), {
+    assert.deepEqual(outcomeRecords(records).at(-1), {
       kind: 'outcome',
       issue: 60,
       branch: 'feat/60-sandcastle',
@@ -711,7 +729,7 @@ describe('publishing', () => {
 
     assert.deepEqual(pushed, ['feat/61-sandcastle']);
     assert.deepEqual(prs, []);
-    assert.deepEqual(records.at(-1), {
+    assert.deepEqual(outcomeRecords(records).at(-1), {
       kind: 'outcome',
       issue: 61,
       branch: 'feat/61-sandcastle',
@@ -808,7 +826,7 @@ describe('pushing progress', () => {
     assert.equal(prs.length, 1);
     assert.equal(prs[0]?.draft, true);
     assert.equal(ready.length, 0);
-    assert.deepEqual(records.at(-1), {
+    assert.deepEqual(outcomeRecords(records).at(-1), {
       kind: 'outcome',
       issue: 91,
       branch: 'feat/91-sandcastle',
@@ -884,7 +902,7 @@ describe('pushing progress', () => {
     assert.equal(events['feat/94-sandcastle']?.includes('open-draft'), false);
     assert.deepEqual(ready, [{ url: 'https://github.test/pull/98', body: ready[0]?.body ?? '' }]);
     assert.match(ready[0]?.body ?? '', /^## Summary/);
-    assert.deepEqual(records.at(-1), {
+    assert.deepEqual(outcomeRecords(records).at(-1), {
       kind: 'outcome',
       issue: 94,
       branch: 'feat/94-sandcastle',
@@ -917,17 +935,27 @@ describe('the gate', () => {
       'ready',
     ]);
     assert.deepEqual(
-      records.filter((record) => record.kind === 'gate'),
+      phaseRecords(records, 'gate').map(
+        ({ kind, issue, branch, pass, outcome, command, exitCode, implementerIterations }) => ({
+          kind,
+          issue,
+          branch,
+          pass,
+          outcome,
+          command,
+          exitCode,
+          implementerIterations,
+        }),
+      ),
       [
         {
-          kind: 'gate',
+          kind: 'phase',
           issue: 70,
           branch: 'feat/70-sandcastle',
           pass: 1,
-          passed: true,
+          outcome: 'passed',
           command: GATE_COMMAND,
           exitCode: 0,
-          durationMs: 1000,
           implementerIterations: 1,
         },
       ],
@@ -1005,7 +1033,7 @@ describe('the gate', () => {
     assert.equal(ran.includes('pr-body'), false);
     assert.deepEqual(ready, []);
     assert.equal(prs[0]?.draft, true);
-    assert.deepEqual(records.at(-1), {
+    assert.deepEqual(outcomeRecords(records).at(-1), {
       kind: 'outcome',
       issue: 73,
       branch: 'feat/73-sandcastle',
@@ -1040,17 +1068,11 @@ describe('the gate', () => {
 });
 
 const ciRecords = (records: RunRecord[]) =>
-  records.flatMap((record) =>
-    record.kind === 'ci'
-      ? [
-          {
-            pass: record.pass,
-            state: record.state,
-            implementerIterations: record.implementerIterations,
-          },
-        ]
-      : [],
-  );
+  phaseRecords(records, 'ci').map((record) => ({
+    pass: record.pass,
+    state: record.outcome,
+    implementerIterations: record.implementerIterations,
+  }));
 
 describe('the CI check', () => {
   it("sends red CI back to the implementer's session, then reviews, gates and checks CI again, and marks the PR ready once CI is green", async () => {
@@ -1114,7 +1136,7 @@ describe('the CI check', () => {
     ]);
     assert.deepEqual(ready, []);
     assert.equal(prs[0]?.draft, true);
-    assert.deepEqual(records.at(-1), {
+    assert.deepEqual(outcomeRecords(records).at(-1), {
       kind: 'outcome',
       issue: 111,
       branch: 'feat/111-sandcastle',
@@ -1143,7 +1165,7 @@ describe('the CI check', () => {
     });
     assert.deepEqual(gateRun.checked, []);
     assert.deepEqual(gateRun.ready, []);
-    assert.deepEqual(gateLog.records.at(-1), {
+    assert.deepEqual(outcomeRecords(gateLog.records).at(-1), {
       kind: 'outcome',
       issue: 112,
       branch: 'feat/112-sandcastle',
@@ -1175,7 +1197,7 @@ describe('the CI check', () => {
       'ci:unknown',
     ]);
     assert.deepEqual(ciRun.ready, []);
-    assert.deepEqual(ciLog.records.at(-1), {
+    assert.deepEqual(outcomeRecords(ciLog.records).at(-1), {
       kind: 'outcome',
       issue: 113,
       branch: 'feat/113-sandcastle',
@@ -1314,11 +1336,11 @@ const outcomeRecords = (records: RunRecord[]) =>
   records.filter((record) => record.kind === 'outcome');
 
 const mergeGateRecords = (records: RunRecord[]) =>
-  records.flatMap((record) =>
-    record.kind === 'merge-gate'
-      ? [{ pass: record.pass, passed: record.passed, ticket: record.ticketBranch }]
-      : [],
-  );
+  phaseRecords(records, 'merge-gate').map((record) => ({
+    pass: record.pass,
+    passed: record.outcome === 'passed',
+    ticket: record.branch,
+  }));
 
 describe('spec tickets', () => {
   it('creates and pushes the spec branch from origin/develop, and forks each ticket branch from it', async () => {
@@ -1414,7 +1436,7 @@ describe('spec tickets', () => {
       'reset:feat/100-sandcastle',
     ]);
     assert.deepEqual(closed, []);
-    assert.deepEqual(records.at(-1), {
+    assert.deepEqual(outcomeRecords(records).at(-1), {
       kind: 'outcome',
       issue: 101,
       branch: 'feat/101-sandcastle',
@@ -1440,7 +1462,7 @@ describe('spec tickets', () => {
       'reset:feat/100-sandcastle',
     ]);
     assert.deepEqual(closed, []);
-    assert.deepEqual(records.at(-1), {
+    assert.deepEqual(outcomeRecords(records).at(-1), {
       kind: 'outcome',
       issue: 101,
       branch: 'feat/101-sandcastle',
@@ -1462,7 +1484,7 @@ describe('spec tickets', () => {
     assert.equal(result.exitCode, 1);
     assert.deepEqual(specLog, []);
     assert.deepEqual(closed, []);
-    assert.deepEqual(records.at(-1), {
+    assert.deepEqual(outcomeRecords(records).at(-1), {
       kind: 'outcome',
       issue: 101,
       branch: 'feat/101-sandcastle',
@@ -1767,5 +1789,161 @@ describe('the run lock', () => {
       run({ tracker, sandboxes: fakeSandboxes().sandboxes, lock, preflight: broken }),
     );
     assert.equal(released, 3);
+  });
+});
+
+describe('run records and summaries', () => {
+  it('writes one phase record per phase, with its model, effort, timing, tokens and outcome', async () => {
+    const { tracker } = fakeTracker([issue(80)]);
+    const { sandboxes } = fakeSandboxes();
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    const phases = phaseRecords(records);
+    assert.deepEqual(
+      phases.map((phase) => phase.phase),
+      ['implementer', 'reviewer', 'gate', 'ci', 'pr-writer'],
+    );
+    const [implementer, reviewer, gate, ci, writer] = phases;
+    assert.equal(implementer?.model, 'fake-implementer');
+    assert.equal(implementer?.effort, 'default');
+    assert.equal(implementer?.iterations, 1);
+    assert.deepEqual(implementer?.tokens, [TOKENS]);
+    assert.equal(implementer?.completionSignal, '<promise>COMPLETE</promise>');
+    assert.equal(implementer?.decision, null);
+    assert.equal(implementer?.outcome, 'done');
+    assert.equal(reviewer?.model, 'fake-reviewer');
+    assert.equal(gate?.model, null);
+    assert.equal(gate?.outcome, 'passed');
+    assert.equal(gate?.command, GATE_COMMAND);
+    assert.equal(ci?.outcome, 'green');
+    assert.equal(ci?.detail, 'success');
+    assert.match(ci?.head ?? '', /^feat\/80-sandcastle@/);
+    assert.deepEqual(writer?.decision, {
+      action: 'hand-over',
+      reason: 'the gate and CI passed: the PR writer writes the body',
+    });
+    for (const phase of phases) {
+      assert.equal(phase.issue, 80);
+      assert.equal(phase.branch, 'feat/80-sandcastle');
+      assert.ok(Date.parse(phase.endedAt) >= Date.parse(phase.startedAt));
+      assert.equal(phase.durationMs, Date.parse(phase.endedAt) - Date.parse(phase.startedAt));
+    }
+  });
+
+  it('records a resume with its reason, and an agent that throws as an error phase', async () => {
+    const resumed = fakeTracker([issue(81)]);
+    const first = fakeSandboxes({ gates: { 'feat/81-sandcastle': [false, true] } });
+    const firstLog = memoryRunLog();
+
+    await run({ tracker: resumed.tracker, sandboxes: first.sandboxes, runLog: firstLog.runLog });
+
+    assert.deepEqual(
+      phaseRecords(firstLog.records, 'implementer').map((phase) => phase.decision),
+      [
+        null,
+        {
+          action: 'resume',
+          reason: 'the gate failed (exit 1): the implementer resumes its session',
+        },
+      ],
+    );
+
+    const thrown = fakeTracker([issue(82)]);
+    const second = fakeSandboxes({ failing: ['feat/82-sandcastle'] });
+    const secondLog = memoryRunLog();
+
+    const result = await run({
+      tracker: thrown.tracker,
+      sandboxes: second.sandboxes,
+      runLog: secondLog.runLog,
+    });
+
+    assert.equal(result.exitCode, 1);
+    const [implementer] = phaseRecords(secondLog.records);
+    assert.equal(implementer?.outcome, 'error');
+    assert.equal(implementer?.detail, 'agent exited with code 1');
+    assert.equal(implementer?.model, null);
+    assert.equal(implementer?.iterations, 0);
+  });
+
+  it('posts one summary comment on a standalone PR, with its phases, outcome, duration and tokens', async () => {
+    const { tracker, comments } = fakeTracker([issue(83)]);
+    const { sandboxes } = fakeSandboxes();
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.equal(comments.length, 1);
+    assert.equal(comments[0]?.url, 'https://github.test/pull/1');
+    const body = comments[0]?.body ?? '';
+    assert.match(body, /^Sandcastle run summary/);
+    assert.match(body, /- #83: opened-pr/);
+    assert.match(
+      body,
+      /\| #83 \| implementer \| fake-implementer \(default\) \| done \| \d+m \d+s \| 100 \/ 2,000 \/ 300 \/ 50 \| — \|/,
+    );
+    assert.match(body, /\| #83 \| gate 1 \| — \| passed \(exit 0\) \|/);
+    assert.match(body, /\| #83 \| pr-writer \|.*hand-over: the gate and CI passed/);
+    // Three agent calls of TOKENS each; the checks use none.
+    assert.match(body, /Total: \d+m \d+s, tokens 300 \/ 6,000 \/ 900 \/ 150\./);
+    assert.deepEqual(
+      records.filter((record) => record.kind === 'pr-summary'),
+      [
+        {
+          kind: 'pr-summary',
+          pr: 'https://github.test/pull/1',
+          action: 'posted',
+          detail: 'https://github.test/pull/1',
+        },
+      ],
+    );
+  });
+
+  it("summarises a spec's tickets in one comment on the spec PR, with each ticket's merge phases", async () => {
+    const { tracker, comments } = fakeTracker(specAndTickets());
+    const { sandboxes } = fakeSandboxes();
+
+    await run({ tracker, sandboxes });
+
+    assert.equal(comments.length, 1);
+    assert.equal(comments[0]?.url, 'https://github.test/pull/1');
+    const body = comments[0]?.body ?? '';
+    assert.match(body, /- #101: merged \(feat\/100-sandcastle at merge-commit-of-101\)/);
+    assert.match(body, /- #102: merged \(feat\/100-sandcastle at merge-commit-of-102\)/);
+    assert.match(body, /\| #101 \| merger \| fake-merger \(default\) \| done \|/);
+    assert.match(body, /\| #102 \| merge-gate 1 \| — \| passed \(exit 0\) \|/);
+  });
+
+  it('a failed summary post fails the run, and is logged with the reason', async () => {
+    const { tracker } = fakeTracker([issue(84)]);
+    const failing: Tracker = {
+      ...tracker,
+      commentPr: async () => {
+        throw new Error('gh: 403 Forbidden');
+      },
+    };
+    const { sandboxes } = fakeSandboxes();
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker: failing, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(records.at(-1), {
+      kind: 'pr-summary',
+      pr: 'https://github.test/pull/1',
+      action: 'failed',
+      detail: 'gh: 403 Forbidden',
+    });
+  });
+
+  it('posts no summary where the run opened no PR', async () => {
+    const { tracker, comments } = fakeTracker([issue(85)]);
+    const { sandboxes } = fakeSandboxes({ empty: ['feat/85-sandcastle'] });
+
+    await run({ tracker, sandboxes });
+
+    assert.deepEqual(comments, []);
   });
 });

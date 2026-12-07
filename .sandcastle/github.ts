@@ -226,6 +226,11 @@ export const githubTracker = (host: Host): Tracker => ({
     await host.run('gh', ['pr', 'edit', url, '--body-file', writeBodyFile(body)]);
   },
 
+  // The comment is a file, as the body is: it is never interpolated into a command.
+  commentPr: async (url, body) => {
+    await host.run('gh', ['pr', 'comment', url, '--body-file', writeBodyFile(body)]);
+  },
+
   // A ready PR is left ready; only its body changes.
   markReady: async (url, body) => {
     await host.run('gh', ['pr', 'edit', url, '--body-file', writeBodyFile(body)]);

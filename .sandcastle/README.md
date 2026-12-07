@@ -32,7 +32,7 @@ Before any sandbox starts, a run checks the following on the host (`preflight.ts
 
 - **Claude token.** `CLAUDE_CODE_OAUTH_TOKEN`, or `ANTHROPIC_API_KEY`, is set and not empty. Sandcastle drops an empty key from the sandbox, so an empty value falls back to the host's environment, as it does.
 - **Host GitHub credential.** `gh auth token` returns one, and `gh` can reach this repository with write access. Write access covers pushing, opening and editing PRs, and editing labels and comments. The check reads the repository's `permissions` object, which for a fine-grained token reflects the account's access to the repository, not each token scope.
-- **Agents' GitHub token.** `GH_TOKEN` is set, and it can read issues and PRs.
+- **Agents' GitHub token.** `GH_TOKEN` is set, and it can read issues and PRs. The agents only read: every write is made on the host, so the token needs read-only permissions (`.env.example` lists them, Actions included for a CI fix's logs).
 - **Colima VM.** The `default` profile is running with at least the CPUs and memory the run needs: 6 CPUs and 12 GiB by default, which is two sandboxes' caps plus headroom. A smaller VM fails with the resize command above.
 - **Sandbox image.** The image exists and its digest label matches `.sandcastle/Dockerfile`. A missing or stale image fails with `pnpm sandcastle:image`.
 
@@ -68,6 +68,31 @@ A spec is an issue with sub-issues. It is never picked. Its tickets are: each op
 - **Spec PR.** After the first ticket merges, the host opens one draft PR from the spec branch to `develop`, titled by the PR-title policy, with a body that starts `Closes #<spec-id>` and lists the spec's tickets with their state. Each later merge rewrites that list. A re-run finds the open PR and updates it, so it never opens a second one.
 
 Tickets of one spec merge one at a time. A run with `SANDCASTLE_VARIANT` skips spec tickets, because a variant opens a PR and a ticket has none.
+
+## Run records and summaries
+
+Every phase writes one record to `.sandcastle/logs/run-<time>.jsonl`, whether it is an agent call or a check. A phase record holds:
+
+- **What ran.** The issue, the phase (`implementer`, `reviewer`, `gate`, `ci`, `pr-writer`, `merger`, `merge-gate`), the issue's branch and, for a ticket, its spec branch. A gate, CI check or after-merge gate also holds its pass number.
+- **Model and effort.** The model and the effort the call ran with; both are `null` for a check, which runs no model.
+- **Time.** The start, the end and the duration.
+- **Agent use.** The iterations the call ran, the completion signal it emitted, and the token use of each iteration: input, cache read, cache write and output.
+- **Decisions.** A `resume` (a failed gate or CI check goes back to the implementer's or merger's session) or a `hand-over` (the PR writer, or the merger, takes the branch on), each with its reason.
+- **Outcome.** How the phase ended, with its detail: the gate's exit code, CI's conclusion, or the error that stopped it.
+
+Skips, selections, per-issue outcomes and the spec PR writes are records of their own. Each agent's stream of text and tool calls is also logged: a file per call under `.sandcastle/logs/`, and an `agent-event` record for each text and tool call in the run log.
+
+**Summary comment.** Each run posts one comment on each PR it touched: a standalone issue's PR, or a spec's PR for its tickets. It lists each issue's outcome, then a row per phase with its model, outcome, duration, tokens and decision, and the run's total. A failed post fails the run, and its record is `pr-summary` with the reason. The comments replace the implementer's comments on the issue, which it no longer writes.
+
+## Models
+
+Each role's model and effort are set in one place, `agents.ts`. The implementer's can be switched for one run, as the comparison arm, without a code change:
+
+```bash
+SANDCASTLE_IMPLEMENTER_MODEL=claude-sonnet-5-5 SANDCASTLE_IMPLEMENTER_EFFORT=high pnpm sandcastle
+```
+
+Both are optional. An empty value counts as unset, and an invalid one stops the run before it starts. The model and effort of every phase are in its record, and the run's first line names the implementer's.
 
 ## When something is stuck
 
