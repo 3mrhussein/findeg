@@ -335,6 +335,11 @@ export interface Sandboxes {
   openSpec(branch: string): Promise<MergerSandbox>;
   /** True when every commit of `branch` is in `into`. */
   isMerged(branch: string, into: string): Promise<boolean>;
+  /**
+   * The oldest merge commit on `into` that brings in `branch`'s head, or undefined
+   * when no merge commit does (a fast-forward, or a branch never merged).
+   */
+  mergeCommitOf(branch: string, into: string): Promise<string | undefined>;
   /** The commit `branch` points at. */
   commitOf(branch: string): Promise<string>;
   /** The commit origin's `branch` points at, or undefined when origin has no such branch. */
@@ -1602,6 +1607,56 @@ const runLocked = async (
     };
   };
 
+  // A ticket whose branch is already on its spec branch: an earlier run merged it,
+  // and its close failed. No agent runs. It is closed at the merge commit that
+  // brought it in (the spec's head when that cannot be told), its branch is deleted,
+  // and its spec's PR and finish follow as after a merge.
+  const reconcileTicket = async (
+    { issue, branch }: Selected,
+    spec: Spec,
+  ): Promise<MergeOutcome> => {
+    mergedSpecs.add(spec.number);
+    const commit =
+      (await sandboxes.mergeCommitOf(branch, spec.branch)) ??
+      (await sandboxes.commitOf(spec.branch));
+    try {
+      await tracker.closeIssue(issue.number, `Merged into ${spec.branch} at ${commit}.`);
+    } catch (error) {
+      return {
+        merged: false,
+        reason: `${branch} is already on ${spec.branch}, but closing the issue failed: ${reasonOf(error)}`,
+      };
+    }
+    const specPr = await publishSpec(spec);
+    const finished = specPr && (await finishIfLast(spec));
+    try {
+      await sandboxes.deleteBranch(branch);
+    } catch (error) {
+      print(`  could not delete ${branch}: ${reasonOf(error)}`);
+    }
+    return { merged: true, commit, specPr, ...(finished ? { specFinished: spec } : {}) };
+  };
+  // Finishes a spec once all its tickets are closed, under a merger opened for it.
+  // False when a ticket is still open, or nothing was finished; a merger that cannot
+  // open leaves the spec to a later run.
+  const finishIfLast = async (spec: Spec): Promise<boolean> => {
+    if (phaseErrors > 0) return false;
+    const subs = await tracker.subIssues(spec.number);
+    if (!subs.every((ticket) => ticket.state === 'CLOSED')) return false;
+    let merger: MergerSandbox;
+    try {
+      merger = await sandboxes.openSpec(spec.branch);
+    } catch (error) {
+      print(`  ✗ spec #${spec.number}: could not open ${spec.branch}: ${reasonOf(error)}`);
+      return false;
+    }
+    try {
+      return await finishSpec(merger, spec, 0);
+    } finally {
+      await merger.close();
+    }
+  };
+
   // A spec's draft PR, from its branch to develop: opened by its first merged
   // ticket, and its body (`Closes #<spec>` and the ticket list, with each
   // ticket's state) rewritten after every later merge. One PR per spec: an open
@@ -1928,7 +1983,16 @@ const runLocked = async (
       );
     }
 
-    const settled = await settleEach(cycleSelected, limits.parallelSandboxes, work);
+    // A ticket whose branch is on its spec branch already is reconciled below, not worked.
+    const reconciled = new Set<number>();
+    for (const { issue, branch, spec, continuing } of picked) {
+      if (spec !== undefined && continuing && (await sandboxes.isMerged(branch, spec.branch))) {
+        reconciled.add(issue.number);
+      }
+    }
+    const settled = await settleEach(cycleSelected, limits.parallelSandboxes, (selection) =>
+      reconciled.has(selection.issue.number) ? Promise.resolve(undefined) : work(selection),
+    );
 
     // Publishing is sequential, in issue order, so every run writes the same way,
     // and each spec's tickets merge one at a time.
@@ -1958,6 +2022,24 @@ const runLocked = async (
           ...(gatePassed === undefined ? {} : { gatePassed }),
         });
       };
+      // A merge's outcome, recorded the same way for a ticket merged now and one reconciled.
+      const recordMerge = async (merge: MergeOutcome, into: Spec, gatePassed?: boolean) => {
+        if (merge.merged) {
+          await record('merged', `${into.branch} at ${merge.commit}`, gatePassed);
+          if (!merge.specPr) failed++;
+          if (merge.specFinished !== undefined) finishedByMerge.push(merge.specFinished);
+        } else {
+          await record(
+            interrupted(issue.number) ? 'interrupted' : 'failed',
+            merge.reason,
+            gatePassed,
+          );
+        }
+      };
+      if (spec !== undefined && reconciled.has(issue.number)) {
+        await recordMerge(await reconcileTicket(selection, spec), spec);
+        continue;
+      }
       if (settledIssue?.status !== 'fulfilled') {
         await record(
           interrupted(issue.number) ? 'interrupted' : 'failed',
@@ -1972,18 +2054,7 @@ const runLocked = async (
       const worked = settledIssue.value;
       const { gate } = worked;
       if (spec !== undefined) {
-        const merge = await mergeTicket(selection, spec, gate);
-        if (merge.merged) {
-          await record('merged', `${spec.branch} at ${merge.commit}`, gate.passed);
-          if (!merge.specPr) failed++;
-          if (merge.specFinished !== undefined) finishedByMerge.push(merge.specFinished);
-        } else {
-          await record(
-            interrupted(issue.number) ? 'interrupted' : 'failed',
-            merge.reason,
-            gate.passed,
-          );
-        }
+        await recordMerge(await mergeTicket(selection, spec, gate), spec, gate.passed);
         continue;
       }
       try {
