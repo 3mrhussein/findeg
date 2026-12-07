@@ -555,7 +555,8 @@ export const sandcastleSandboxes = (
 
   // The merger's sandbox: on the spec branch, where each ticket branch is merged
   // in and where the spec is finished. Its session is the merger's latest run, so
-  // a failed after-merge gate, spec gate or CI check resumes it.
+  // a failed after-merge gate, spec gate or CI check resumes it. A finish with no
+  // merge in this sandbox has no session yet: its first spec follow-up starts one.
   const mergerSandbox = (sandbox: WorktreeSandbox, specBranch: string): MergerSandbox => {
     let merger: sandcastle.SandboxRunResult | undefined;
     const resumeMerger = async (
@@ -568,6 +569,21 @@ export const sandcastleSandboxes = (
       }
       merger = await merger.resume(prompt, {
         name,
+        logging: agentLogging(runLog, 'merger', issue),
+      });
+      return callOf(agents.merger, merger);
+    };
+    const followUpOrStart = async (
+      issue: number,
+      prompt: string,
+      name: string,
+    ): Promise<AgentCall> => {
+      if (merger !== undefined) return resumeMerger(issue, prompt, name);
+      merger = await sandbox.run({
+        name,
+        maxIterations: 1,
+        agent: providers.merger,
+        prompt,
         logging: agentLogging(runLog, 'merger', issue),
       });
       return callOf(agents.merger, merger);
@@ -593,13 +609,17 @@ export const sandcastleSandboxes = (
         resumeMerger(task.issue, mergeFixPrompt(task, gate), 'merger (after-merge gate follow-up)'),
       runGate: () => runGateIn(sandbox, BASE_BRANCH),
       followUpSpec: (spec: SpecTask, gate: GateResult) =>
-        resumeMerger(
+        followUpOrStart(
           spec.number,
           gateFixPrompt(specScope(spec), gate),
           'merger (spec gate follow-up)',
         ),
       followUpSpecCi: (spec: SpecTask, ci: CiResult) =>
-        resumeMerger(spec.number, ciFixPrompt(specScope(spec), ci), 'merger (spec CI follow-up)'),
+        followUpOrStart(
+          spec.number,
+          ciFixPrompt(specScope(spec), ci),
+          'merger (spec CI follow-up)',
+        ),
       writeSpecPrBody: (
         spec: SpecTask,
         gate: GateResult,

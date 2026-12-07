@@ -336,9 +336,25 @@ const fakeSandboxes = ({
       let ticket = '';
       const gateRuns: Record<string, number> = {};
       let specGateRuns = 0;
+      // The merger's session: a merge starts it. A resume with no session throws, as the
+      // real sandbox does. A spec follow-up with no session starts a new one instead.
+      let session = false;
+      const resume = (step: string): AgentCall => {
+        if (!session) throw new Error(`The merger's session for ${specBranch} cannot be resumed.`);
+        specLog.push(step);
+        return agentCall('merger');
+      };
+      const resumeOrStart = (step: string): AgentCall => {
+        if (!session) {
+          session = true;
+          specLog.push(`merger-session:${specBranch}`);
+        }
+        return resume(step);
+      };
       const merger: MergerSandbox = {
         merge: async (task) => {
           ticket = task.ticketBranch;
+          session = true;
           specLog.push(`merge:${task.ticketBranch}`);
           if (!mergeFailing.includes(task.ticketBranch)) {
             merged.add(task.ticketBranch);
@@ -346,10 +362,7 @@ const fakeSandboxes = ({
           }
           return agentCall('merger');
         },
-        followUp: async (task) => {
-          specLog.push(`merge-follow-up:${task.ticketBranch}`);
-          return agentCall('merger');
-        },
+        followUp: async (task) => resume(`merge-follow-up:${task.ticketBranch}`),
         // One gate port for both gates: the orchestrator names the phase, not the port.
         // A gate right after a merge (or its follow-up) is the after-merge gate; any
         // other gate runs once every ticket is merged, so it is the spec gate.
@@ -368,14 +381,10 @@ const fakeSandboxes = ({
           const runs = specGateRuns++;
           return gateResult(results[Math.min(runs, results.length - 1)] ?? true);
         },
-        followUpSpec: async (spec, gate) => {
-          specLog.push(`spec-follow-up:${spec.branch}:${gate.exitCode}`);
-          return agentCall('merger');
-        },
-        followUpSpecCi: async (spec, ci) => {
-          specLog.push(`spec-follow-up-ci:${spec.branch}:${ci.state}`);
-          return agentCall('merger');
-        },
+        followUpSpec: async (spec, gate) =>
+          resumeOrStart(`spec-follow-up:${spec.branch}:${gate.exitCode}`),
+        followUpSpecCi: async (spec, ci) =>
+          resumeOrStart(`spec-follow-up-ci:${spec.branch}:${ci.state}`),
         writeSpecPrBody: async (spec, gate, ci, tickets) => {
           specLog.push('spec-pr-body');
           if (headMoves.includes(specBranch)) commits[specBranch] = `${specBranch}@moved-after-ci`;
@@ -2408,6 +2417,75 @@ describe('finishing a spec in any run', () => {
       finishRecords(records).map((record) => record.action),
       ['ready'],
     );
+  });
+
+  it("a later-run finish whose spec gate fails once starts the merger's session with the fix, passes on the next gate, and marks the PR ready", async () => {
+    const specLog: string[] = [];
+    const { tracker, ready } = fakeTracker(
+      allClosed({ closingPrs: [specPr(true)] }),
+      { [SPEC_BRANCH]: DRAFT_URL },
+      {},
+      specLog,
+      {},
+      CLOSED_EARLIER,
+    );
+    const { sandboxes, ran } = fakeSandboxes({
+      remote: [SPEC_BRANCH],
+      specLog,
+      specGates: { [SPEC_BRANCH]: [false, true] },
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(ran, []);
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      [DRAFT_URL],
+    );
+    assert.deepEqual(
+      specLog.filter((step) => step.startsWith('spec-') || step.startsWith('merger-session')),
+      [
+        'spec-gate:feat/100-sandcastle',
+        `merger-session:${SPEC_BRANCH}`,
+        'spec-follow-up:feat/100-sandcastle:1',
+        'spec-gate:feat/100-sandcastle',
+        'spec-pr-body',
+      ],
+    );
+    assert.deepEqual(
+      finishRecords(records).map((record) => record.action),
+      ['ready'],
+    );
+  });
+
+  it("a later-run finish whose CI is red starts the merger's session with the fix, pushes it, and marks the PR ready once CI is green", async () => {
+    const specLog: string[] = [];
+    const { tracker, ready } = fakeTracker(
+      allClosed({ closingPrs: [specPr(true)] }),
+      { [SPEC_BRANCH]: DRAFT_URL },
+      {},
+      specLog,
+      { [SPEC_BRANCH]: ['red', 'green'] },
+      CLOSED_EARLIER,
+    );
+    const { sandboxes } = fakeSandboxes({ remote: [SPEC_BRANCH], specLog });
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      [DRAFT_URL],
+    );
+    const followUp = specLog.indexOf(`spec-follow-up-ci:${SPEC_BRANCH}:red`);
+    assert.ok(followUp > 0);
+    assert.equal(specLog[followUp - 1], `merger-session:${SPEC_BRANCH}`);
+    assert.deepEqual(specLog.slice(followUp + 1, followUp + 3), [
+      'push:feat/100-sandcastle',
+      'spec-gate:feat/100-sandcastle',
+    ]);
   });
 
   it('a frontier run does not run a spec whose PR is ready for review again, and says why', async () => {
