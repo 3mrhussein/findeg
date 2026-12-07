@@ -1,56 +1,94 @@
 // The Sandboxes port on Sandcastle and the host's git. Prompts and models live
 // here, behind the port; the orchestrator only says which role runs when.
 
-import { mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import * as sandcastle from '@ai-hero/sandcastle';
+import type { LoggingOption } from '@ai-hero/sandcastle';
 import { defaultImageName, docker } from '@ai-hero/sandcastle/sandboxes/docker';
 import { CACHE_HOST, HARDENING_RUN_ARGS, PNPM_STORE_SANDBOX, prepareGolden } from './golden.ts';
 import { fetchForRun } from './fetch.ts';
+import { CI_CHECK } from './github.ts';
 import type { Host } from './host.ts';
 import { retryOnce } from './retry.ts';
+import { DEFAULT_AGENTS, type AgentSetting, type AgentSettings } from './agents.ts';
 import {
   BASE_BRANCH,
+  type AgentCall,
+  type CiResult,
   type GateResult,
   type IssueSandbox,
   type MergeTask,
   type MergerSandbox,
+  type PhaseName,
+  type PreviousWork,
+  type RunLog,
   type Sandboxes,
+  type SpecTask,
+  type SpecTicket,
   type Task,
+  type TokenUsage,
+  type WrittenBody,
 } from './orchestrator.ts';
 
-// Every agent call is capped in turns and in estimated spend: runaway guards,
-// not accounting. Both apply per `claude --print` call (each iteration and each
-// follow-up). The spend is Claude Code's list-price estimate, whose behaviour
-// under a subscription login is unverified.
-interface AgentLimits {
-  readonly maxTurns: number;
-  readonly maxBudgetUsd: number;
-}
+// Each role's agent: its model, effort and runaway guards come from agents.ts.
+// The guards apply per `claude --print` call (each iteration and each follow-up).
+const agentProvider = (setting: AgentSetting) =>
+  sandcastle.claudeCode(setting.model, {
+    ...(setting.effort === undefined ? {} : { effort: setting.effort }),
+    maxTurns: setting.maxTurns,
+    maxBudgetUsd: setting.maxBudgetUsd,
+  });
 
-const agent = (
-  model: string,
-  limits: AgentLimits,
-  options: Omit<sandcastle.ClaudeCodeOptions, keyof AgentLimits> = {},
-) => sandcastle.claudeCode(model, { ...options, ...limits });
+// The agent's stream goes to a log file per call, beside Sandcastle's own logs.
+// Its text and tool calls also go to the run log, cut to this many characters.
+const AGENT_LOG_DIR = resolve('.sandcastle', 'logs');
+const STREAM_DETAIL_CHARS = 500;
 
-// Default agent for each role. Change models, effort and limits here, not at
-// the call sites below.
-const AGENTS = {
-  // Sees one issue title and answers one word: the cheapest model will do.
-  // One turn: it needs no tool.
-  typeClassifier: agent('claude-haiku-5-5', { maxTurns: 1, maxBudgetUsd: 0.05 }),
-  // Implementers run many iterations; a fast, cheap model keeps cost down.
-  implementer: agent('claude-haiku-5-5', { maxTurns: 150, maxBudgetUsd: 5 }),
-  // Reviewers read one diff each and are the quality gate for Haiku's work.
-  reviewer: agent('claude-sonnet-5-5', { maxTurns: 80, maxBudgetUsd: 5 }, { effort: 'high' }),
-  // The merger merges one reviewed ticket into its spec branch and resolves any
-  // conflict, which takes judgment across two branches' intent.
-  merger: agent('claude-sonnet-5-5', { maxTurns: 80, maxBudgetUsd: 3 }, { effort: 'high' }),
-  // The PR writer summarises one reviewed branch and the gate's result. It
-  // runs no checks, so it needs few turns.
-  prWriter: agent('claude-sonnet-5-5', { maxTurns: 30, maxBudgetUsd: 1 }),
+// What one call's stream is logged as: a file for the call, and the run log's
+// `agent-event` records for each text and tool call.
+const agentLogging = (runLog: RunLog, phase: PhaseName, issue: number): LoggingOption => {
+  mkdirSync(AGENT_LOG_DIR, { recursive: true });
+  const stamp = new Date().toISOString().replaceAll(':', '-');
+  const path = join(
+    AGENT_LOG_DIR,
+    `${phase}-${issue}-${stamp}-${randomBytes(3).toString('hex')}.log`,
+  );
+  return {
+    type: 'file',
+    path,
+    onAgentStreamEvent: (event) => {
+      if (event.type === 'raw') return;
+      const detail = event.type === 'text' ? event.message : `${event.name} ${event.formattedArgs}`;
+      void runLog.append({
+        kind: 'agent-event',
+        issue,
+        phase,
+        iteration: event.iteration,
+        event: event.type === 'text' ? 'text' : 'toolCall',
+        detail: detail.slice(0, STREAM_DETAIL_CHARS),
+      });
+    },
+  };
 };
+
+const usageOf = (use: sandcastle.IterationUsage): TokenUsage => ({
+  input: use.inputTokens,
+  cacheRead: use.cacheReadInputTokens,
+  cacheWrite: use.cacheCreationInputTokens,
+  output: use.outputTokens,
+});
+
+// What one agent call did, from its run result.
+const callOf = (setting: AgentSetting, result: sandcastle.SandboxRunResult): AgentCall => ({
+  model: setting.model,
+  effort: setting.effort ?? 'default',
+  tokens: result.iterations.map((iteration) =>
+    iteration.usage === undefined ? null : usageOf(iteration.usage),
+  ),
+  completionSignal: result.completionSignal,
+});
 
 /** Each sandbox's CPU and memory cap, and the build tools' share of it. */
 export interface SandboxResources {
@@ -161,16 +199,108 @@ const fillPrompt = (template: string, values: Readonly<Record<string, string>>):
 // The follow-ups for a failed gate, filled in here rather than by Sandcastle:
 // a resumed session's prompt is inline and takes no prompt arguments.
 const GATE_FIX_PROMPT = readFileSync('./.sandcastle/gate-fix-prompt.md', 'utf8');
+const CI_FIX_PROMPT = readFileSync('./.sandcastle/ci-fix-prompt.md', 'utf8');
 const MERGE_FIX_PROMPT = readFileSync('./.sandcastle/merge-fix-prompt.md', 'utf8');
 
-const gateFixPrompt = (task: Task, gate: GateResult): string =>
-  fillPrompt(GATE_FIX_PROMPT, {
-    TASK_ID: String(task.issue),
-    BRANCH: task.branch,
+// A continuing branch's context, as the implementer's prompt argument. The checklist
+// and the commits are GitHub's and git's text, so they go through promptSafe and are
+// cut to their end, which holds the latest.
+const PREVIOUS_CHECKLIST_CHARS = 4000;
+const previousWorkText = (previous: PreviousWork | undefined): string => {
+  if (previous === undefined) {
+    return 'No earlier run has worked on this branch: start it from its base.';
+  }
+  return [
+    'An earlier run worked on this branch and was interrupted before it finished. Continue from its commits: do not start over, and do not open another branch or PR.',
+    '',
+    "The PR's checklist, as it stood when this run started (for a ticket, the spec PR's list of tickets):",
+    '',
+    previous.checklist.trim()
+      ? promptSafe(tail(previous.checklist.trim(), PREVIOUS_CHECKLIST_CHARS))
+      : '(no PR body yet)',
+    '',
+    'Its commits, newest first:',
+    '',
+    promptSafe(previous.commits.trim()) || '(none)',
+  ].join('\n');
+};
+
+// What a follow-up is for: a ticket's work on its branch, or a spec's on its spec
+// branch, once every ticket is merged. One template per check; the wording that
+// differs is filled in here.
+interface FollowUpScope {
+  readonly spec: boolean;
+  readonly issue: number;
+  readonly branch: string;
+}
+const ticketScope = (task: Task): FollowUpScope => ({
+  spec: false,
+  issue: task.issue,
+  branch: task.branch,
+});
+const specScope = (spec: SpecTask): FollowUpScope => ({
+  spec: true,
+  issue: spec.number,
+  branch: spec.branch,
+});
+
+// The wording both fix prompts take from the scope.
+const scopeArgs = ({ spec, issue, branch }: FollowUpScope): Record<string, string> => ({
+  FIX_ON: spec ? `, on ${branch}` : '',
+  TEST_BASE: spec
+    ? '`TURBO_SCM_BASE` is already `origin/develop` here'
+    : "`TURBO_SCM_BASE` is already set to this sandbox's base",
+  ISSUE: String(issue),
+});
+
+const gateFixPrompt = (scope: FollowUpScope, gate: GateResult): string => {
+  const { spec, issue, branch } = scope;
+  return fillPrompt(GATE_FIX_PROMPT, {
+    ...scopeArgs(scope),
+    HEADING: spec ? 'THE SPEC GATE FAILED' : 'THE GATE FAILED',
+    SITUATION: spec
+      ? `Every ticket of spec #${issue} is merged into branch ${branch}. The harness then ran the gate on ${branch}, against develop, and it failed with exit code ${gate.exitCode}:`
+      : `After the reviewer, the harness ran the gate on branch ${branch} for issue ${issue}, and it failed with exit code ${gate.exitCode}:`,
     GATE_COMMAND: gate.command,
-    GATE_EXIT_CODE: String(gate.exitCode),
     GATE_OUTPUT: factSafe(gate.output),
+    CONTEXT: spec
+      ? "Each ticket's gate passed on its own branch, and the after-merge gate passed after each merge. This failure comes from the whole spec together."
+      : '',
+    AFTER: spec
+      ? 'Do not push. The harness pushes the spec branch, then runs CI and the gate again.'
+      : 'The harness runs the reviewer and the gate again after you.',
   });
+};
+
+const ciFixPrompt = (scope: FollowUpScope, ci: CiResult): string => {
+  const { spec, issue, branch } = scope;
+  return fillPrompt(CI_FIX_PROMPT, {
+    ...scopeArgs(scope),
+    SITUATION: spec
+      ? `Every ticket of spec #${issue} is merged into branch ${branch}, and the gate passed on it. The required check \`${CI_CHECK}\` on the pushed commit of ${branch} did not pass (conclusion: ${factSafe(ci.conclusion)}).`
+      : `After the reviewer and the harness's gate passed on branch ${branch} for issue ${issue}, the required check \`${CI_CHECK}\` on the pushed commit did not pass (conclusion: ${factSafe(ci.conclusion)}).`,
+    CI_URL: factSafe(ci.url ?? '(no link)'),
+    CI_SUMMARY: factSafe(ci.summary) || '(no summary)',
+    AFTER: spec
+      ? 'Do not push. The harness pushes the spec branch, then runs CI and the gate again.'
+      : 'The harness runs the reviewer, the gate and CI again after you.',
+  });
+};
+
+// The PR writer's body: a gitignored file in the worktree, read by the host as data.
+const PR_BODY_FILE = join('.sandcastle', 'pr-body.md');
+
+// The PR writer's arguments for the gate's and CI's results, shared by a ticket's
+// and a spec's PR body.
+const prBodyArgs = (gate: GateResult, ci: CiResult): Record<string, string> => ({
+  GATE_COMMAND: factSafe(gate.command),
+  GATE_RESULT: `passed (exit code 0) in ${minutesAndSeconds(gate.durationMs)}`,
+  GATE_OUTPUT: factSafe(gate.output) || '(no output)',
+  CI_RESULT: factSafe(
+    `${ci.conclusion} for the required check "${CI_CHECK}"${ci.url ? `, at ${ci.url}` : ''}`,
+  ),
+  PR_BODY_FILE,
+});
 
 const mergeFixPrompt = (task: MergeTask, gate: GateResult): string =>
   fillPrompt(MERGE_FIX_PROMPT, {
@@ -214,6 +344,16 @@ const copyToWorktree: string[] = [];
 // {{placeholder}}) into a prompt.
 const promptSafe = (text: string): string => text.replace(/[`{}]/g, "'");
 
+// The spec PR writer's tickets, one line each, as its prompt argument. Titles are
+// maintainers' text, so they go through promptSafe like every prompt argument.
+const ticketLines = (tickets: readonly SpecTicket[]): string =>
+  tickets
+    .map(
+      (ticket) =>
+        `- #${ticket.number} ${promptSafe(ticket.title)}: ${ticket.mergeCommit ?? 'no merge commit found here'}`,
+    )
+    .join('\n');
+
 /** A worktree sandbox, as Sandcastle creates it. */
 type WorktreeSandbox = Awaited<ReturnType<typeof sandcastle.createSandbox>>;
 
@@ -245,11 +385,25 @@ const runGateIn = async (sandbox: WorktreeSandbox, base: string): Promise<GateRe
   };
 };
 
+/** What the sandboxes need from the run: the resources, the agents' settings and the run log. */
+export interface SandboxOptions {
+  readonly resources?: SandboxResources;
+  readonly agents?: AgentSettings;
+  readonly runLog: RunLog;
+}
+
 export const sandcastleSandboxes = (
   host: Host,
-  resources: SandboxResources = DEFAULT_RESOURCES,
+  { resources = DEFAULT_RESOURCES, agents = DEFAULT_AGENTS, runLog }: SandboxOptions,
 ): Sandboxes => {
   mkdirSync(TURBO_CACHE_HOST, { recursive: true });
+  const providers = {
+    typeClassifier: agentProvider(agents.typeClassifier),
+    implementer: agentProvider(agents.implementer),
+    reviewer: agentProvider(agents.reviewer),
+    merger: agentProvider(agents.merger),
+    prWriter: agentProvider(agents.prWriter),
+  };
   // The golden clone command, set by prepareBase before any sandbox opens.
   let clone: string | undefined;
 
@@ -287,89 +441,143 @@ export const sandcastleSandboxes = (
     );
   };
 
+  // The host's path of the worktree `branch` is checked out in: the sandbox's
+  // files, as the host sees them.
+  const worktreeFile = async (branch: string, file: string): Promise<string> => {
+    const worktree = worktreeOf(await host.run('git', ['worktree', 'list', '--porcelain']), branch);
+    if (worktree === undefined) throw new Error(`No worktree is checked out on ${branch}.`);
+    return join(worktree, file);
+  };
+
+  // The PR writer's body, for a ticket's PR or a spec's: its prompt writes the body to
+  // PR_BODY_FILE in the branch's worktree, and the host reads it as data. A file left
+  // by an earlier run must not stand in for this one's body.
+  const writePrBodyFile = async (
+    sandbox: WorktreeSandbox,
+    branch: string,
+    issue: number,
+    promptFile: string,
+    promptArgs: Readonly<Record<string, string>>,
+  ): Promise<WrittenBody> => {
+    const file = await worktreeFile(branch, PR_BODY_FILE);
+    rmSync(file, { force: true });
+    const result = await sandbox.run({
+      name: 'pr-writer',
+      maxIterations: 1,
+      agent: providers.prWriter,
+      promptFile,
+      promptArgs,
+      logging: agentLogging(runLog, 'pr-writer', issue),
+    });
+    if (!existsSync(file)) throw new Error(`The PR writer wrote no ${PR_BODY_FILE}`);
+    const body = readFileSync(file, 'utf8');
+    if (!body.trim()) throw new Error(`The PR writer's ${PR_BODY_FILE} is empty`);
+    return { body, call: callOf(agents.prWriter, result) };
+  };
+
   const issueSandbox = (sandbox: WorktreeSandbox, branch: string, base: string): IssueSandbox => {
-    // The implementer's latest run: a failed gate resumes its session.
+    // The implementer's latest run: a failed gate or CI check resumes its session.
     let implementer: sandcastle.SandboxRunResult | undefined;
+    const resumeImplementer = async (
+      issue: number,
+      prompt: string,
+      name: string,
+    ): Promise<AgentCall> => {
+      if (implementer?.resume === undefined) {
+        throw new Error(`The implementer's session for ${branch} cannot be resumed.`);
+      }
+      implementer = await implementer.resume(prompt, {
+        name,
+        logging: agentLogging(runLog, 'implementer', issue),
+      });
+      return callOf(agents.implementer, implementer);
+    };
     return {
       // One iteration per call: the orchestrator pushes between iterations.
-      // The completion signal is what stops Sandcastle's own loop, so it is
-      // read here.
+      // The completion signal is what stops Sandcastle's own loop, and it is
+      // reported on the call.
       implementIteration: async (task: Task) => {
         implementer = await sandbox.run({
           name: 'implementer',
           maxIterations: 1,
-          agent: AGENTS.implementer,
+          agent: providers.implementer,
           promptFile: './.sandcastle/implement-prompt.md',
           promptArgs: {
             TASK_ID: String(task.issue),
             ISSUE_TITLE: promptSafe(task.title),
             BRANCH: task.branch,
+            PREVIOUS_WORK: previousWorkText(task.previous),
           },
+          logging: agentLogging(runLog, 'implementer', task.issue),
         });
-        return { completed: implementer.completionSignal !== undefined };
+        return callOf(agents.implementer, implementer);
       },
-      followUp: async (task: Task, gate: GateResult) => {
-        if (implementer?.resume === undefined) {
-          throw new Error(`The implementer's session for ${branch} cannot be resumed.`);
-        }
-        implementer = await implementer.resume(gateFixPrompt(task, gate), {
-          name: 'implementer (gate follow-up)',
-        });
-        return { iterations: implementer.iterations.length };
-      },
+      followUp: async (task: Task, gate: GateResult) =>
+        resumeImplementer(
+          task.issue,
+          gateFixPrompt(ticketScope(task), gate),
+          'implementer (gate follow-up)',
+        ),
+      followUpCi: async (task: Task, ci: CiResult) =>
+        resumeImplementer(
+          task.issue,
+          ciFixPrompt(ticketScope(task), ci),
+          'implementer (CI follow-up)',
+        ),
       hasWork: () => isAheadOf(branch, base),
       review: async (task: Task) => {
-        await sandbox.run({
+        const result = await sandbox.run({
           name: 'reviewer',
           maxIterations: 1,
-          agent: AGENTS.reviewer,
+          agent: providers.reviewer,
           promptFile: './.sandcastle/review-prompt.md',
           promptArgs: { BRANCH: task.branch, BASE: `origin/${base}` },
+          logging: agentLogging(runLog, 'reviewer', task.issue),
         });
+        return callOf(agents.reviewer, result);
       },
       runGate: () => runGateIn(sandbox, base),
-      writePrBody: async (task: Task, gate: GateResult) => {
-        const pr = await sandbox.run({
-          name: 'pr-writer',
-          maxIterations: 1,
-          agent: AGENTS.prWriter,
-          promptFile: './.sandcastle/pr-prompt.md',
-          promptArgs: {
-            TASK_ID: String(task.issue),
-            BRANCH: task.branch,
-            BASE: `origin/${base}`,
-            VARIANT_NOTE: task.variant
-              ? `This is the "${task.variant}" version of #${task.issue}: an independent attempt to compare with any other open PR for the same issue. Say so at the top of the Summary.`
-              : '',
-            GATE_COMMAND: factSafe(gate.command),
-            GATE_RESULT: gate.passed
-              ? `passed (exit code 0) in ${minutesAndSeconds(gate.durationMs)}`
-              : `FAILED (exit code ${gate.exitCode}) in ${minutesAndSeconds(gate.durationMs)}, and the implementer reached its iteration cap`,
-            GATE_OUTPUT: factSafe(gate.output) || '(no output)',
-          },
-        });
-        // sandbox.run() has no structured output, so read the last <pr-body>
-        // block from the agent's output.
-        const body = [...pr.stdout.matchAll(/<pr-body>([\s\S]*?)<\/pr-body>/g)].at(-1)?.[1];
-        if (!body?.trim()) throw new Error('PR writer emitted no <pr-body> block');
-        return body;
-      },
+      writePrBody: (task: Task, gate: GateResult, ci: CiResult): Promise<WrittenBody> =>
+        writePrBodyFile(sandbox, branch, task.issue, './.sandcastle/pr-prompt.md', {
+          TASK_ID: String(task.issue),
+          BRANCH: task.branch,
+          BASE: `origin/${base}`,
+          VARIANT_NOTE: task.variant
+            ? `This is the "${task.variant}" version of #${task.issue}: an independent attempt to compare with any other open PR for the same issue. Say so at the top of the Summary.`
+            : '',
+          ...prBodyArgs(gate, ci),
+        }),
       close: async () => {
         await sandbox.close();
       },
     };
   };
 
-  // The merger's sandbox: on the spec branch, where the ticket branch is merged in.
+  // The merger's sandbox: on the spec branch, where each ticket branch is merged
+  // in and where the spec is finished. Its session is the merger's latest run, so
+  // a failed after-merge gate, spec gate or CI check resumes it.
   const mergerSandbox = (sandbox: WorktreeSandbox, specBranch: string): MergerSandbox => {
-    // The merger's latest run: a failed after-merge gate resumes its session.
     let merger: sandcastle.SandboxRunResult | undefined;
+    const resumeMerger = async (
+      issue: number,
+      prompt: string,
+      name: string,
+    ): Promise<AgentCall> => {
+      if (merger?.resume === undefined) {
+        throw new Error(`The merger's session for ${specBranch} cannot be resumed.`);
+      }
+      merger = await merger.resume(prompt, {
+        name,
+        logging: agentLogging(runLog, 'merger', issue),
+      });
+      return callOf(agents.merger, merger);
+    };
     return {
       merge: async (task: MergeTask, maxIterations: number) => {
         merger = await sandbox.run({
           name: 'merger',
           maxIterations,
-          agent: AGENTS.merger,
+          agent: providers.merger,
           promptFile: './.sandcastle/merge-prompt.md',
           promptArgs: {
             TASK_ID: String(task.issue),
@@ -377,19 +585,35 @@ export const sandcastleSandboxes = (
             SPEC_BRANCH: task.specBranch,
             ISSUE_TITLE: promptSafe(task.title),
           },
+          logging: agentLogging(runLog, 'merger', task.issue),
         });
-        return { iterations: merger.iterations.length };
+        return callOf(agents.merger, merger);
       },
-      followUp: async (task: MergeTask, gate: GateResult) => {
-        if (merger?.resume === undefined) {
-          throw new Error(`The merger's session for ${specBranch} cannot be resumed.`);
-        }
-        merger = await merger.resume(mergeFixPrompt(task, gate), {
-          name: 'merger (after-merge gate follow-up)',
-        });
-        return { iterations: merger.iterations.length };
-      },
+      followUp: (task: MergeTask, gate: GateResult) =>
+        resumeMerger(task.issue, mergeFixPrompt(task, gate), 'merger (after-merge gate follow-up)'),
       runGate: () => runGateIn(sandbox, BASE_BRANCH),
+      followUpSpec: (spec: SpecTask, gate: GateResult) =>
+        resumeMerger(
+          spec.number,
+          gateFixPrompt(specScope(spec), gate),
+          'merger (spec gate follow-up)',
+        ),
+      followUpSpecCi: (spec: SpecTask, ci: CiResult) =>
+        resumeMerger(spec.number, ciFixPrompt(specScope(spec), ci), 'merger (spec CI follow-up)'),
+      writeSpecPrBody: (
+        spec: SpecTask,
+        gate: GateResult,
+        ci: CiResult,
+        tickets: readonly SpecTicket[],
+      ): Promise<WrittenBody> =>
+        writePrBodyFile(sandbox, specBranch, spec.number, './.sandcastle/spec-pr-prompt.md', {
+          SPEC: String(spec.number),
+          SPEC_BRANCH: spec.branch,
+          SPEC_TITLE: promptSafe(spec.title),
+          BASE: BASE_BRANCH,
+          TICKETS: ticketLines(tickets),
+          ...prBodyArgs(gate, ci),
+        }),
       close: async () => {
         await sandbox.close();
       },
@@ -401,7 +625,7 @@ export const sandcastleSandboxes = (
       const result = await sandcastle.run({
         sandbox: cappedSandbox(resources),
         name: 'type-classifier',
-        agent: AGENTS.typeClassifier,
+        agent: providers.typeClassifier,
         promptFile: './.sandcastle/classify-prompt.md',
         promptArgs: {
           ISSUE_TITLE: promptSafe(title),
@@ -409,7 +633,7 @@ export const sandcastleSandboxes = (
         },
         output: sandcastle.Output.string({ tag: 'type' }),
       });
-      return result.output;
+      return { answer: result.output, call: callOf(agents.typeClassifier, result) };
     },
 
     // New branches fork from the latest develop, not from the current branch,
@@ -463,6 +687,37 @@ export const sandcastleSandboxes = (
     commitOf: async (branch) => {
       host.assertUnchanged();
       return host.run('git', ['rev-parse', `refs/heads/${branch}`]);
+    },
+
+    // Read from origin itself, so a push that did not land is seen as no head.
+    pushedHead: async (branch) => {
+      host.assertUnchanged();
+      const listed = await host.run('git', [
+        'ls-remote',
+        '--heads',
+        'origin',
+        `refs/heads/${branch}`,
+      ]);
+      const [sha] = listed.trim().split('\t');
+      return sha ? sha : undefined;
+    },
+
+    remoteBranches: async () => {
+      host.assertUnchanged();
+      const listed = await host.run('git', ['ls-remote', '--heads', 'origin']);
+      return listed.split('\n').flatMap((line) => {
+        const ref = line.split('\t')[1] ?? '';
+        return ref.startsWith('refs/heads/') ? [ref.slice('refs/heads/'.length)] : [];
+      });
+    },
+
+    // Read from origin's remote-tracking refs, which prepareBase and ensureSpecBranch
+    // fetched. A branch that is not there reads as no commits.
+    commitsOn: async (branch, base) => {
+      host.assertUnchanged();
+      return host
+        .run('git', ['log', '--format=%h %s', `origin/${base}..origin/${branch}`])
+        .catch(() => '');
     },
 
     resetToOrigin: async (branch) => {

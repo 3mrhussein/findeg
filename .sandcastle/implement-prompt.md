@@ -14,6 +14,8 @@ Only work on the issue specified.
 
 Work on branch {{BRANCH}}. Make commits and run tests.
 
+{{PREVIOUS_WORK}}
+
 # CONTEXT
 
 Here are the last 10 commits:
@@ -62,9 +64,7 @@ Keep it concise.
 
 # THE ISSUE
 
-If the task is not complete, leave a comment on the issue with what was done.
-
-Do not close the issue - this will be done later.
+Do not comment on the issue, and do not close it. The host reports each run on the pull request.
 
 Once complete, output <promise>COMPLETE</promise>.
 
