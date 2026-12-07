@@ -2025,13 +2025,11 @@ const runLocked = async (
   // push, a ticket before its spec's PR) gets its own summary on the issue. Each PR
   // is read once, so a PR that is not open gets none.
   const touched = new Map<string, number[]>();
-  for (const { issue, branch, spec } of allSelected) {
-    const prBranch = spec?.branch ?? branch;
-    touched.set(prBranch, [...(touched.get(prBranch) ?? []), issue.number]);
-  }
-  for (const spec of finishedSpecs) {
-    touched.set(spec.branch, [...(touched.get(spec.branch) ?? []), spec.number]);
-  }
+  const touch = (prBranch: string, number: number): void => {
+    touched.set(prBranch, [...(touched.get(prBranch) ?? []), number]);
+  };
+  for (const { issue, branch, spec } of allSelected) touch(spec?.branch ?? branch, issue.number);
+  for (const spec of finishedSpecs) touch(spec.branch, spec.number);
   // Every summary of this run carries its id, so a run that is on both a PR and an
   // issue is counted once.
   const runId = randomUUID();
