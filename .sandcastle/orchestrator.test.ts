@@ -2748,6 +2748,109 @@ describe('finishing a spec in any run', () => {
       [['failed', 'no worktree for the spec branch']],
     );
   });
+
+  it('summarises a spec a later run finishes, posting one summary on its PR with the finish and its phases', async () => {
+    const { tracker, comments } = fakeTracker(
+      allClosed({ closingPrs: [specPr(true)] }),
+      { [SPEC_BRANCH]: DRAFT_URL },
+      {},
+      [],
+      {},
+      CLOSED_EARLIER,
+    );
+    const { sandboxes } = fakeSandboxes({ remote: [SPEC_BRANCH] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(
+      comments.map((comment) => comment.url),
+      [DRAFT_URL],
+    );
+    const body = comments[0]?.body ?? '';
+    assert.match(body, /- #100: ready \(https:\/\/github\.test\/pull\/50\)/);
+    assert.match(body, /\| #100 \| spec-gate/);
+    assert.match(body, /\| #100 \| pr-writer \|/);
+    assert.deepEqual(
+      records.filter((record) => record.kind === 'pr-summary'),
+      [{ kind: 'pr-summary', pr: DRAFT_URL, action: 'posted', detail: DRAFT_URL }],
+    );
+  });
+
+  it('posts one summary per PR when a run merges a ticket and also finishes another spec, each with its own rows', async () => {
+    const OTHER_URL = 'https://github.test/pull/60';
+    const { tracker, comments } = fakeTracker(
+      [
+        issue(100, { title: 'Spec: a big change', subIssues: { total: 2, completed: 0 } }),
+        issue(101, { parent: { number: 100, state: 'OPEN' } }),
+        issue(102, { parent: { number: 100, state: 'OPEN' }, openBlockers: 1 }),
+        issue(200, {
+          title: 'Spec: another change',
+          subIssues: { total: 1, completed: 1 },
+          closingPrs: [{ number: 60, state: 'OPEN', head: 'feat/200-sandcastle', draft: true }],
+        }),
+        issue(201, { parent: { number: 200, state: 'OPEN' }, state: 'CLOSED' }),
+      ],
+      { 'feat/200-sandcastle': OTHER_URL },
+      {},
+      [],
+      {},
+      { issueComments: { 201: ['Merged into feat/200-sandcastle at 3333333.'] } },
+    );
+    const { sandboxes } = fakeSandboxes({ remote: ['feat/200-sandcastle'] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(
+      comments.map((comment) => comment.url),
+      ['https://github.test/pull/1', OTHER_URL],
+    );
+    const [ticketsPr, otherSpecPr] = comments.map((comment) => comment.body);
+    assert.match(ticketsPr ?? '', /- #101: merged/);
+    assert.doesNotMatch(ticketsPr ?? '', /#200/);
+    assert.match(otherSpecPr ?? '', /- #200: ready \(/);
+    assert.match(otherSpecPr ?? '', /\| #200 \| spec-gate/);
+    assert.doesNotMatch(otherSpecPr ?? '', /#101/);
+    assert.equal(
+      records.filter((record) => record.kind === 'pr-summary' && record.action === 'posted').length,
+      2,
+    );
+  });
+
+  it('counts a later-run finish that leaves its spec PR a draft as a failed run of the spec, and hands it over at the configured number', async () => {
+    const earlierFailure = (id: string) =>
+      runSummary([{ number: 100, outcome: 'failed', detail: 'an earlier failure', phases: [] }], {
+        id,
+      });
+    const { tracker, comments, handed, ready } = fakeTracker(
+      allClosed({ closingPrs: [specPr(true)] }),
+      { [SPEC_BRANCH]: DRAFT_URL },
+      {},
+      [],
+      {},
+      {
+        ...CLOSED_EARLIER,
+        comments: { [DRAFT_URL]: [earlierFailure('earlier-a'), earlierFailure('earlier-b')] },
+      },
+    );
+    const { sandboxes } = fakeSandboxes({
+      remote: [SPEC_BRANCH],
+      specGates: { [SPEC_BRANCH]: [false] },
+    });
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.match(comments.at(-1)?.body ?? '', /- #100: draft \(its spec gate failed \(exit 1\)\)/);
+    assert.deepEqual(
+      handed.map((hand) => hand.number),
+      [100],
+    );
+  });
 });
 
 describe('the run lock', () => {

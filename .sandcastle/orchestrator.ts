@@ -1639,14 +1639,17 @@ const runLocked = async (
   };
 
   // A spec's finish, as the run log records it: marked ready, left a draft, or failed.
-  const logFinish = (spec: Spec, action: 'ready' | 'draft' | 'failed', detail: string) =>
-    runLog.append({
+  // It is also the spec's outcome in this run's summary, as an issue's is.
+  const logFinish = (spec: Spec, action: 'ready' | 'draft' | 'failed', detail: string) => {
+    outcomeOf.set(spec.number, { outcome: action, detail });
+    return runLog.append({
       kind: 'spec-finish',
       spec: spec.number,
       branch: spec.branch,
       action,
       detail,
     });
+  };
 
   // Finishes a spec once every one of its tickets is closed, from the merger that
   // merged the last one, or from the merger a later run opens for it. The spec gate
@@ -1813,7 +1816,8 @@ const runLocked = async (
   // The specs this run finishes, after its cycles: a frontier run reads the open
   // specs, a manual run the ones it names. A spec a merge in this run finished is
   // left alone, and no spec is finished once an agent error has stopped the run.
-  const finishSpecs = async (): Promise<void> => {
+  // Returns the specs it worked on, in order.
+  const finishSpecs = async (): Promise<Spec[]> => {
     let candidates: readonly TrackedIssue[];
     if (mode.kind === 'manual') candidates = namedSpecs;
     else if (variant) candidates = [];
@@ -1828,6 +1832,7 @@ const runLocked = async (
         await skip(candidate.number, `could not be checked: ${reasonOf(error)}`);
       }
     }
+    const worked: Spec[] = [];
     for (const spec of finishable) {
       if (phaseErrors > 0) {
         await skip(spec.number, 'an agent error elsewhere in the run stopped it');
@@ -1835,7 +1840,9 @@ const runLocked = async (
       }
       print(`  finish spec #${spec.number}: ${spec.title} → ${spec.branch}`);
       await finishOne(spec);
+      worked.push(spec);
     }
+    return worked;
   };
 
   // A standalone issue. Its branch was pushed with the gate's head, which CI
@@ -2010,17 +2017,19 @@ const runLocked = async (
     print(`Stopped cycling after ${plural(cycles, 'cycle')}: ${stopReason}.`);
   }
   // Specs whose tickets are all closed, from any earlier run too, are finished last.
-  await finishSpecs();
+  const finishedSpecs = await finishSpecs();
 
   // One summary per PR the run touched: a standalone issue's PR, or the spec PR its
-  // tickets belong to. An issue with no PR yet (a standalone issue before its first
+  // tickets belong to, and the spec PR of each spec finished here, which carries the
+  // spec's own finish. An issue with no PR yet (a standalone issue before its first
   // push, a ticket before its spec's PR) gets its own summary on the issue. Each PR
   // is read once, so a PR that is not open gets none.
   const touched = new Map<string, number[]>();
-  for (const { issue, branch, spec } of allSelected) {
-    const prBranch = spec?.branch ?? branch;
-    touched.set(prBranch, [...(touched.get(prBranch) ?? []), issue.number]);
-  }
+  const touch = (prBranch: string, number: number): void => {
+    touched.set(prBranch, [...(touched.get(prBranch) ?? []), number]);
+  };
+  for (const { issue, branch, spec } of allSelected) touch(spec?.branch ?? branch, issue.number);
+  for (const spec of finishedSpecs) touch(spec.branch, spec.number);
   // Every summary of this run carries its id, so a run that is on both a PR and an
   // issue is counted once.
   const runId = randomUUID();
