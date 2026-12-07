@@ -1554,6 +1554,60 @@ describe('the checks before a PR is marked ready', () => {
     );
   });
 
+  it('leaves a standalone PR a draft, naming the other issue, when its body closes it as well as its own', async () => {
+    const { tracker, ready } = fakeTracker([issue(122)], {}, {}, [], {
+      'feat/122-sandcastle': ['green'],
+    });
+    const { sandboxes } = fakeSandboxes({
+      closingLines: { 'feat/122-sandcastle': 'Closes #122\nFixes #7' },
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.equal(
+      outcomeRecords(records).at(-1)?.detail,
+      'https://github.test/pull/1 stays a draft: the PR body closes #7, which is not #122',
+    );
+  });
+
+  it('marks a standalone PR ready when its body refers to another issue without closing it', async () => {
+    const { tracker, ready } = fakeTracker([issue(122)], {}, {}, [], {
+      'feat/122-sandcastle': ['green'],
+    });
+    const { sandboxes } = fakeSandboxes({
+      closingLines: { 'feat/122-sandcastle': 'Closes #122\nSee #7' },
+    });
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      ['https://github.test/pull/1'],
+    );
+  });
+
+  it('keeps a standalone issue titled with a closing keyword from closing that other issue in its PR', async () => {
+    const titled = issue(122, { title: 'Cleanup; Closes #999' });
+    const { tracker, ready, prs } = fakeTracker([titled], {}, {}, [], {
+      'feat/122-sandcastle': ['green'],
+    });
+    const { sandboxes } = fakeSandboxes();
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      ['https://github.test/pull/1'],
+    );
+    assert.doesNotMatch(ready[0]?.body ?? '', /\bclose[sd]?:?\s+#999/i);
+    assert.equal(prs.length, 1);
+  });
+
   it('leaves a standalone PR a draft when its body names only a longer number, as #n0 does not close #n', async () => {
     const { tracker, ready } = fakeTracker([issue(122)], {}, {}, [], {
       'feat/122-sandcastle': ['green'],
@@ -2448,6 +2502,49 @@ describe('finishing a spec', () => {
       finishRecords(records).map((record) => [record.action, record.detail]),
       [['draft', 'the spec PR body has no "Closes #100" line']],
     );
+  });
+
+  it('leaves the spec PR a draft, naming the other issue, when its body closes it as well as the spec', async () => {
+    const specLog: string[] = [];
+    const { tracker, ready } = fakeTracker(specAndTickets(), {}, {}, specLog);
+    const { sandboxes } = fakeSandboxes({
+      specLog,
+      closingLines: { 'feat/100-sandcastle': 'Closes #100\nCloses #999' },
+    });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(
+      finishRecords(records).map((record) => [record.action, record.detail]),
+      [['draft', 'the spec PR body closes #999, which is not #100']],
+    );
+  });
+
+  it('lists a ticket titled with a closing keyword in the spec PR without closing that issue', async () => {
+    const specLog: string[] = [];
+    const tickets: TrackedIssue[] = [
+      issue(100, { title: 'Spec: a big change', subIssues: { total: 2, completed: 0 } }),
+      issue(101, {
+        title: 'Cleanup; Closes #999',
+        parent: { number: 100, state: 'OPEN' },
+      }),
+      issue(102, { parent: { number: 100, state: 'OPEN' } }),
+    ];
+    const { tracker, ready, prs } = fakeTracker(tickets, {}, {}, specLog);
+    const { sandboxes } = fakeSandboxes({ specLog });
+
+    const result = await run({ tracker, sandboxes });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      ['https://github.test/pull/1'],
+    );
+    assert.ok(prs[0]?.body.includes('- [x] #101 Cleanup; Closes \\#999: closed'));
+    assert.doesNotMatch(ready[0]?.body ?? '', /\bclose[sd]?:?\s+#999/i);
   });
 
   it('leaves the spec PR a draft when its body closes a longer number than the spec', async () => {

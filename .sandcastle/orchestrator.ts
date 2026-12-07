@@ -968,10 +968,28 @@ const closedAt = (comments: readonly string[], specBranch: string): string | und
   return undefined;
 };
 
-// Whether a PR body closes issue `number` with a GitHub closing keyword (close, fix or
-// resolve, in any case, as `Closes #n`, `Fixes #n` or `resolves #n`). `#n0` is another issue.
+// A GitHub closing keyword (close, fix or resolve, in any case), with its optional colon, and
+// an optional `owner/repo` before the `#`.
+const CLOSING_PREFIX = String.raw`\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:[\w.-]+\/[\w.-]+)?`;
+
+// The issues a PR body's closing keywords (`Closes #n`, `Fixes #n`, `resolves owner/repo#n`)
+// name, as written.
+const closingReferences = (body: string): string[] =>
+  [...body.matchAll(new RegExp(`${CLOSING_PREFIX}(#\\d+)`, 'gi'))].map((match) => match[1] ?? '');
+
+// Whether a PR body closes issue `number`. `#n0` is another issue.
 const closesIssue = (body: string, number: number): boolean =>
-  new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\\s+#${number}(?!\\d)`, 'i').test(body);
+  closingReferences(body).includes(`#${number}`);
+
+// The first reference a PR body closes other than issue `number`: merging the PR would close
+// that issue too.
+const closesOtherIssue = (body: string, number: number): string | undefined =>
+  closingReferences(body).find((reference) => reference !== `#${number}`);
+
+// Text as a PR body holds it, with each closing keyword's `#` escaped: it renders as written,
+// and GitHub does not read a closing keyword from it. Issue titles, written by anyone, go through this.
+const neutraliseClosingKeywords = (text: string): string =>
+  text.replace(new RegExp(`(${CLOSING_PREFIX})#(\\d+)`, 'gi'), '$1\\#$2');
 
 // What a spec PR's body does not name: each ticket, and its merge commit when its closing
 // comment gives one. A ticket closed another way (by its own PR before the spec branch
@@ -1188,7 +1206,8 @@ const runLocked = async (
     // A variant's title names it, in the commit override too, so CI's title check passes.
     const suggestion = decidePrTitleSuggestion({
       head: branch,
-      issueTitle: variant ? `${issueTitle} (${variant})` : issueTitle,
+      // The title is also the body's commit override, so a closing keyword in it is neutralised.
+      issueTitle: neutraliseClosingKeywords(variant ? `${issueTitle} (${variant})` : issueTitle),
       commitSubject: undefined,
       currentTitle: undefined,
     });
@@ -1464,6 +1483,15 @@ const runLocked = async (
           prOpened,
         };
       }
+      const other = closesOtherIssue(written.body, issue.number);
+      if (other !== undefined) {
+        return {
+          gate,
+          body: undefined,
+          draftReason: `the PR body closes ${other}, which is not #${issue.number}`,
+          prOpened,
+        };
+      }
       return { gate, body: written.body, draftReason: undefined, prOpened };
     } finally {
       await sandbox.close();
@@ -1664,7 +1692,8 @@ const runLocked = async (
   const specPrBody = (spec: Spec, tickets: readonly SubIssue[]): string => {
     const lines = tickets.map((ticket) => {
       const closed = ticket.state === 'CLOSED';
-      return `- [${closed ? 'x' : ' '}] #${ticket.number} ${ticket.title}: ${closed ? 'closed' : 'open'}`;
+      const title = neutraliseClosingKeywords(ticket.title);
+      return `- [${closed ? 'x' : ' '}] #${ticket.number} ${title}: ${closed ? 'closed' : 'open'}`;
     });
     return [`Closes #${spec.number}`, '', '## Tickets', '', ...lines].join('\n');
   };
@@ -1805,6 +1834,13 @@ const runLocked = async (
       // Merging the spec PR would leave the spec open without its closing line.
       if (!closesIssue(written.body, spec.number)) {
         return await stay('draft', `the spec PR body has no "Closes #${spec.number}" line`);
+      }
+      const other = closesOtherIssue(written.body, spec.number);
+      if (other !== undefined) {
+        return await stay(
+          'draft',
+          `the spec PR body closes ${other}, which is not #${spec.number}`,
+        );
       }
       const missing = missingFromSpecBody(written.body, tickets);
       if (missing !== undefined) return await stay('draft', missing);
