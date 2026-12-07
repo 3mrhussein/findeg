@@ -69,6 +69,9 @@ import { decidePrTitleSuggestion } from '../.github/scripts/ci-policy.mjs';
 import { CONVENTIONAL_COMMIT_TYPES as BRANCH_TYPES } from '../.github/scripts/policy/config.mjs';
 import { recordedOutcomes, runSummary, type SummarizedIssue } from './run-summary.ts';
 
+/** A branch type: one of the branch policy's Conventional Commits types. */
+type BranchType = (typeof BRANCH_TYPES)[number];
+
 // ---------------------------------------------------------------------------
 // Ports
 // ---------------------------------------------------------------------------
@@ -242,9 +245,16 @@ export type LockResult =
   | { readonly acquired: true; readonly release: () => void | Promise<void> }
   | { readonly acquired: false; readonly message: string };
 
+/** The type classifier's answer, and the call that gave it. */
+export interface TypeAnswer {
+  /** The model's text: a type wrapped in `<type>` tags, as the classifier prompt asks. */
+  readonly answer: string;
+  readonly call: AgentCall;
+}
+
 export interface Sandboxes {
   /** Asks a model which of `types` an issue's change is, showing it the title only. */
-  classifyType(title: string, types: readonly string[]): Promise<string>;
+  classifyType(title: string, types: readonly string[]): Promise<TypeAnswer>;
   /**
    * Fetches the base branch and the selected issues' branches on the host, once,
    * before any sandbox opens: new branches fork from the base's tip, and a
@@ -370,15 +380,33 @@ export interface MergerSandbox {
 
 /** The phases a run records: an agent's role, or a check the harness runs. */
 export type PhaseName =
-  'implementer' | 'reviewer' | 'pr-writer' | 'merger' | 'gate' | 'ci' | 'merge-gate' | 'spec-gate';
+  | 'implementer'
+  | 'reviewer'
+  | 'pr-writer'
+  | 'merger'
+  | 'gate'
+  | 'ci'
+  | 'merge-gate'
+  | 'spec-gate'
+  | 'type-classifier';
 
 /**
  * How a phase ended. An agent: `done` (it signalled completion, or it has no such
  * signal), `incomplete` (it did not). A gate: `passed` or `failed`. CI: `green`,
- * `red` or `unknown`. Any phase whose port threw: `error`.
+ * `red` or `unknown`. The type classifier: the branch type it chose, or `no-type`
+ * when its answer is none. Any phase whose port threw: `error`.
  */
 export type PhaseOutcome =
-  'done' | 'incomplete' | 'passed' | 'failed' | 'green' | 'red' | 'unknown' | 'error';
+  | 'done'
+  | 'incomplete'
+  | 'passed'
+  | 'failed'
+  | 'green'
+  | 'red'
+  | 'unknown'
+  | 'error'
+  | 'no-type'
+  | BranchType;
 
 /**
  * A phase that continues work another phase started. `resume`: the implementer's
@@ -399,8 +427,11 @@ export interface PhaseRecord {
   /** The issue whose work the phase is part of: for a ticket, the ticket. */
   readonly issue: number;
   readonly phase: PhaseName;
-  /** The issue's own branch: its standalone branch, or its ticket branch. */
-  readonly branch: string;
+  /**
+   * The issue's own branch: its standalone branch, or its ticket branch. Null for
+   * the type classifier, which runs before a branch is chosen.
+   */
+  readonly branch: string | null;
   /** For a spec ticket: the spec branch it is built on and merged into. */
   readonly specBranch?: string;
   /** 1 for the first gate, CI check, after-merge gate or spec gate of the issue in this run, then 2, 3, ... */
@@ -654,10 +685,14 @@ type TypeChoice =
 
 /**
  * A `type:<type>` label with one of the branch policy's types wins; two that
- * disagree skip the issue. Otherwise a model classifies the title alone, and an
- * answer that is not a type skips the issue.
+ * disagree skip the issue. Otherwise `classify` asks a model for the type of the
+ * issue's title alone, and an answer that is not a type skips the issue. A
+ * classifier that throws skips it too, and fails the run.
  */
-const chooseType = async (issue: TrackedIssue, sandboxes: Sandboxes): Promise<TypeChoice> => {
+const chooseType = async (
+  issue: TrackedIssue,
+  classify: (title: string) => Promise<string>,
+): Promise<TypeChoice> => {
   const labelled = [
     ...new Set(
       issue.labels.flatMap((label) => {
@@ -676,7 +711,7 @@ const chooseType = async (issue: TrackedIssue, sandboxes: Sandboxes): Promise<Ty
   if (labelled[0] !== undefined) return { ok: true, type: labelled[0], from: 'label' };
   let answer: string;
   try {
-    answer = (await sandboxes.classifyType(issue.title, BRANCH_TYPES)).trim();
+    answer = (await classify(issue.title)).trim();
   } catch (error) {
     return { ok: false, reason: `the type classifier failed: ${String(error)}`, error: true };
   }
@@ -778,6 +813,20 @@ const unique = <T>(items: readonly T[]): T[] => [...new Set(items)];
 
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+/**
+ * The type classifier's phase facts: its answer's type as the outcome, or
+ * `no-type` with the reason when the answer is not a branch type.
+ */
+const typeFacts = ({ answer, call }: TypeAnswer): PhaseFacts => {
+  const type = answer.trim();
+  if (isBranchType(type)) return { outcome: type, detail: '', call };
+  return {
+    outcome: 'no-type',
+    detail: `answered "${type.slice(0, 40)}", not a branch type`,
+    call,
+  };
+};
 
 /** A phase's record before its port runs: everything but what the port returned. */
 type PhaseStart = Omit<
@@ -930,7 +979,7 @@ const runLocked = async (
     if (onOrigin !== undefined) {
       return { ok: true, spec: { number, title: spec.title, branch: onOrigin } };
     }
-    const type = await chooseType(spec, sandboxes);
+    const type = await chooseType(spec, classifierOf(spec));
     if (!type.ok) {
       return { ok: false, reason: `its spec #${number}: ${type.reason}`, error: type.error };
     }
@@ -1021,7 +1070,7 @@ const runLocked = async (
         await skip(issue.number, reason);
         continue;
       }
-      await selectIssue(issue, () => chooseType(issue, sandboxes));
+      await selectIssue(issue, () => chooseType(issue, classifierOf(issue)));
     }
   };
 
@@ -1087,6 +1136,18 @@ const runLocked = async (
     await finishPhase(start, startedAt, facts(value));
     return value;
   };
+  // The type classifier's call for an issue (or a spec), recorded as its phase. It
+  // runs only where no label or branch gives the type.
+  const classifierOf =
+    (issue: TrackedIssue) =>
+    async (title: string): Promise<string> => {
+      const answer = await phase(
+        { issue: issue.number, phase: 'type-classifier', branch: null, decision: null },
+        () => sandboxes.classifyType(title, BRANCH_TYPES),
+        typeFacts,
+      );
+      return answer.answer;
+    };
 
   // Implement, then review and gate until the gate passes or the implementer's
   // iterations run out. Undefined when the branch has no commits. Every

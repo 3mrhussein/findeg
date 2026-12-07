@@ -109,12 +109,12 @@ SANDCASTLE_FAILED_ATTEMPTS=2 pnpm sandcastle
 
 Every phase writes one record to `.sandcastle/logs/run-<time>.jsonl`, whether it is an agent call or a check. A phase record holds:
 
-- **What ran.** The issue, the phase (`implementer`, `reviewer`, `gate`, `ci`, `pr-writer`, `merger`, `merge-gate`, `spec-gate`), the issue's branch and, for a ticket, its spec branch. A gate, CI check or after-merge gate also holds its pass number.
+- **What ran.** The issue, the phase (`implementer`, `reviewer`, `gate`, `ci`, `pr-writer`, `merger`, `merge-gate`, `spec-gate`, `type-classifier`), the issue's branch and, for a ticket, its spec branch. The type classifier runs before a branch is chosen, so its branch is `null`; it writes a record only when a model chose the type, not when a label or branch gave it. A gate, CI check or after-merge gate also holds its pass number.
 - **Model and effort.** The model and the effort the call ran with; both are `null` for a check, which runs no model.
 - **Time.** The start, the end and the duration.
 - **Agent use.** The iterations the call ran, the completion signal it emitted, and the token use of each iteration: input, cache read, cache write and output.
 - **Decisions.** A `resume` (a failed gate or CI check goes back to the implementer's or merger's session) or a `hand-over` (the PR writer, or the merger, takes the branch on), each with its reason.
-- **Outcome.** How the phase ended, with its detail: the gate's exit code, CI's conclusion, or the error that stopped it.
+- **Outcome.** How the phase ended, with its detail: the gate's exit code, CI's conclusion, or the error that stopped it. The type classifier's outcome is the type it chose, or `no-type` with the answer it gave.
 
 Skips, selections, per-issue outcomes, hand-overs and the spec PR writes are records of their own. Each agent's stream of text and tool calls is also logged: a file per call under `.sandcastle/logs/`, and an `agent-event` record for each text and tool call in the run log.
 
