@@ -80,6 +80,29 @@ SANDCASTLE_CYCLES=3 pnpm sandcastle
 
 A cycle stops the run cycling when it reaches the cap, when no issue is ready (a ticket left open by a failed gate or merge keeps its dependents blocked), or after an agent error: a phase whose agent or check threw. Manual mode (`SANDCASTLE_ISSUES`) works its named issues in one cycle. An invalid value stops the run before it starts. Each cycle's start (`cycle`, with its issues) and the reason cycling stopped (`cycle-stop`) are written to the run log. The run still posts one summary comment on each PR it touched, covering all its cycles.
 
+## Resuming
+
+Re-running Sandcastle after an interruption (a usage limit, an idle or worktree timeout, a crash) continues from what GitHub shows. No label is added for this.
+
+| Work | How GitHub shows it | What the run does |
+| --- | --- | --- |
+| Standalone issue, not started | No Sandcastle branch | Starts from `develop` |
+| Standalone issue, in progress | Its branch has a draft PR | Continues on that branch |
+| Standalone issue, done | Its PR is ready for review | Skips it |
+| Spec ticket, in progress | Open, with its branch pushed | Continues on that branch |
+| Spec ticket, done | Closed | Skips it |
+| Spec, done | Its PR is ready for review (every ticket is closed) | Skips it |
+| Handed to a human | `ready-for-human`, with a comment | Off the frontier |
+
+- **Other PRs.** An open PR that closes an issue keeps it off the frontier, except the issue's own Sandcastle draft.
+- **Continuing.** A continued branch's type is read from the branch, not from the label. Its agent session is new, and it is given the PR's checklist (a ticket's is its spec PR's ticket list) and the branch's commits, newest first. Pushed commits are kept, and the existing PR is updated, never duplicated.
+- **Errors.** After an agent error, the run launches no new sandbox and starts no later phase. A phase already running finishes. Every branch and draft PR stays in place, and the run exits 1. The affected issues are `interrupted` in the run log and the summary, which does not count them as failed runs.
+- **Hand-over.** A frontier run counts each issue's failed runs from the run summaries on its PR: an outcome of `failed` or `draft`. At `SANDCASTLE_FAILED_ATTEMPTS` (default 3) the run that makes the last failure replaces `ready-for-agent` with `ready-for-human`, and posts a comment that gives the last failure and the run log's path. A ticket is counted on its spec's PR. An issue that failed before its first push has no PR, so it is not counted, and a ticket whose spec PR does not exist yet (before the spec's first merge) is not either.
+
+```bash
+SANDCASTLE_FAILED_ATTEMPTS=2 pnpm sandcastle
+```
+
 ## Run records and summaries
 
 Every phase writes one record to `.sandcastle/logs/run-<time>.jsonl`, whether it is an agent call or a check. A phase record holds:
@@ -91,7 +114,7 @@ Every phase writes one record to `.sandcastle/logs/run-<time>.jsonl`, whether it
 - **Decisions.** A `resume` (a failed gate or CI check goes back to the implementer's or merger's session) or a `hand-over` (the PR writer, or the merger, takes the branch on), each with its reason.
 - **Outcome.** How the phase ended, with its detail: the gate's exit code, CI's conclusion, or the error that stopped it.
 
-Skips, selections, per-issue outcomes and the spec PR writes are records of their own. Each agent's stream of text and tool calls is also logged: a file per call under `.sandcastle/logs/`, and an `agent-event` record for each text and tool call in the run log.
+Skips, selections, per-issue outcomes, hand-overs and the spec PR writes are records of their own. Each agent's stream of text and tool calls is also logged: a file per call under `.sandcastle/logs/`, and an `agent-event` record for each text and tool call in the run log.
 
 **Summary comment.** Each run posts one comment on each PR it touched: a standalone issue's PR, or a spec's PR for its tickets. It lists each issue's outcome, then a row per phase with its model, outcome, duration, tokens and decision, and the run's total. A failed post fails the run, and its record is `pr-summary` with the reason. The comments replace the implementer's comments on the issue, which it no longer writes.
 

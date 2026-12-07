@@ -20,13 +20,14 @@ import type {
 const ISSUE_FACTS = `fragment facts on Issue {
   number
   title
+  state
   labels(first: 50) { nodes { name } }
   authorAssociation
   author { login __typename }
   issueDependenciesSummary { blockedBy }
   subIssuesSummary { total completed }
   assignees { totalCount }
-  closedByPullRequestsReferences(first: 20) { nodes { number state headRefName } }
+  closedByPullRequestsReferences(first: 20) { nodes { number state headRefName isDraft } }
   parent { number state }
 }`;
 
@@ -56,6 +57,7 @@ const SUB_ISSUES = `query($owner: String!, $name: String!, $number: Int!) {
 interface IssueNode {
   number: number;
   title: string;
+  state: TrackedIssue['state'];
   labels: { nodes: { name: string }[] };
   authorAssociation: string;
   author: { login: string; __typename: string } | null;
@@ -63,7 +65,7 @@ interface IssueNode {
   subIssuesSummary: { total: number; completed: number };
   assignees: { totalCount: number };
   closedByPullRequestsReferences: {
-    nodes: { number: number; state: ClosingPr['state']; headRefName: string }[];
+    nodes: { number: number; state: ClosingPr['state']; headRefName: string; isDraft: boolean }[];
   };
   parent: { number: number; state: ParentIssue['state'] } | null;
 }
@@ -71,6 +73,7 @@ interface IssueNode {
 const toTrackedIssue = (node: IssueNode): TrackedIssue => ({
   number: node.number,
   title: node.title,
+  state: node.state,
   labels: node.labels.nodes.map((label) => label.name),
   author: node.author && {
     login: node.author.login,
@@ -84,6 +87,7 @@ const toTrackedIssue = (node: IssueNode): TrackedIssue => ({
     number: pr.number,
     state: pr.state,
     head: pr.headRefName,
+    draft: pr.isDraft,
   })),
   parent: node.parent ? { number: node.parent.number, state: node.parent.state } : null,
 });
@@ -229,6 +233,43 @@ export const githubTracker = (host: Host): Tracker => ({
   // The comment is a file, as the body is: it is never interpolated into a command.
   commentPr: async (url, body) => {
     await host.run('gh', ['pr', 'comment', url, '--body-file', writeBodyFile(body)]);
+  },
+
+  prBody: async (url) => host.run('gh', ['pr', 'view', url, '--json', 'body', '--jq', '.body']),
+
+  // The comments' bodies, oldest first, as a JSON array so no line break splits one.
+  prComments: async (url) => {
+    const out = await host.run('gh', [
+      'pr',
+      'view',
+      url,
+      '--json',
+      'comments',
+      '--jq',
+      '[.comments[].body]',
+    ]);
+    return JSON.parse(out) as string[];
+  },
+
+  // The comment is posted first, so the reason is on the issue before the label
+  // takes it off the frontier. Both are arguments, never part of a shell command.
+  handOver: async (number, comment) => {
+    await host.run('gh', [
+      'issue',
+      'comment',
+      String(number),
+      '--body-file',
+      writeBodyFile(comment),
+    ]);
+    await host.run('gh', [
+      'issue',
+      'edit',
+      String(number),
+      '--remove-label',
+      'ready-for-agent',
+      '--add-label',
+      'ready-for-human',
+    ]);
   },
 
   // A ready PR is left ready; only its body changes.

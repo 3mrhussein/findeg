@@ -21,6 +21,7 @@ import {
   type MergeTask,
   type MergerSandbox,
   type PhaseName,
+  type PreviousWork,
   type RunLog,
   type Sandboxes,
   type SpecTask,
@@ -201,6 +202,29 @@ const CI_FIX_PROMPT = readFileSync('./.sandcastle/ci-fix-prompt.md', 'utf8');
 const MERGE_FIX_PROMPT = readFileSync('./.sandcastle/merge-fix-prompt.md', 'utf8');
 const SPEC_GATE_FIX_PROMPT = readFileSync('./.sandcastle/spec-gate-fix-prompt.md', 'utf8');
 const SPEC_CI_FIX_PROMPT = readFileSync('./.sandcastle/spec-ci-fix-prompt.md', 'utf8');
+
+// A continuing branch's context, as the implementer's prompt argument. The checklist
+// and the commits are GitHub's and git's text, so they go through promptSafe and are
+// cut to their end, which holds the latest.
+const PREVIOUS_CHECKLIST_CHARS = 4000;
+const previousWorkText = (previous: PreviousWork | undefined): string => {
+  if (previous === undefined) {
+    return 'No earlier run has worked on this branch: start it from its base.';
+  }
+  return [
+    'An earlier run worked on this branch and was interrupted before it finished. Continue from its commits: do not start over, and do not open another branch or PR.',
+    '',
+    "The PR's checklist, as it stood when this run started (for a ticket, the spec PR's list of tickets):",
+    '',
+    previous.checklist.trim()
+      ? promptSafe(tail(previous.checklist.trim(), PREVIOUS_CHECKLIST_CHARS))
+      : '(no PR body yet)',
+    '',
+    'Its commits, newest first:',
+    '',
+    promptSafe(previous.commits.trim()) || '(none)',
+  ].join('\n');
+};
 
 const gateFixPrompt = (task: Task, gate: GateResult): string =>
   fillPrompt(GATE_FIX_PROMPT, {
@@ -419,6 +443,7 @@ export const sandcastleSandboxes = (
             TASK_ID: String(task.issue),
             ISSUE_TITLE: promptSafe(task.title),
             BRANCH: task.branch,
+            PREVIOUS_WORK: previousWorkText(task.previous),
           },
           logging: agentLogging(runLog, 'implementer', task.issue),
         });
@@ -656,6 +681,24 @@ export const sandcastleSandboxes = (
     commitOf: async (branch) => {
       host.assertUnchanged();
       return host.run('git', ['rev-parse', `refs/heads/${branch}`]);
+    },
+
+    remoteBranches: async () => {
+      host.assertUnchanged();
+      const listed = await host.run('git', ['ls-remote', '--heads', 'origin']);
+      return listed.split('\n').flatMap((line) => {
+        const ref = line.split('\t')[1] ?? '';
+        return ref.startsWith('refs/heads/') ? [ref.slice('refs/heads/'.length)] : [];
+      });
+    },
+
+    // Read from origin's remote-tracking refs, which prepareBase and ensureSpecBranch
+    // fetched. A branch that is not there reads as no commits.
+    commitsOn: async (branch, base) => {
+      host.assertUnchanged();
+      return host
+        .run('git', ['log', '--format=%h %s', `origin/${base}..origin/${branch}`])
+        .catch(() => '');
     },
 
     resetToOrigin: async (branch) => {

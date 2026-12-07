@@ -14,6 +14,8 @@ Only work on the issue specified.
 
 Work on branch {{BRANCH}}. Make commits and run tests.
 
+{{PREVIOUS_WORK}}
+
 # CONTEXT
 
 Here are the last 10 commits:
