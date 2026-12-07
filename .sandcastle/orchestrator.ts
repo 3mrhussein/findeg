@@ -36,6 +36,11 @@
 // PR writer writes the body from their results and the tickets' merge commits,
 // and the host marks the spec PR ready. Otherwise it stays a draft, with the reason.
 //
+// A run works in cycles, up to `cycles` (SANDCASTLE_CYCLES, default 1). After a
+// cycle's merges, the frontier is read again and the tickets they unblocked start,
+// so a spec's layers are worked one per cycle. No cycle starts after an agent
+// error, or when no issue is ready. Each cycle's start and the stop are logged.
+//
 // Before any of that, the lock and the preflight port come first: a run that
 // cannot work stops before the tracker is read or any sandbox starts.
 //
@@ -414,6 +419,20 @@ export type RunRecord =
       readonly detail: string;
     }
   | {
+      /** A cycle of the run starts, with the issues it works. */
+      readonly kind: 'cycle';
+      readonly cycle: number;
+      readonly cap: number;
+      readonly issues: readonly number[];
+    }
+  | {
+      /** The run stops cycling, and why: the cap, no ready issue, an agent error or manual mode. */
+      readonly kind: 'cycle-stop';
+      readonly cycles: number;
+      readonly cap: number;
+      readonly reason: string;
+    }
+  | {
       /** The run's summary comment on a PR it touched. */
       readonly kind: 'pr-summary';
       readonly pr: string;
@@ -452,12 +471,19 @@ export interface RunLimits {
   readonly mergerIterations: number;
   /** Issue sandboxes that run at once. */
   readonly parallelSandboxes: number;
+  /**
+   * Cycles down the ticket graph per run: after a cycle's merges, the frontier is
+   * read again and the tickets they unblocked start. 1 works only the frontier at
+   * the run's start.
+   */
+  readonly cycles: number;
 }
 
 export const DEFAULT_LIMITS: RunLimits = {
   implementerIterations: 5,
   mergerIterations: 3,
   parallelSandboxes: 2,
+  cycles: 1,
 };
 
 export interface RunOptions {
@@ -720,8 +746,11 @@ const runLocked = async (
     await runLog.append({ kind: 'preflight', problems });
     return { exitCode: 1 };
   }
-  const selected: Selected[] = [];
+  // The issues the current cycle selected. Each cycle reassigns it.
+  let selected: Selected[] = [];
   let failed = 0;
+  // Phases whose port threw: an agent error stops the run cycling.
+  let phaseErrors = 0;
   const skip = async (issue: number, reason: string) => {
     print(`  skip #${issue}: ${reason}`);
     await runLog.append({ kind: 'skip', issue, reason });
@@ -794,19 +823,28 @@ const runLocked = async (
     await select(issue, type, typeFrom, spec.spec);
   };
 
-  if (mode.kind === 'manual') {
-    if (!isBranchType(mode.type)) {
-      throw new Error(`The type must be one of ${BRANCH_TYPES.join(', ')}, not "${mode.type}".`);
+  // Issues an earlier cycle of this run selected: a later cycle does not select them again.
+  const handled = new Set<number>();
+  // One cycle's selection: the named issues in manual mode, else the frontier as it
+  // stands, less the issues this run has handled already.
+  const selectCycle = async (): Promise<void> => {
+    selected = [];
+    if (mode.kind === 'manual') {
+      if (!isBranchType(mode.type)) {
+        throw new Error(`The type must be one of ${BRANCH_TYPES.join(', ')}, not "${mode.type}".`);
+      }
+      // The maintainer chose these issues, so only the author check applies.
+      for (const number of mode.issues) {
+        const issue = await tracker.issue(number);
+        if (issue === undefined) await skip(number, 'no such issue');
+        else if (!isTrusted(issue.author)) await skip(number, UNTRUSTED_AUTHOR);
+        else await selectIssue(issue, mode.type, 'manual');
+      }
+      return;
     }
-    // The maintainer chose these issues, so only the author check applies.
-    for (const number of mode.issues) {
-      const issue = await tracker.issue(number);
-      if (issue === undefined) await skip(number, 'no such issue');
-      else if (!isTrusted(issue.author)) await skip(number, UNTRUSTED_AUTHOR);
-      else await selectIssue(issue, mode.type, 'manual');
-    }
-  } else {
-    const candidates = [...(await tracker.readyIssues())].sort((a, b) => a.number - b.number);
+    const candidates = [...(await tracker.readyIssues())]
+      .filter((issue) => !handled.has(issue.number))
+      .sort((a, b) => a.number - b.number);
     for (const issue of candidates) {
       const reason = frontierSkipReason(issue);
       if (reason !== undefined) {
@@ -821,12 +859,7 @@ const runLocked = async (
         await skip(issue.number, type.reason);
       }
     }
-  }
-
-  if (selected.length === 0) {
-    print('No issues to work on. Exiting.');
-    return { exitCode: failed > 0 ? 1 : 0 };
-  }
+  };
 
   // The PR's title and commit override, from the shared PR-title policy. The
   // body given is kept; the policy's override block follows it.
@@ -879,6 +912,7 @@ const runLocked = async (
     try {
       value = await work();
     } catch (error) {
+      phaseErrors++;
       await finishPhase(start, startedAt, { outcome: 'error', detail: reasonOf(error) });
       throw error;
     }
@@ -1359,76 +1393,121 @@ const runLocked = async (
     return { outcome: worked.prOpened ? 'opened-pr' : 'updated-pr', detail: existing };
   };
 
-  // Every branch the run works on, and each spec branch's one-time setup. A
-  // spec branch is created from origin/develop, once, before any ticket forks.
-  const branches = unique(
-    selected.flatMap(({ branch, spec }) => (spec === undefined ? [branch] : [branch, spec.branch])),
-  );
-  const specBranches = unique(
-    selected.flatMap(({ spec }) => (spec === undefined ? [] : [spec.branch])),
-  );
-  await sandboxes.prepareBase(branches);
-  for (const specBranch of specBranches) await sandboxes.ensureSpecBranch(specBranch);
+  // One cycle: every branch it works on is prepared, its issues are worked, then
+  // they are published in issue order. A spec branch is created from origin/develop,
+  // once, before any ticket forks; a later cycle fetches the spec branch the
+  // earlier cycle's merges pushed, so its tickets fork from the merged state.
+  const runCycle = async (cycleSelected: readonly Selected[]): Promise<void> => {
+    const branches = unique(
+      cycleSelected.flatMap(({ branch, spec }) =>
+        spec === undefined ? [branch] : [branch, spec.branch],
+      ),
+    );
+    const specBranches = unique(
+      cycleSelected.flatMap(({ spec }) => (spec === undefined ? [] : [spec.branch])),
+    );
+    await sandboxes.prepareBase(branches);
+    for (const specBranch of specBranches) await sandboxes.ensureSpecBranch(specBranch);
 
-  const settled = await settleEach(selected, limits.parallelSandboxes, work);
+    const settled = await settleEach(cycleSelected, limits.parallelSandboxes, work);
 
-  // Publishing is sequential, in issue order, so every run writes the same way,
-  // and each spec's tickets merge one at a time.
-  for (const [i, selection] of selected.entries()) {
-    const { issue, branch, spec } = selection;
-    const settledIssue = settled[i];
-    // A PR whose gate still fails is published, so the work is visible, but the
-    // run fails.
-    const record = async (outcome: Outcome, detail: string, gatePassed?: boolean) => {
-      // A draft is a PR the run did not deliver ready, so the run fails too.
-      const ok = outcome !== 'failed' && outcome !== 'draft' && gatePassed !== false;
-      if (!ok) failed++;
-      print(
-        `  ${ok ? '✓' : '✗'} #${issue.number} (${branch}): ${outcome} ${detail}${gatePassed === false ? ' (gate failed)' : ''}`,
-      );
-      outcomeOf.set(issue.number, { outcome, detail });
-      await runLog.append({
-        kind: 'outcome',
-        issue: issue.number,
-        branch,
-        outcome,
-        detail,
-        ...(gatePassed === undefined ? {} : { gatePassed }),
-      });
-    };
-    if (settledIssue?.status !== 'fulfilled') {
-      await record('failed', String(settledIssue?.reason));
-      continue;
-    }
-    if (settledIssue.value === undefined) {
-      await record('no-commits', `nothing ahead of ${spec?.branch ?? BASE_BRANCH}`);
-      continue;
-    }
-    const worked = settledIssue.value;
-    const { gate } = worked;
-    if (spec !== undefined) {
-      const merge = await mergeTicket(selection, spec, gate);
-      if (merge.merged) {
-        await record('merged', `${spec.branch} at ${merge.commit}`, gate.passed);
-        if (!merge.specPr) failed++;
-      } else {
-        await record('failed', merge.reason, gate.passed);
+    // Publishing is sequential, in issue order, so every run writes the same way,
+    // and each spec's tickets merge one at a time.
+    for (const [i, selection] of cycleSelected.entries()) {
+      const { issue, branch, spec } = selection;
+      const settledIssue = settled[i];
+      // A PR whose gate still fails is published, so the work is visible, but the
+      // run fails.
+      const record = async (outcome: Outcome, detail: string, gatePassed?: boolean) => {
+        // A draft is a PR the run did not deliver ready, so the run fails too.
+        const ok = outcome !== 'failed' && outcome !== 'draft' && gatePassed !== false;
+        if (!ok) failed++;
+        print(
+          `  ${ok ? '✓' : '✗'} #${issue.number} (${branch}): ${outcome} ${detail}${gatePassed === false ? ' (gate failed)' : ''}`,
+        );
+        outcomeOf.set(issue.number, { outcome, detail });
+        await runLog.append({
+          kind: 'outcome',
+          issue: issue.number,
+          branch,
+          outcome,
+          detail,
+          ...(gatePassed === undefined ? {} : { gatePassed }),
+        });
+      };
+      if (settledIssue?.status !== 'fulfilled') {
+        await record('failed', String(settledIssue?.reason));
+        continue;
       }
-      continue;
+      if (settledIssue.value === undefined) {
+        await record('no-commits', `nothing ahead of ${spec?.branch ?? BASE_BRANCH}`);
+        continue;
+      }
+      const worked = settledIssue.value;
+      const { gate } = worked;
+      if (spec !== undefined) {
+        const merge = await mergeTicket(selection, spec, gate);
+        if (merge.merged) {
+          await record('merged', `${spec.branch} at ${merge.commit}`, gate.passed);
+          if (!merge.specPr) failed++;
+        } else {
+          await record('failed', merge.reason, gate.passed);
+        }
+        continue;
+      }
+      try {
+        const published = await publish(issue, branch, worked);
+        await record(published.outcome, published.detail, worked.gate.passed);
+      } catch (error) {
+        await record('failed', `publish failed: ${String(error)}`);
+      }
     }
-    try {
-      const published = await publish(issue, branch, worked);
-      await record(published.outcome, published.detail, worked.gate.passed);
-    } catch (error) {
-      await record('failed', `publish failed: ${String(error)}`);
+  };
+
+  // Cycles: each one reads the frontier and works what is ready. Cycling stops at
+  // the cap, on an agent error, when no issue is ready, or after manual mode's one
+  // cycle. Each cycle's start and the reason cycling stopped go to the run log.
+  const allSelected: Selected[] = [];
+  let cycles = 0;
+  let stopReason = '';
+  for (;;) {
+    await selectCycle();
+    if (selected.length === 0) {
+      if (cycles === 0) print('No issues to work on. Exiting.');
+      stopReason = cycles === 0 ? 'no issue is ready' : 'no issue is ready for another cycle';
+      break;
     }
+    cycles++;
+    const issues = selected.map(({ issue }) => issue.number);
+    print(`cycle ${cycles} of ${limits.cycles}: ${issues.map((n) => `#${n}`).join(', ')}`);
+    await runLog.append({ kind: 'cycle', cycle: cycles, cap: limits.cycles, issues });
+    await runCycle(selected);
+    for (const { issue } of selected) handled.add(issue.number);
+    allSelected.push(...selected);
+    if (mode.kind === 'manual') {
+      stopReason = 'manual mode works the named issues once';
+      break;
+    }
+    if (phaseErrors > 0) {
+      stopReason = 'an agent error: no new cycle starts';
+      break;
+    }
+    if (cycles >= limits.cycles) {
+      stopReason = `the cap of ${plural(limits.cycles, 'cycle')} is reached`;
+      break;
+    }
+  }
+  // A run that selected nothing ran no cycle, so there is no cycling to stop.
+  if (cycles > 0) {
+    await runLog.append({ kind: 'cycle-stop', cycles, cap: limits.cycles, reason: stopReason });
+    print(`Stopped cycling after ${plural(cycles, 'cycle')}: ${stopReason}.`);
   }
 
   // One summary comment per PR the run touched: a standalone issue's PR, or the
   // spec PR its tickets belong to. Each PR is read once, so a PR that is not open
   // gets none.
   const touched = new Map<string, number[]>();
-  for (const { issue, branch, spec } of selected) {
+  for (const { issue, branch, spec } of allSelected) {
     const prBranch = spec?.branch ?? branch;
     touched.set(prBranch, [...(touched.get(prBranch) ?? []), issue.number]);
   }

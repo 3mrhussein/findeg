@@ -2179,3 +2179,170 @@ describe('run records and summaries', () => {
     assert.deepEqual(comments, []);
   });
 });
+
+// A spec of two layers: 101 and 102 are ready; 103 waits on 101 and 104 on 102.
+// The frontier re-read sees only the issues still open, and counts each open blocker.
+const twoLayers = (): TrackedIssue[] => [
+  issue(100, { title: 'Spec: two layers', subIssues: { total: 4, completed: 0 } }),
+  issue(101, { parent: { number: 100, state: 'OPEN' } }),
+  issue(102, { parent: { number: 100, state: 'OPEN' } }),
+  issue(103, { parent: { number: 100, state: 'OPEN' } }),
+  issue(104, { parent: { number: 100, state: 'OPEN' } }),
+];
+const TWO_LAYER_BLOCKERS: Record<number, number[]> = { 103: [101], 104: [102] };
+
+const graphTracker = (issues: TrackedIssue[], blockers: Record<number, readonly number[]>) => {
+  const fake = fakeTracker(issues);
+  const isOpen = (number: number) => !fake.closed.some((close) => close.number === number);
+  const tracker: Tracker = {
+    ...fake.tracker,
+    readyIssues: async () =>
+      issues
+        .filter((candidate) => isOpen(candidate.number))
+        .map((candidate) => ({
+          ...candidate,
+          openBlockers: (blockers[candidate.number] ?? []).filter(isOpen).length,
+        })),
+  };
+  return { ...fake, tracker };
+};
+
+const cycleRecords = (records: RunRecord[]) =>
+  records.flatMap((record) =>
+    record.kind === 'cycle'
+      ? [{ cycle: record.cycle, cap: record.cap, issues: record.issues }]
+      : [],
+  );
+
+const cycleStops = (records: RunRecord[]) =>
+  records.flatMap((record) =>
+    record.kind === 'cycle-stop'
+      ? [{ cycles: record.cycles, cap: record.cap, reason: record.reason }]
+      : [],
+  );
+
+describe('cycles', () => {
+  it('by default works only the tickets ready at the start, and stops after one cycle', async () => {
+    const { tracker, closed } = graphTracker(twoLayers(), TWO_LAYER_BLOCKERS);
+    const { sandboxes, ran } = fakeSandboxes();
+    const log = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog: log.runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual([...ran].sort(), ['feat/101-sandcastle', 'feat/102-sandcastle']);
+    assert.deepEqual(closed.map((close) => close.number).sort(), [101, 102]);
+    assert.deepEqual(cycleRecords(log.records), [{ cycle: 1, cap: 1, issues: [101, 102] }]);
+    assert.deepEqual(cycleStops(log.records), [
+      { cycles: 1, cap: 1, reason: 'the cap of 1 cycle is reached' },
+    ]);
+  });
+
+  it('with a cap of 1, stops after one cycle even though its merges unblocked more', async () => {
+    const { tracker } = graphTracker(twoLayers(), TWO_LAYER_BLOCKERS);
+    const { sandboxes, ran } = fakeSandboxes();
+
+    await run({ tracker, sandboxes, limits: { cycles: 1 } });
+
+    assert.deepEqual([...ran].sort(), ['feat/101-sandcastle', 'feat/102-sandcastle']);
+  });
+
+  it('with a cap of 2, starts the tickets its merges unblocked in the same run, forked from the merged spec branch', async () => {
+    const { tracker, closed } = graphTracker(twoLayers(), TWO_LAYER_BLOCKERS);
+    const { sandboxes, ran, opened } = fakeSandboxes();
+    const log = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, limits: { cycles: 2 }, runLog: log.runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual([...ran].sort(), [
+      'feat/101-sandcastle',
+      'feat/102-sandcastle',
+      'feat/103-sandcastle',
+      'feat/104-sandcastle',
+    ]);
+    assert.deepEqual(closed.map((close) => close.number).sort(), [101, 102, 103, 104]);
+    assert.deepEqual(
+      opened.filter((open) => open.branch === 'feat/103-sandcastle'),
+      [{ branch: 'feat/103-sandcastle', base: 'feat/100-sandcastle' }],
+    );
+    assert.deepEqual(cycleRecords(log.records), [
+      { cycle: 1, cap: 2, issues: [101, 102] },
+      { cycle: 2, cap: 2, issues: [103, 104] },
+    ]);
+    assert.deepEqual(cycleStops(log.records), [
+      { cycles: 2, cap: 2, reason: 'the cap of 2 cycles is reached' },
+    ]);
+  });
+
+  it('stops cycling when no issue is ready, before the cap', async () => {
+    const { tracker } = graphTracker(twoLayers(), TWO_LAYER_BLOCKERS);
+    const { sandboxes } = fakeSandboxes();
+    const log = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, limits: { cycles: 5 }, runLog: log.runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(
+      cycleRecords(log.records).map((cycle) => cycle.cycle),
+      [1, 2],
+    );
+    assert.deepEqual(cycleStops(log.records), [
+      { cycles: 2, cap: 5, reason: 'no issue is ready for another cycle' },
+    ]);
+  });
+
+  it('starts no new cycle after an agent error, and fails the run', async () => {
+    const { tracker } = graphTracker(twoLayers(), TWO_LAYER_BLOCKERS);
+    // 102's implementer throws. 103 is unblocked by 101, which merges, so only the
+    // error keeps the run from starting it.
+    const { sandboxes, ran } = fakeSandboxes({ failing: ['feat/102-sandcastle'] });
+    const log = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, limits: { cycles: 3 }, runLog: log.runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual([...ran].sort(), ['feat/101-sandcastle', 'feat/102-sandcastle']);
+    assert.deepEqual(
+      cycleRecords(log.records).map((cycle) => cycle.cycle),
+      [1],
+    );
+    assert.deepEqual(cycleStops(log.records), [
+      { cycles: 1, cap: 3, reason: 'an agent error: no new cycle starts' },
+    ]);
+  });
+
+  it("works a manual run's named issues in one cycle, whatever the cap", async () => {
+    const { tracker } = graphTracker(twoLayers(), TWO_LAYER_BLOCKERS);
+    const { sandboxes, ran } = fakeSandboxes();
+    const log = memoryRunLog();
+
+    await run({
+      mode: { kind: 'manual', issues: [101, 102], type: 'feat' },
+      tracker,
+      sandboxes,
+      limits: { cycles: 2 },
+      runLog: log.runLog,
+    });
+
+    assert.deepEqual([...ran].sort(), ['feat/101-sandcastle', 'feat/102-sandcastle']);
+    assert.deepEqual(
+      cycleRecords(log.records).map((cycle) => cycle.cycle),
+      [1],
+    );
+    assert.deepEqual(cycleStops(log.records), [
+      { cycles: 1, cap: 2, reason: 'manual mode works the named issues once' },
+    ]);
+  });
+
+  it('refuses a cap that is not a positive integer, before any sandbox opens', async () => {
+    const { tracker } = graphTracker(twoLayers(), TWO_LAYER_BLOCKERS);
+    const { sandboxes, ran } = fakeSandboxes();
+
+    await assert.rejects(
+      run({ tracker, sandboxes, limits: { cycles: 0 } }),
+      /cycles limit must be a positive integer/,
+    );
+    assert.deepEqual(ran, []);
+  });
+});

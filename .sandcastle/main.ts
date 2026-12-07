@@ -40,6 +40,8 @@
 //            One ticket merges at a time. A failure leaves the ticket open for
 //            the next run. After each merge the spec's draft PR is opened (the
 //            first merge) or updated: its body lists the spec's tickets.
+//            A run cycles: after a cycle's merges the frontier is read again, and
+//            the tickets they unblocked start, up to SANDCASTLE_CYCLES cycles.
 //   Summary: the run's PRs get one comment each: a standalone issue's PR, or a
 //            spec's PR for its tickets. It lists the phases, outcomes, durations
 //            and tokens of the run.
@@ -59,6 +61,8 @@
 //   SANDCASTLE_CPUS              each sandbox's CPU cap (2)
 //   SANDCASTLE_MEMORY_GIB        each sandbox's memory cap, in GiB (4)
 //   SANDCASTLE_TURBO_CONCURRENCY turbo tasks at once inside a sandbox (2)
+//   SANDCASTLE_CYCLES            cycles down the ticket graph per run (1): after a
+//                                cycle's merges, the tickets they unblocked start
 //
 // The implementer's model and effort, for one run (the comparison arm); the
 // defaults are in agents.ts:
@@ -94,6 +98,7 @@ const fromEnv = (name: string, fallback: number, integer = true): number => {
 const limits = {
   implementerIterations: fromEnv('SANDCASTLE_ITERATIONS', DEFAULT_LIMITS.implementerIterations),
   parallelSandboxes: fromEnv('SANDCASTLE_PARALLEL', DEFAULT_LIMITS.parallelSandboxes),
+  cycles: fromEnv('SANDCASTLE_CYCLES', DEFAULT_LIMITS.cycles),
 };
 const resources = {
   cpus: fromEnv('SANDCASTLE_CPUS', DEFAULT_RESOURCES.cpus, false),
