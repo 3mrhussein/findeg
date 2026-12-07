@@ -35,6 +35,9 @@
 // session as a follow-up, within its cap, and both run again. When both pass, the
 // PR writer writes the body from their results and the tickets' merge commits,
 // and the host marks the spec PR ready. Otherwise it stays a draft, with the reason.
+// Any run finishes a spec whose tickets are all closed, after its cycles: a frontier
+// run reads the open specs, and a manual run finishes the specs it names. A spec
+// whose PR is ready is skipped; a missing PR is opened before the finish.
 //
 // A run works in cycles, up to `cycles` (SANDCASTLE_CYCLES, default 1). After a
 // cycle's merges, the frontier is read again and the tickets they unblocked start,
@@ -144,6 +147,8 @@ export interface Tracker {
   handOver(number: number, comment: string): Promise<void>;
   /** A spec's sub-issues, with their states. */
   subIssues(number: number): Promise<readonly SubIssue[]>;
+  /** Every open issue that has sub-issues: the specs, labelled or not. */
+  openSpecs(): Promise<readonly TrackedIssue[]>;
   /**
    * Waits for the required `CI / Gate` check on commit `head` and returns its
    * result. A check that gives no result in time is `unknown`, not red.
@@ -848,6 +853,10 @@ const runLocked = async (
   }
   // The issues the current cycle selected. Each cycle reassigns it.
   let selected: Selected[] = [];
+  // The specs a manual run names: finished, never worked as issues.
+  const namedSpecs: TrackedIssue[] = [];
+  // The specs a ticket was merged into this run: each is finished, or stays so, by that merge.
+  const mergedSpecs = new Set<number>();
   let failed = 0;
   // Phases whose port threw: an agent error stops the run cycling, and the run
   // launches no more work. The issues they belong to are interrupted, not failed.
@@ -975,7 +984,10 @@ const runLocked = async (
       for (const number of mode.issues) {
         const issue = await tracker.issue(number);
         if (issue === undefined) await skip(number, 'no such issue');
-        else if (issue.state === 'CLOSED') await skip(number, 'already closed');
+        // A named spec whose tickets are all closed is finished, not worked.
+        else if (issue.subIssues.total > 0 && issue.subIssues.completed === issue.subIssues.total) {
+          namedSpecs.push(issue);
+        } else if (issue.state === 'CLOSED') await skip(number, 'already closed');
         else if (!isTrusted(issue.author)) await skip(number, UNTRUSTED_AUTHOR);
         else
           await selectIssue(issue, async () => ({
@@ -1279,6 +1291,7 @@ const runLocked = async (
     spec: Spec,
     gate: GateResult,
   ): Promise<MergeOutcome> => {
+    mergedSpecs.add(spec.number);
     if (!gate.passed) {
       return {
         merged: false,
@@ -1398,33 +1411,35 @@ const runLocked = async (
     }
   };
 
+  // A spec's finish, as the run log records it: marked ready, left a draft, or failed.
+  const logFinish = (spec: Spec, action: 'ready' | 'draft' | 'failed', detail: string) =>
+    runLog.append({
+      kind: 'spec-finish',
+      spec: spec.number,
+      branch: spec.branch,
+      action,
+      detail,
+    });
+
   // Finishes a spec once every one of its tickets is closed, from the merger that
-  // merged the last one. The spec gate runs on the spec branch, then CI on its
-  // pushed head. A red gate, or red CI, goes back to the merger's session as a
-  // follow-up, within its cap, and both run again. When both pass, the PR writer
-  // writes the body and the host marks the spec PR ready. Otherwise the PR stays a
-  // draft, with the reason in the run log. A failure is logged, never thrown: the
-  // tickets stay merged and closed either way.
+  // merged the last one, or from the merger a later run opens for it. The spec gate
+  // runs on the spec branch, then CI on its pushed head. A red gate, or red CI, goes
+  // back to the merger's session as a follow-up, within its cap, and both run again.
+  // When both pass, the PR writer writes the body and the host marks the spec PR
+  // ready. Otherwise the PR stays a draft, with the reason in the run log. A failure
+  // is logged, never thrown: the tickets stay merged and closed either way.
   const finishSpec = async (
     merger: MergerSandbox,
     spec: Spec,
     own: { readonly issue: number; readonly branch: string; readonly specBranch: string },
     mergerIterations: number,
   ): Promise<void> => {
-    const log = (action: 'ready' | 'draft' | 'failed', detail: string) =>
-      runLog.append({
-        kind: 'spec-finish',
-        spec: spec.number,
-        branch: spec.branch,
-        action,
-        detail,
-      });
     const stay = async (action: 'draft' | 'failed', detail: string) => {
       failed++;
       print(
         `  ✗ spec #${spec.number}: ${action === 'draft' ? 'stays a draft' : 'failed'}: ${detail}`,
       );
-      await log(action, detail);
+      await logFinish(spec, action, detail);
     };
     try {
       const subs = await tracker.subIssues(spec.number);
@@ -1505,11 +1520,103 @@ const runLocked = async (
         const { body } = prTitleAndBody(spec.title, spec.branch, written.body);
         await tracker.markReady(url, body);
         print(`  ✓ spec #${spec.number}: ready ${url}`);
-        await log('ready', url);
+        await logFinish(spec, 'ready', url);
         return;
       }
     } catch (error) {
       await stay('failed', reasonOf(error));
+    }
+  };
+
+  // Whether a spec is finished by this run, or why not. Its tickets must all be
+  // closed, and its branch on origin: a merged ticket put it there. Its PR must be
+  // missing or a draft. A spec with open tickets is not a skip: it is not finished
+  // yet. A manual run names its specs, so it logs every reason; a frontier run logs
+  // only the specs whose tickets are all closed, which the run would finish.
+  const finishableSpec = async (spec: TrackedIssue): Promise<Spec | undefined> => {
+    const manual = mode.kind === 'manual';
+    const blocked = async (reason: string): Promise<undefined> => {
+      if (manual) await skip(spec.number, reason);
+      return undefined;
+    };
+    const skipped = async (reason: string): Promise<undefined> => {
+      await skip(spec.number, reason);
+      return undefined;
+    };
+    if (variant) return skipped('a variant run opens PRs, and a spec has no variant PR');
+    if (mergedSpecs.has(spec.number)) return undefined;
+    if (spec.state === 'CLOSED') return skipped('already closed');
+    const subs = await tracker.subIssues(spec.number);
+    if (subs.length === 0) return blocked('it has no tickets');
+    const openTickets = subs.filter((ticket) => ticket.state === 'OPEN').length;
+    if (openTickets > 0) return blocked(`${plural(openTickets, 'ticket')} still open`);
+    if (!isTrusted(spec.author)) return skipped(UNTRUSTED_AUTHOR);
+    const branch = existingBranch(spec.number, '');
+    if (branch === undefined) {
+      return skipped('no spec branch on origin: none of its tickets was merged');
+    }
+    const pr = spec.closingPrs.find(
+      (candidate) => candidate.state === 'OPEN' && candidate.head === branch,
+    );
+    if (pr !== undefined && !pr.draft) {
+      return skipped(`its spec PR #${pr.number} is ready for review`);
+    }
+    return { number: spec.number, title: spec.title, branch };
+  };
+
+  // Finishes one spec: a merger opens on its branch, the spec PR is written or
+  // updated, then the spec is finished as after a last merge. Its merger closes
+  // whatever happens.
+  const finishOne = async (spec: Spec): Promise<void> => {
+    const own = { issue: spec.number, branch: spec.branch, specBranch: spec.branch };
+    let merger: MergerSandbox;
+    try {
+      await sandboxes.prepareBase([spec.branch]);
+      await sandboxes.ensureSpecBranch(spec.branch);
+      merger = await sandboxes.openSpec(spec.branch);
+    } catch (error) {
+      failed++;
+      print(`  ✗ spec #${spec.number}: failed: ${reasonOf(error)}`);
+      await logFinish(spec, 'failed', reasonOf(error));
+      return;
+    }
+    try {
+      if (!(await publishSpec(spec))) {
+        failed++;
+        await logFinish(spec, 'failed', 'its spec PR could not be written');
+        return;
+      }
+      await finishSpec(merger, spec, own, 0);
+    } finally {
+      await merger.close();
+    }
+  };
+
+  // The specs this run finishes, after its cycles: a frontier run reads the open
+  // specs, a manual run the ones it names. A spec a merge in this run finished is
+  // left alone, and no spec is finished once an agent error has stopped the run.
+  const finishSpecs = async (): Promise<void> => {
+    let candidates: readonly TrackedIssue[];
+    if (mode.kind === 'manual') candidates = namedSpecs;
+    else if (variant) candidates = [];
+    else candidates = await tracker.openSpecs();
+    const finishable: Spec[] = [];
+    for (const candidate of [...candidates].sort((a, b) => a.number - b.number)) {
+      try {
+        const spec = await finishableSpec(candidate);
+        if (spec !== undefined) finishable.push(spec);
+      } catch (error) {
+        failed++;
+        await skip(candidate.number, `could not be checked: ${reasonOf(error)}`);
+      }
+    }
+    for (const spec of finishable) {
+      if (phaseErrors > 0) {
+        await skip(spec.number, 'an agent error elsewhere in the run stopped it');
+        continue;
+      }
+      print(`  finish spec #${spec.number}: ${spec.title} → ${spec.branch}`);
+      await finishOne(spec);
     }
   };
 
@@ -1684,6 +1791,8 @@ const runLocked = async (
     await runLog.append({ kind: 'cycle-stop', cycles, cap: limits.cycles, reason: stopReason });
     print(`Stopped cycling after ${plural(cycles, 'cycle')}: ${stopReason}.`);
   }
+  // Specs whose tickets are all closed, from any earlier run too, are finished last.
+  await finishSpecs();
 
   // One summary comment per PR the run touched: a standalone issue's PR, or the
   // spec PR its tickets belong to. Each PR is read once, so a PR that is not open

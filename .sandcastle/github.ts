@@ -41,6 +41,18 @@ const READY_ISSUES = `query($owner: String!, $name: String!, $endCursor: String)
 }
 ${ISSUE_FACTS}`;
 
+// Every open issue; the specs among them are picked by sub-issue count, since
+// search cannot filter on sub-issues.
+const OPEN_ISSUES = `query($owner: String!, $name: String!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    issues(first: 50, after: $endCursor, states: OPEN) {
+      pageInfo { hasNextPage endCursor }
+      nodes { ...facts }
+    }
+  }
+}
+${ISSUE_FACTS}`;
+
 const ONE_ISSUE = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { issue(number: $number) { ...facts } }
 }
@@ -135,6 +147,23 @@ export const githubTracker = (host: Host): Tracker => ({
       `query=${READY_ISSUES}`,
       '--jq',
       '.data.repository.issues.nodes[]',
+    ]);
+    return out
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => toTrackedIssue(JSON.parse(line) as IssueNode));
+  },
+
+  openSpecs: async () => {
+    const out = await host.run('gh', [
+      'api',
+      'graphql',
+      '--paginate',
+      ...REPO_FIELDS,
+      '-f',
+      `query=${OPEN_ISSUES}`,
+      '--jq',
+      '.data.repository.issues.nodes[] | select(.subIssuesSummary.total > 0)',
     ]);
     return out
       .split('\n')

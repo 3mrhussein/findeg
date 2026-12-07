@@ -11,6 +11,7 @@ import {
   runSandcastle,
   type AgentCall,
   type CiResult,
+  type ClosingPr,
   type GateResult,
   type IssueSandbox,
   type MergerSandbox,
@@ -93,6 +94,9 @@ const fakeTracker = (
       return ciResult(state);
     },
     readyIssues: async () => issues,
+    // Every open issue with sub-issues: a spec, labelled or not.
+    openSpecs: async () =>
+      issues.filter((candidate) => candidate.state === 'OPEN' && candidate.subIssues.total > 0),
     issue: async (number) => issues.find((candidate) => candidate.number === number),
     openPrFor: async (branch) => {
       const index = prs.findIndex((pr) => pr.head === branch);
@@ -112,14 +116,19 @@ const fakeTracker = (
       closed.push({ number, comment });
       specLog.push(`close:#${number}`);
     },
-    // A spec's sub-issues are the issues whose native parent it is; one is closed once the run closed it.
+    // A spec's sub-issues are the issues whose native parent it is; one is closed once it
+    // is closed on GitHub, or once the run closed it.
     subIssues: async (number) =>
       issues
         .filter((candidate) => candidate.parent?.number === number)
         .map((candidate) => ({
           number: candidate.number,
           title: candidate.title,
-          state: closed.some((close) => close.number === candidate.number) ? 'CLOSED' : 'OPEN',
+          state:
+            candidate.state === 'CLOSED' ||
+            closed.some((close) => close.number === candidate.number)
+              ? 'CLOSED'
+              : 'OPEN',
         })),
     updatePrBody: async (url, body) => {
       bodies.push({ url, body });
@@ -1970,6 +1979,208 @@ describe('finishing a spec', () => {
     assert.equal(
       specLog.some((step) => step.startsWith('spec-')),
       false,
+    );
+  });
+});
+
+describe('finishing a spec in any run', () => {
+  const SPEC_BRANCH = 'feat/100-sandcastle';
+  const DRAFT_URL = 'https://github.test/pull/50';
+  // Spec #100 whose tickets #101 and #102 are both closed already, so no ticket is merged here.
+  const allClosed = (overrides: Partial<TrackedIssue> = {}): TrackedIssue[] => [
+    issue(100, {
+      title: 'Spec: a big change',
+      subIssues: { total: 2, completed: 2 },
+      ...overrides,
+    }),
+    issue(101, { parent: { number: 100, state: 'OPEN' }, state: 'CLOSED' }),
+    issue(102, { parent: { number: 100, state: 'OPEN' }, state: 'CLOSED' }),
+  ];
+  // The spec's own PR, which its body's `Closes #100` links to.
+  const specPr = (draft: boolean): ClosingPr => ({
+    number: 50,
+    state: 'OPEN',
+    head: SPEC_BRANCH,
+    draft,
+  });
+
+  it('a frontier run finishes a spec whose tickets are all closed and whose PR is a draft, merging nothing', async () => {
+    const specLog: string[] = [];
+    const { tracker, ready } = fakeTracker(
+      allClosed({ closingPrs: [specPr(true)] }),
+      { [SPEC_BRANCH]: DRAFT_URL },
+      {},
+      specLog,
+    );
+    const { sandboxes, ran } = fakeSandboxes({ remote: [SPEC_BRANCH], specLog });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(ran, []);
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      [DRAFT_URL],
+    );
+    assert.equal(
+      specLog.some((step) => step.startsWith('merge:')),
+      false,
+    );
+    assert.deepEqual(
+      finishRecords(records).map((record) => record.action),
+      ['ready'],
+    );
+  });
+
+  it('a frontier run opens the PR of a spec whose tickets are all closed and that has none, then finishes it', async () => {
+    const { tracker, ready, prs } = fakeTracker(allClosed(), {});
+    const { sandboxes } = fakeSandboxes({ remote: [SPEC_BRANCH] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.equal(prs.length, 1);
+    assert.equal(prs[0]?.head, SPEC_BRANCH);
+    assert.equal(prs[0]?.draft, true);
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      ['https://github.test/pull/1'],
+    );
+    assert.deepEqual(
+      finishRecords(records).map((record) => record.action),
+      ['ready'],
+    );
+  });
+
+  it('a frontier run does not run a spec whose PR is ready for review again, and says why', async () => {
+    const specLog: string[] = [];
+    const { tracker, ready, prs } = fakeTracker(
+      allClosed({ closingPrs: [specPr(false)] }),
+      { [SPEC_BRANCH]: DRAFT_URL },
+      {},
+      specLog,
+    );
+    const { sandboxes } = fakeSandboxes({ remote: [SPEC_BRANCH], specLog });
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.deepEqual(ready, []);
+    assert.deepEqual(prs, []);
+    assert.equal(
+      specLog.some((step) => step.startsWith('spec-') || step.startsWith('merge')),
+      false,
+    );
+    assert.deepEqual(
+      records.filter(
+        (record) =>
+          record.kind === 'skip' && record.issue === 100 && !record.reason.startsWith('a spec'),
+      ),
+      [
+        {
+          kind: 'skip',
+          issue: 100,
+          reason: 'its spec PR #50 is ready for review',
+        },
+      ],
+    );
+  });
+
+  it('a frontier run does not finish a spec while one of its tickets is still open', async () => {
+    const specLog: string[] = [];
+    const issues = allClosed({ closingPrs: [specPr(true)] });
+    // #102 stays open and blocked, so the run does not merge it.
+    const openTicket = issues.map((candidate) =>
+      candidate.number === 102
+        ? { ...candidate, state: 'OPEN' as const, openBlockers: 1 }
+        : candidate,
+    );
+    const { tracker, ready } = fakeTracker(openTicket, { [SPEC_BRANCH]: DRAFT_URL }, {}, specLog);
+    const { sandboxes } = fakeSandboxes({ remote: [SPEC_BRANCH], specLog });
+    const { runLog, records } = memoryRunLog();
+
+    await run({ tracker, sandboxes, runLog });
+
+    assert.deepEqual(ready, []);
+    assert.equal(
+      specLog.some((step) => step.startsWith('spec-')),
+      false,
+    );
+    assert.deepEqual(finishRecords(records), []);
+  });
+
+  it('a frontier run skips an all-closed spec with no branch on origin, since no ticket of it was merged', async () => {
+    const { tracker, prs } = fakeTracker(allClosed());
+    const { sandboxes } = fakeSandboxes({ remote: [] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(prs, []);
+    assert.deepEqual(
+      records.filter(
+        (record) =>
+          record.kind === 'skip' && record.issue === 100 && !record.reason.startsWith('a spec'),
+      ),
+      [
+        {
+          kind: 'skip',
+          issue: 100,
+          reason: 'no spec branch on origin: none of its tickets was merged',
+        },
+      ],
+    );
+  });
+
+  it('a manual run naming the spec finishes it, with no issue worked', async () => {
+    const { tracker, ready } = fakeTracker(allClosed({ closingPrs: [specPr(true)] }), {
+      [SPEC_BRANCH]: DRAFT_URL,
+    });
+    const { sandboxes, ran } = fakeSandboxes({ remote: [SPEC_BRANCH] });
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({
+      tracker,
+      sandboxes,
+      runLog,
+      mode: { kind: 'manual', issues: [100], type: 'feat' },
+    });
+
+    assert.equal(result.exitCode, 0);
+    assert.deepEqual(ran, []);
+    assert.deepEqual(
+      ready.map((pr) => pr.url),
+      [DRAFT_URL],
+    );
+    assert.deepEqual(
+      finishRecords(records).map((record) => record.action),
+      ['ready'],
+    );
+  });
+
+  it('logs a failed finish as spec-finish and fails the run, without throwing', async () => {
+    const { tracker, ready } = fakeTracker(allClosed({ closingPrs: [specPr(true)] }), {
+      [SPEC_BRANCH]: DRAFT_URL,
+    });
+    const { sandboxes: working } = fakeSandboxes({ remote: [SPEC_BRANCH] });
+    const sandboxes = {
+      ...working,
+      openSpec: async () => {
+        throw new Error('no worktree for the spec branch');
+      },
+    };
+    const { runLog, records } = memoryRunLog();
+
+    const result = await run({ tracker, sandboxes, runLog });
+
+    assert.equal(result.exitCode, 1);
+    assert.deepEqual(ready, []);
+    assert.deepEqual(
+      finishRecords(records).map((record) => [record.action, record.detail]),
+      [['failed', 'no worktree for the spec branch']],
     );
   });
 });
