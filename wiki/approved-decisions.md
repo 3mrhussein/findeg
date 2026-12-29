@@ -9,7 +9,7 @@ Related: [Refactor effort](refactor-effort.md) · [Owner preferences](owner-pref
 | # | Decision | Register row | Ticket it shapes | Status after 30 Dec 2026 |
 |---|---|---|---|---|
 | 1 | Ask Egyptian counsel before hosting real customer data. Staging uses synthetic data only. | HOST-1 | Counsel on personal-data hosting | Approved to ask. Counsel's answers are still open. |
-| 2 | Reserve stock at staff confirmation, not at order acceptance. | INV-2, TX-1 | Acceptance and reservation transaction | Approved. The acceptance ticket can be closed on this answer. |
+| 2 | Reserve stock at staff confirmation, not at order acceptance. | INV-2, TX-1 | Acceptance and reservation transaction | Approved. The acceptance ticket (#639) is closed on this answer. |
 | 3 | Eight business contexts plus a platform layer. | CTX-1 | Context map, data ownership, migration baseline | Approved. Other parts of the ticket remain open. |
 | 4 | Cash on delivery at launch; bank and wallet transfers later, behind a flag. | PAY-1 | Payment methods and ledger | Approved. Ledger, verification and gateway questions remain open. |
 | 5 | Per-city delivery fee, every city seeded at 50 EGP. | DEL-1 | Delivery coverage and fee model | Approved seed. Launch coverage and fee-change rules remain open. |

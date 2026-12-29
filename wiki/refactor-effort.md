@@ -13,7 +13,7 @@ Related: [Approved decisions](approved-decisions.md) · [Owner preferences](owne
 
 ## Where the map lives
 
-- **Map:** a GitHub issue labelled `wayfinder:map` in the findeg repository. Its tickets are sub-issues, and blocking is recorded with GitHub's native dependencies. Map link: see the map issue, which this page will point to once it is created on 30 Dec 2026.
+- **Map:** a GitHub issue labelled `wayfinder:map` in the findeg repository. Its tickets are sub-issues, and blocking is recorded with GitHub's native dependencies. Map: [Map: FindEg architecture refactor](https://github.com/3mrhussein/findeg/issues/631) (created 30 Dec 2026). Sub-issues are tickets #632–#646; the acceptance ticket #639 is closed.
 - **Ticket types:** `wayfinder:research` (AFK fact-finding), `wayfinder:task` (manual work that unblocks a decision), `wayfinder:grilling` (decision in conversation), `wayfinder:prototype` (decision from a throwaway prototype).
 - **Triage labels** are not used on map tickets. Those tickets are decisions, not implementation work.
 
