@@ -2,11 +2,16 @@ import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERMISSION_CODES } from '@findeg/db';
 import * as q from '@findeg/db/queries/partners';
+import * as identity from '@findeg/identity';
 import { InvitationService } from '../index';
 
+vi.mock('@findeg/identity', () => ({
+  findPartnerUserIdsByEmail: vi.fn(),
+  getPartnerUserById: vi.fn(),
+}));
 vi.mock('@findeg/db/queries/partners', () => ({
   getBusinessPartnerById: vi.fn(),
-  getCurrentPartnerMembershipByEmail: vi.fn(),
+  getCurrentPartnerMembershipForUserIds: vi.fn(),
   getPartnerInvitationById: vi.fn(),
   getPartnerInvitationByTokenDigest: vi.fn(),
   getPendingPartnerInvitationByEmail: vi.fn(),
@@ -17,7 +22,6 @@ vi.mock('@findeg/db/queries/partners', () => ({
   lockBusinessPartnerById: vi.fn(),
   setPartnerInvitationExpiry: vi.fn(),
   setPartnerInvitationStatus: vi.fn(),
-  getPartnerUserById: vi.fn(),
   getCurrentPartnerMembership: vi.fn(),
 }));
 
@@ -56,15 +60,17 @@ function service(clock = () => NOW) {
 }
 
 const mq = vi.mocked(q);
+const mi = vi.mocked(identity);
 
 beforeEach(() => {
   vi.resetAllMocks();
   mq.insertPartnerAccessHistory.mockResolvedValue(undefined);
   mq.insertPartnerInvitationToken.mockResolvedValue(undefined);
-  mq.getCurrentPartnerMembershipByEmail.mockResolvedValue(undefined);
+  mi.findPartnerUserIdsByEmail.mockResolvedValue([]);
+  mq.getCurrentPartnerMembershipForUserIds.mockResolvedValue(undefined);
   mq.getPendingPartnerInvitationByEmail.mockResolvedValue(undefined);
   mq.lockBusinessPartnerById.mockResolvedValue(partner as never);
-  mq.getPartnerUserById.mockResolvedValue({ isActive: true } as never);
+  mi.getPartnerUserById.mockResolvedValue({ isActive: true } as never);
   mq.getCurrentPartnerMembership.mockResolvedValue({
     roles: ['partner-administrator'],
     status: 'active',
@@ -133,11 +139,13 @@ describe('invite', () => {
   });
 
   it('maps domain refusals: already a member and a partner that is not open', async () => {
-    mq.getCurrentPartnerMembershipByEmail.mockResolvedValue({ id: 3 } as never);
+    mi.findPartnerUserIdsByEmail.mockResolvedValue([42]);
+    mq.getCurrentPartnerMembershipForUserIds.mockResolvedValue({ id: 3 } as never);
     expect(
       await service().invite(staff, 5, { email: 'teacher@example.com', roles: ['list-manager'] }),
     ).toEqual({ success: false, error: 'already-member' });
-    mq.getCurrentPartnerMembershipByEmail.mockResolvedValue(undefined);
+    mi.findPartnerUserIdsByEmail.mockResolvedValue([]);
+    mq.getCurrentPartnerMembershipForUserIds.mockResolvedValue(undefined);
     mq.lockBusinessPartnerById.mockResolvedValue({ ...partner, status: 'closed' } as never);
     expect(
       await service().invite(staff, 5, { email: 'teacher@example.com', roles: ['list-manager'] }),

@@ -18,7 +18,7 @@ import {
   releaseOrderStock,
   reserveOrderStock,
   StockReservationStateError,
-} from '@findeg/db/queries';
+} from '@findeg/inventory';
 import {
   connectToTestDatabase,
   runConcurrently,

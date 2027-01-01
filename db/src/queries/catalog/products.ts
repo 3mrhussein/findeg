@@ -553,10 +553,3 @@ export async function update(id: number, input: UpdateProductInput): Promise<Pro
 
   return result.length === 0 ? null : result[0];
 }
-
-/**
- * Delete a product
- */
-export async function deleteProduct(id: number): Promise<void> {
-  await db.delete(products).where(eq(products.id, id));
-}

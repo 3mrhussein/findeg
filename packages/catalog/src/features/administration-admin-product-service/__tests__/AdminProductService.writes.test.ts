@@ -65,6 +65,7 @@ describe('AdminProductService writes', () => {
     getEntityLogs: ReturnType<typeof vi.fn>;
     getRecentActivity: ReturnType<typeof vi.fn>;
   };
+  let beforeDeleteVariants: ReturnType<typeof vi.fn>;
   let service: AdminProductService;
 
   beforeEach(() => {
@@ -76,8 +77,12 @@ describe('AdminProductService writes', () => {
       getEntityLogs: vi.fn().mockResolvedValue([]),
       getRecentActivity: vi.fn().mockResolvedValue([]),
     };
+    beforeDeleteVariants = vi.fn().mockResolvedValue(undefined);
 
-    service = new AdminProductService(auditLogService as unknown as IAuditLogService);
+    service = new AdminProductService(
+      auditLogService as unknown as IAuditLogService,
+      beforeDeleteVariants as never,
+    );
   });
 
   it('delegates product creation to the db helper after validation and logs the action', async () => {
@@ -220,7 +225,7 @@ describe('AdminProductService writes', () => {
 
     await expect(service.updateProduct(123, input, 16)).resolves.toBeUndefined();
 
-    expect(updateProductWithVariantsInDb).toHaveBeenCalledWith(123, input);
+    expect(updateProductWithVariantsInDb).toHaveBeenCalledWith(123, input, beforeDeleteVariants);
     expect(auditLogService.logAction).toHaveBeenCalledWith(
       expect.objectContaining({
         entityType: 'product',
@@ -344,7 +349,7 @@ describe('AdminProductService writes', () => {
 
     await service.deleteProduct(9, 23);
 
-    expect(bulkDeleteProducts).toHaveBeenCalledWith([9]);
+    expect(bulkDeleteProducts).toHaveBeenCalledWith([9], beforeDeleteVariants);
     expect(auditLogService.logAction).toHaveBeenCalledWith(
       expect.objectContaining({
         entityType: 'product',
@@ -360,7 +365,7 @@ describe('AdminProductService writes', () => {
 
     await service.bulkDelete([7, 8], 22);
 
-    expect(bulkDeleteProducts).toHaveBeenCalledWith([7, 8]);
+    expect(bulkDeleteProducts).toHaveBeenCalledWith([7, 8], beforeDeleteVariants);
     expect(auditLogService.logAction).toHaveBeenCalledWith(
       expect.objectContaining({
         entityType: 'product',
