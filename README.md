@@ -217,12 +217,10 @@ FindEg uses a strict **3-tier documentation hierarchy** to capture deep technica
 - **Tier 3 Feature Domains (Node/Services)**:
   - Catalog (`@findeg/catalog`, `packages/catalog`) — Products, Arrays, Search execution.
   - [Identity](./packages/identity/README.md) — JWTs, RBAC gating, Hashing constraints.
-  - [Cart](./backend/src/features/cart/README.md) — Transient user selection and unit verification.
-  - [School](./backend/src/features/school/README.md) — B2B token access layers.
+  - School Lists (`@findeg/school-lists`, `packages/school-lists`) — B2B token access layers.
   - [Guest Access](./packages/orders/README.md) — Guest order access (in `@findeg/orders`).
   - Partners (`@findeg/partners`, `packages/partners`) — Business partner memberships, invitations and attributed-order reads (Partner Reports).
   - [Outbox](./backend/src/features/outbox/README.md) — Transactional outbox events.
-  - [Administration](./backend/src/features/administration/README.md) — Auditing streams, Config state.
   - [Notifications](./backend/src/features/notifications/README.md) — SES/SMTP interface boundaries.
   - [Media](./backend/src/features/media/README.md) — Storage interfaces, upload protections.
   - Review (`@findeg/catalog`, `packages/catalog/src/features/review-*`) — UGC limits, Moderation bounds.
@@ -234,7 +232,6 @@ FindEg uses a strict **3-tier documentation hierarchy** to capture deep technica
 
 - **Tier 3 Data Domains (Next.js `src/data`)**:
   - [Catalog](./frontend/storefront/src/data/catalog/README.md) — RSC Grids, Search Params syncing.
-  - [Cart](./frontend/storefront/src/data/cart/README.md) — `useOptimistic` Action bridges.
   - [Order](./frontend/storefront/src/data/order/README.md) — Address Checkouts, Payment iframes.
   - [School](./frontend/storefront/src/data/school/README.md) — Private token interception bounds.
   - [Review](./frontend/storefront/src/data/review/README.md) — Revalidation limits via Server Actions.

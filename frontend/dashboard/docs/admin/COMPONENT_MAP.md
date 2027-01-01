@@ -458,5 +458,4 @@ Planned additions to the component library:
 
 - **Design patterns:** See `DESIGN_PATTERNS.md`
 - **Navigation:** See `NAVIGATION.md`
-- **Architecture:** See `docs/architecture/ARCHITECTURE_PLAYBOOK.md`
 - **Component placement:** See `docs/development/component-placement.md`
