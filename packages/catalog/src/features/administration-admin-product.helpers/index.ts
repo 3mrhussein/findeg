@@ -1,4 +1,4 @@
-import type { getAdminProductForEditRaw, getAdminProductsListRaw } from '@findeg/db/queries';
+import type { getAdminProductForEditRaw, getAdminProductsListRaw } from '../catalog-queries';
 import type {
   ProductEditData,
   ProductListItem,

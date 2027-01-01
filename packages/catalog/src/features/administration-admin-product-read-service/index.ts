@@ -7,7 +7,8 @@ import {
   getProductById,
   countProducts,
   type ProductRow,
-} from '@findeg/db/queries';
+  type StockTotalsByVariantIdsPort,
+} from '../catalog-queries';
 import {
   mapAdminProductEditData,
   mapAdminProductListResult,
@@ -22,12 +23,17 @@ import type {
  * Admin Product Read Service
  *
  * Handles all product read operations for the admin dashboard.
- * Uses query primitives from @findeg/db/queries for direct database access.
- * Domain mapping handled by mappers for admin-specific transformations.
+ * Uses Catalog-owned query modules and optional stock hydration ports.
  */
 export class AdminProductReadService {
+  constructor(private readonly getStockTotalsByVariantIds?: StockTotalsByVariantIdsPort) {}
+
   async getProductsList(filters: ProductListFilters): Promise<ProductListResult> {
-    const result = await getAdminProductsListRaw(filters);
+    const result = await getAdminProductsListRaw(
+      filters,
+      undefined,
+      this.getStockTotalsByVariantIds,
+    );
     return mapAdminProductListResult(result);
   }
 

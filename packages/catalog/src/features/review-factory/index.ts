@@ -2,13 +2,13 @@
  * Review Services Factory
  */
 import type { IReviewService } from '../review-i-review-service/types';
-import { ReviewService } from '../review-review-service/index';
+import { ReviewService, type ReviewServicePorts } from '../review-review-service/index';
 
 /**
- * Create review services
+ * Create review services with optional purchase-verification port.
  */
-export function createReviewServices(): { reviews: IReviewService } {
+export function createReviewServices(ports?: ReviewServicePorts): { reviews: IReviewService } {
   return {
-    reviews: new ReviewService(),
+    reviews: new ReviewService(ports),
   };
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DbTransaction } from '@findeg/db/queries';
+import type { InventoryQueryTransaction } from '../../../helpers/database';
 
 const dbStock = vi.hoisted(() => ({
   lockOrderStock: vi.fn(),
@@ -9,7 +9,7 @@ const dbStock = vi.hoisted(() => ({
   releaseOrderStock: vi.fn(),
 }));
 
-vi.mock('@findeg/db/queries/stock-reservations', () => ({
+vi.mock('../../inventory-queries/helpers/stock-reservations', () => ({
   lockOrderStock: dbStock.lockOrderStock,
   persistOrderStock: dbStock.persistOrderStock,
   reserveOrderStock: dbStock.reserveOrderStock,
@@ -29,7 +29,7 @@ import {
   StockReservationStateError,
 } from '../index';
 
-const tx = { kind: 'fake-tx' } as unknown as DbTransaction;
+const tx = { kind: 'fake-tx' } as unknown as InventoryQueryTransaction;
 
 describe('order-stock helpers', () => {
   beforeEach(() => {

@@ -5,18 +5,20 @@ import { ProductService } from '../../catalog-product-service/index';
 const {
   executeCatalogScoredSearchRaw,
   getCatalogSuggestionsRaw,
-  logCatalogSearchRaw,
+  searchLogsRecord,
   getFilteredProducts,
 } = vi.hoisted(() => ({
   executeCatalogScoredSearchRaw: vi.fn(),
   getCatalogSuggestionsRaw: vi.fn(),
-  logCatalogSearchRaw: vi.fn(),
+  searchLogsRecord: vi.fn(),
   getFilteredProducts: vi.fn(),
 }));
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('@findeg/platform', () => ({
+  searchLogs: { record: searchLogsRecord },
+}));
+vi.mock('../../catalog-queries', () => ({
   executeCatalogScoredSearchRaw,
   getCatalogSuggestionsRaw,
-  logCatalogSearchRaw,
   getFilteredProducts,
 }));
 
@@ -27,7 +29,7 @@ describe('SearchService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     service = new SearchService();
-    logCatalogSearchRaw.mockResolvedValue(undefined);
+    searchLogsRecord.mockResolvedValue(undefined);
     getByIds = vi.spyOn(ProductService.prototype, 'getByIds').mockResolvedValue([]);
   });
 
@@ -97,7 +99,7 @@ describe('SearchService', () => {
     executeCatalogScoredSearchRaw.mockResolvedValue([]);
     const result = await service.search({ query: 'zzz', locale: 'en' } as never);
     expect(result).toEqual({ items: [], total: 0 });
-    expect(logCatalogSearchRaw).toHaveBeenCalledWith(
+    expect(searchLogsRecord).toHaveBeenCalledWith(
       expect.objectContaining({ query: 'zzz', resultsCount: 0 }),
     );
   });

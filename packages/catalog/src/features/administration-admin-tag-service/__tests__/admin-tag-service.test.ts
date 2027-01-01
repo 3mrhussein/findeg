@@ -13,7 +13,7 @@ const queries = vi.hoisted(() => ({
   bulkUpdateTagStatus: vi.fn(),
   listDistinctTagGroups: vi.fn(),
 }));
-vi.mock('@findeg/db/queries', () => queries);
+vi.mock('../../catalog-queries', () => queries);
 
 describe('AdminTagService', () => {
   let audit: { logAction: ReturnType<typeof vi.fn> };

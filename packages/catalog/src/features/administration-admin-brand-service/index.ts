@@ -11,7 +11,7 @@ import {
   updateBrand,
   deleteBrand,
   countProductsByBrandId,
-} from '@findeg/db/queries';
+} from '../catalog-queries';
 import {
   DEFAULT_LOCALE,
   asTranslationMap,

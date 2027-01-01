@@ -15,7 +15,7 @@ const { productQueries } = vi.hoisted(() => ({
     update: vi.fn(),
   },
 }));
-vi.mock('@findeg/db/queries', () => ({ productQueries }));
+vi.mock('../../catalog-queries', () => ({ productQueries }));
 
 const productRow = (id: number) => ({
   id,

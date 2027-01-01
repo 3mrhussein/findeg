@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-vi.mock('@findeg/db/queries', () => ({}));
+vi.mock('../../catalog-queries', () => ({}));
 import { describe, expect, it } from 'vitest';
 import {
   createAdminSearchAnalyticsService,

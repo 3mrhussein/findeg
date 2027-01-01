@@ -4,7 +4,7 @@ import { TagService } from '../index';
 const { tagQueries } = vi.hoisted(() => ({
   tagQueries: { getAllTags: vi.fn(), getTagsByGroup: vi.fn(), getTagsForProduct: vi.fn() },
 }));
-vi.mock('@findeg/db/queries', () => ({ tagQueries }));
+vi.mock('../../catalog-queries', () => ({ tagQueries }));
 
 describe('TagService', () => {
   let service: TagService;

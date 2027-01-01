@@ -1,7 +1,7 @@
 import { ID } from '@findeg/db/types';
 import { ITagService } from '../catalog-i-tag-service/types';
 import { Tag, TagGroup } from '../catalog-tag/index';
-import { tagQueries } from '@findeg/db/queries';
+import { tagQueries } from '../catalog-queries';
 
 export class TagService implements ITagService {
   async getAllTags(): Promise<Tag[]> {

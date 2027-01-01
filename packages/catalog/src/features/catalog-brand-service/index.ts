@@ -1,4 +1,4 @@
-import { brandQueries } from '@findeg/db/queries';
+import { brandQueries } from '../catalog-queries';
 import { ID, Slug } from '@findeg/db/types';
 import { Brand } from '../catalog-brand/index';
 import { asTranslationMap, pick } from '../../helpers/index';

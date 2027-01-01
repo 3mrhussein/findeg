@@ -8,10 +8,10 @@ import {
   setCollectionTags,
   updateCollectionSortOrders,
   checkCollectionSlugAvailable,
-} from '@findeg/db/queries';
+} from '../../catalog-queries';
 import { AdminCollectionService } from '../index';
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../catalog-queries', () => ({
   getCollectionsAll: vi.fn(),
   getCollectionByIdWithTags: vi.fn(),
   createCollection: vi.fn(),

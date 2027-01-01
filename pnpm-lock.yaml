@@ -822,6 +822,9 @@ importers:
       '@findeg/domain-errors':
         specifier: workspace:*
         version: link:../domain-errors
+      '@findeg/platform':
+        specifier: workspace:*
+        version: link:../platform
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)(postgres@3.4.9)

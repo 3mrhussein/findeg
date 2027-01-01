@@ -2,16 +2,17 @@ import type { InventoryAuditPort } from './types';
 import type { Product, createProductService } from '@findeg/catalog';
 import type { InventoryUpdate } from '../inventory-update';
 import type { IAdminInventoryService } from './types';
-import { inventoryBalances, warehouses } from '@findeg/db/schema';
+import { inventoryBalances, warehouses } from '@findeg/db/schema/inventory';
 import { and, eq } from 'drizzle-orm';
+import { withInventoryTransaction } from '../../helpers/database';
+import { adjustStock, getLowStock } from '../inventory-queries';
 
-const loadQueries = () => import('@findeg/db/queries');
 const loadCatalog = () => import('@findeg/catalog');
 
 /**
  * Admin Inventory Service
  *
- * Manages product stock levels and inventory tracking using query primitives.
+ * Manages product stock levels and inventory tracking using Inventory-owned queries.
  * Provides low stock alerts and bulk update capabilities.
  * Logs all stock changes to the audit trail.
  */
@@ -46,7 +47,6 @@ export class AdminInventoryService implements IAdminInventoryService {
   ): Promise<{ products: Product[]; total: number }> {
     const productService = await this.getProductService();
     if (lowStockOnly) {
-      const { getLowStock } = await loadQueries();
       const lowStockResults = await getLowStock();
       const productIds = Array.from(new Set(lowStockResults.map((r) => r.variant.productId)));
       const paginatedProductIds = productIds.slice(offset, offset + limit);
@@ -74,12 +74,12 @@ export class AdminInventoryService implements IAdminInventoryService {
    * @throws Error if the variant is not found.
    */
   async updateStock(update: InventoryUpdate): Promise<void> {
-    const { adjustStock, productQueries, withTransaction } = await loadQueries();
-    const variant = (await productQueries.getVariantsByIds([update.variantId])).at(0);
+    const { getVariantsByIds } = await loadCatalog();
+    const variant = (await getVariantsByIds([update.variantId])).at(0);
     if (!variant) throw new Error(`Variant #${String(update.variantId)} not found`);
 
     let oldQty = 0;
-    await withTransaction(undefined, async (tx) => {
+    await withInventoryTransaction(undefined, async (tx) => {
       // 1. Resolve warehouse before reading balance
       let warehouseId = update.warehouseId ? update.warehouseId : undefined;
       if (!warehouseId) {
@@ -116,7 +116,7 @@ export class AdminInventoryService implements IAdminInventoryService {
           reserved: 0,
         })
         .onConflictDoNothing();
-      const [balance] = await tx
+      const balanceRows = await tx
         .select({ onHand: inventoryBalances.onHand })
         .from(inventoryBalances)
         .where(
@@ -126,7 +126,7 @@ export class AdminInventoryService implements IAdminInventoryService {
           ),
         )
         .for('update');
-      const currentQty = balance.onHand;
+      const currentQty = balanceRows.at(0)?.onHand ?? 0;
       oldQty = currentQty;
       const diff = update.quantity - currentQty;
 
@@ -177,10 +177,7 @@ export class AdminInventoryService implements IAdminInventoryService {
    * @returns List of products requiring restock attention.
    */
   async getLowStockAlerts(threshold?: number): Promise<Product[]> {
-    const [{ getLowStock }, productService] = await Promise.all([
-      loadQueries(),
-      this.getProductService(),
-    ]);
+    const productService = await this.getProductService();
     const lowStockResults = await getLowStock(threshold);
     const productIds = Array.from(new Set(lowStockResults.map((r) => r.variant.productId)));
 

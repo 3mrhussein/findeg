@@ -1,4 +1,4 @@
-import { eq, like } from 'drizzle-orm';
+import { eq, gt, like, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   brands,
@@ -17,7 +17,23 @@ import { createSearchService } from '@findeg/catalog';
 describe('Catalog search on real Postgres', () => {
   let testDb: TestDatabase;
   let sequence = 0;
-  const search = createSearchService();
+  const search = createSearchService({
+    getInStockVariantIds: async () => {
+      const rows = await testDb.db
+        .select({ variantId: inventoryBalances.variantId })
+        .from(inventoryBalances)
+        .innerJoin(warehouses, eq(warehouses.id, inventoryBalances.warehouseId))
+        .where(eq(warehouses.isActive, true))
+        .groupBy(inventoryBalances.variantId)
+        .having(
+          gt(
+            sql<number>`coalesce(sum(greatest(coalesce(${inventoryBalances.onHand}, 0) - coalesce(${inventoryBalances.reserved}, 0), 0)), 0)`,
+            0,
+          ),
+        );
+      return rows.map((r) => r.variantId);
+    },
+  });
 
   beforeAll(() => {
     testDb = connectToTestDatabase();

@@ -28,7 +28,11 @@ import { createAuditLogService } from '@findeg/backend/features/audit';
 // Dashboard composition
 import { AdminDashboardService } from './dashboard-service';
 import { createAdminSchoolSupplyListService } from '@findeg/school-lists';
-import { createAdminInventoryService, deleteUnusedVariantBalances } from '@findeg/inventory';
+import {
+  createAdminInventoryService,
+  deleteUnusedVariantBalances,
+  getStockTotalsByVariantIds,
+} from '@findeg/inventory';
 
 /**
  * Create administration services with all dependencies wired
@@ -54,8 +58,12 @@ export function createAdministrationServices(): AdministrationServices {
   // Create audit log service (used by many admin services)
   const auditLogService = createAuditLogService();
 
-  // Create admin product service with Inventory's in-tx draft balance cleanup hook.
-  const adminProductService = new AdminProductService(auditLogService, deleteUnusedVariantBalances);
+  // Create admin product service with Inventory's in-tx cleanup and batch stock hydration ports.
+  const adminProductService = new AdminProductService(
+    auditLogService,
+    deleteUnusedVariantBalances,
+    getStockTotalsByVariantIds,
+  );
   const adminSchoolSupplyListService = createAdminSchoolSupplyListService();
 
   // Create admin services (inject repository dependencies)

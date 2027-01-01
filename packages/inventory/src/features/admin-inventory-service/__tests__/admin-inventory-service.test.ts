@@ -18,19 +18,21 @@ vi.mock('drizzle-orm', () => ({
   and: (...args: unknown[]) => args,
   eq: (...args: unknown[]) => args,
 }));
-vi.mock('@findeg/db/schema', () => ({
+vi.mock('@findeg/db/schema/inventory', () => ({
   inventoryBalances: { onHand: 'balance.onHand', variantId: 'balance.variantId' },
   warehouses: { id: 'warehouse.id', isActive: 'warehouse.isActive' },
 }));
 vi.mock('@findeg/catalog', () => ({
   createProductService: () => fixtures.productService,
   createAuditLogService: () => fixtures.auditLog,
+  getVariantsByIds: fixtures.db.getVariantsByIds,
 }));
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../../helpers/database', () => ({
+  withInventoryTransaction: fixtures.db.withTransaction,
+}));
+vi.mock('../../inventory-queries', () => ({
   adjustStock: fixtures.db.adjustStock,
   getLowStock: fixtures.db.getLowStock,
-  productQueries: { getVariantsByIds: fixtures.db.getVariantsByIds },
-  withTransaction: fixtures.db.withTransaction,
 }));
 
 import { createAdminInventoryService } from '../index';

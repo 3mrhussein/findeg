@@ -14,7 +14,7 @@ import {
   bulkDeleteTags,
   bulkUpdateTagStatus,
   listDistinctTagGroups,
-} from '@findeg/db/queries';
+} from '../catalog-queries';
 
 /**
  * Admin Tag Service

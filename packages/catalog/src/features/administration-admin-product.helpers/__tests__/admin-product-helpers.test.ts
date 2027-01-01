@@ -6,7 +6,7 @@ import {
   mapAdminProductListResult,
 } from '../index';
 
-vi.mock('@findeg/db/queries', () => ({}));
+vi.mock('../../catalog-queries', () => ({}));
 
 const listRow = (overrides: Record<string, unknown> = {}) => ({
   id: 1,

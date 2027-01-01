@@ -11,7 +11,7 @@ const { brandQueries } = vi.hoisted(() => ({
     deleteById: vi.fn(),
   },
 }));
-vi.mock('@findeg/db/queries', () => ({ brandQueries }));
+vi.mock('../../catalog-queries', () => ({ brandQueries }));
 
 const row = (overrides: Record<string, unknown> = {}) => ({
   id: 1,
