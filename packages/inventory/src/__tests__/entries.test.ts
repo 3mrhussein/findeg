@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('@findeg/db/connection', () => {
+  throw new Error('@findeg/inventory must not load default connection at import time');
+});
 vi.mock('@findeg/db/queries', () => ({ inventoryQueries: { getAllBalances: vi.fn() } }));
 vi.mock('@findeg/catalog', () => ({
   createProductService: () => ({}),

@@ -198,10 +198,31 @@ describe('public injected Orders package on PostgreSQL', () => {
     ).toEqual([]);
   });
 
+  async function withAuditFailure<T>(
+    action: string,
+    entityId: number,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    const id = String(entityId);
+    await testDb.db.execute(sql`create function public.reject_audit_test() returns trigger
+      language plpgsql as $$ begin raise exception 'injected audit failure'; end; $$`);
+    await testDb.db.execute(sql`create trigger reject_audit_test before insert on ${auditLog}
+      for each row when (NEW.action = ${sql.raw(`'${action}'`)} and NEW.entity_id = ${sql.raw(`'${id}'`)})
+      execute function public.reject_audit_test()`);
+    try {
+      return await run();
+    } finally {
+      await testDb.db.execute(sql`drop trigger reject_audit_test on ${auditLog}`);
+      await testDb.db.execute(sql`drop function public.reject_audit_test()`);
+    }
+  }
+
   it('an audit failure rolls back both Refund statuses', async () => {
     const row = await seed('delivered', 'paid');
     const before = await api().detail(row.id);
-    await expect(api().refund({ ...writer, userId: 2_000_000_000 }, row.id)).rejects.toThrow();
+    await withAuditFailure('refund', row.id, async () => {
+      await expect(api().refund(writer, row.id)).rejects.toThrow('injected audit failure');
+    });
     expect(await api().detail(row.id)).toEqual(before);
   });
 
@@ -288,12 +309,14 @@ describe('public injected Orders package on PostgreSQL', () => {
   it('audit failure rolls back status metadata and durable enqueue', async () => {
     const row = await seed('shipped');
     const before = await api().detail(row.id);
-    await expect(
-      api().changeStatus({ ...writer, userId: 2_000_000_000 }, row.id, {
-        status: 'delivered',
-        adminNotes: 'must roll back',
-      }),
-    ).rejects.toThrow();
+    await withAuditFailure('update_status', row.id, async () => {
+      await expect(
+        api().changeStatus(writer, row.id, {
+          status: 'delivered',
+          adminNotes: 'must roll back',
+        }),
+      ).rejects.toThrow('injected audit failure');
+    });
     expect(await api().detail(row.id)).toEqual(before);
     expect(
       await testDb.db
@@ -301,9 +324,11 @@ describe('public injected Orders package on PostgreSQL', () => {
         .from(outbox)
         .where(eq(outbox.id, `order-status:${row.orderReference}:delivered`)),
     ).toEqual([]);
-    await expect(
-      api().changePaymentStatus({ ...writer, userId: 2_000_000_000 }, row.id, 'paid'),
-    ).rejects.toThrow();
+    await withAuditFailure('update_payment_status', row.id, async () => {
+      await expect(api().changePaymentStatus(writer, row.id, 'paid')).rejects.toThrow(
+        'injected audit failure',
+      );
+    });
     expect(await api().detail(row.id)).toEqual(before);
   });
   it('serializes concurrent commands with exactly one audit and notification', async () => {
