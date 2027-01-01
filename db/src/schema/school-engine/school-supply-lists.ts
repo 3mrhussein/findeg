@@ -19,8 +19,6 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { businessPartners } from '../identity/partners';
-import { productVariants } from '../catalog/product-variants';
 import type { TranslationMap } from '../catalog/types';
 import { schoolEngineSchema } from '../schemas';
 
@@ -31,9 +29,7 @@ export interface SupplyListSpecification {
 
 /** A Business Partner's school-specific profile, separate from its lists. */
 export const partnerSchoolProfiles = schoolEngineSchema.table('partner_school_profiles', {
-  businessPartnerId: integer('business_partner_id')
-    .primaryKey()
-    .references(() => businessPartners.id, { onDelete: 'restrict' }),
+  businessPartnerId: integer('business_partner_id').primaryKey(),
   governorate: text('governorate'),
   area: text('area'),
   schoolType: text('school_type'),
@@ -46,9 +42,7 @@ export const schoolSupplyLists = schoolEngineSchema.table(
   'school_supply_lists',
   {
     id: serial('id').primaryKey(),
-    businessPartnerId: integer('business_partner_id')
-      .notNull()
-      .references(() => businessPartners.id, { onDelete: 'restrict' }),
+    businessPartnerId: integer('business_partner_id').notNull(),
     grade: text('grade').notNull(),
     academicYear: text('academic_year').notNull(),
     localizedTitle: jsonb('localized_title').$type<TranslationMap>().notNull(),
@@ -96,7 +90,7 @@ export const schoolSupplyListItems = schoolEngineSchema.table(
       .notNull()
       .references(() => schoolSupplyLists.id, { onDelete: 'cascade' }),
     // A draft may be incomplete. Deleting a published default is prevented by the freeze trigger.
-    variantId: integer('variant_id').references(() => productVariants.id, { onDelete: 'set null' }),
+    variantId: integer('variant_id'),
     exactItem: boolean('exact_item').notNull().default(false),
     specification: jsonb('specification').$type<SupplyListSpecification>(),
     required: boolean('required').notNull().default(true),

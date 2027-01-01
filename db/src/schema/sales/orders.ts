@@ -32,8 +32,6 @@ import { salesSchema } from '../schemas';
 import { users } from '../identity/users';
 import { products } from '../catalog/products';
 import { productVariants } from '../catalog/product-variants';
-import { businessPartners } from '../identity/partners';
-import { schoolSupplyListItems, schoolSupplyLists } from '../school-engine/school-supply-lists';
 import { orderStatusEnum, paymentStatusEnum, paymentMethodEnum } from '../enums';
 import { StoredShippingAddress, VariantSnapshot } from '@findeg/db/types';
 import { CurrencyCode } from '@findeg/domain';
@@ -55,7 +53,7 @@ export const orders = salesSchema.table(
       .$defaultFn(() => generateOrderReference())
       .notNull(),
 
-    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+    userId: integer('user_id'),
 
     /** Email for guest checkout (no userId) */
     guestEmail: varchar('guest_email', { length: 255 }),
@@ -84,14 +82,10 @@ export const orders = salesSchema.table(
 
     // School Supply List attribution is all-null for an ordinary Cart order and
     // all-present for an order accepted from exactly one published list version.
-    schoolSupplyListId: integer('school_supply_list_id').references(() => schoolSupplyLists.id, {
-      onDelete: 'restrict',
-    }),
+    schoolSupplyListId: integer('school_supply_list_id'),
     schoolSupplyListPublicCode: text('school_supply_list_public_code'),
     schoolSupplyListPublishedAt: timestamp('school_supply_list_published_at'),
-    businessPartnerId: integer('business_partner_id').references(() => businessPartners.id, {
-      onDelete: 'restrict',
-    }),
+    businessPartnerId: integer('business_partner_id'),
 
     /** List Offer basis points applied at acceptance; null when no offer was active. */
     listOfferBasisPoints: integer('list_offer_basis_points'),
@@ -134,15 +128,12 @@ export const orderItems = salesSchema.table(
     orderId: integer('order_id')
       .notNull()
       .references(() => orders.id, { onDelete: 'cascade' }),
-    productId: integer('product_id').references(() => products.id, { onDelete: 'set null' }),
+    productId: integer('product_id'),
 
-    /** FK to the specific variant (SKU) that was purchased */
-    variantId: integer('variant_id').references(() => productVariants.id, { onDelete: 'set null' }),
+    /** Reference to the specific variant (SKU) that was purchased */
+    variantId: integer('variant_id'),
 
-    schoolSupplyListItemId: integer('school_supply_list_item_id').references(
-      () => schoolSupplyListItems.id,
-      { onDelete: 'restrict' },
-    ),
+    schoolSupplyListItemId: integer('school_supply_list_item_id'),
     isSubstitute: boolean('is_substitute'),
 
     quantity: integer('quantity').notNull(),
@@ -219,7 +210,7 @@ export const orderNotes = salesSchema.table(
     orderId: integer('order_id')
       .notNull()
       .references(() => orders.id, { onDelete: 'cascade' }),
-    authorId: integer('author_id').references(() => users.id, { onDelete: 'set null' }),
+    authorId: integer('author_id'),
     authorName: text('author_name').notNull(),
     note: text('note').notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),

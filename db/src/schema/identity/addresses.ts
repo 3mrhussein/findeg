@@ -5,9 +5,7 @@ import { salesSchema } from '../schemas';
 
 export const addresses = salesSchema.table('addresses', {
   id: serial('id').primaryKey(),
-  userId: integer('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').notNull(),
   label: text('label').default('Home').notNull(),
   fullName: text('full_name').notNull(),
   phone: varchar('phone', { length: 20 }).notNull(),

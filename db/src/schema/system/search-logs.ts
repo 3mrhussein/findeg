@@ -25,7 +25,7 @@ export const searchLogs = systemSchema.table('search_logs', {
   /** Results count shown to user */
   resultsCount: integer('results_count').notNull(),
 
-  userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+  userId: integer('user_id'),
 
   /** Anonymized session identifier or userId */
   sessionId: text('session_id'),
