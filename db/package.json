@@ -35,6 +35,7 @@
     "db:drop": "drizzle-kit drop --config ./drizzle.config.ts",
     "db:studio": "drizzle-kit studio --config ./drizzle.config.ts",
     "db:setup": "npm run db:migrate && npm run db:seed",
+    "db:check-integrity": "node ./check-integrity.mjs",
     "type-check": "tsc --noEmit",
     "lint": "eslint .",
     "clean": " rm -rf node_modules dist .turbo",
