@@ -1,5 +1,7 @@
+import { and, desc, eq } from 'drizzle-orm';
 import { auditLog, type AuditLog } from '@findeg/db/schema/platform';
-import type { PlatformTransaction } from '../../types';
+import { resolveExecutor } from '../../helpers';
+import type { PlatformExecutor, PlatformTransaction } from '../../types';
 
 export interface AuditRecordInput {
   readonly adminUserId?: number | null;
@@ -36,4 +38,20 @@ export async function record(tx: PlatformTransaction, input: AuditRecordInput): 
     throw new Error('Failed to insert platform.audit_log record');
   }
   return entry;
+}
+
+/**
+ * Lists audit log entries for a given entity ordered newest first.
+ */
+export async function listByEntity(
+  entityType: string,
+  entityId: string,
+  executor?: PlatformExecutor,
+): Promise<AuditLog[]> {
+  const exec = await resolveExecutor(executor);
+  return exec
+    .select()
+    .from(auditLog)
+    .where(and(eq(auditLog.entityType, entityType), eq(auditLog.entityId, entityId)))
+    .orderBy(desc(auditLog.createdAt), desc(auditLog.id));
 }

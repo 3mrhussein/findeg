@@ -54,8 +54,6 @@ export interface AttributedSalesRow {
 
 /**
  * Narrow read port for Attributed Order & monthly sales queries owned by `@findeg/orders`.
- * Temporarily defaults to a lazy import of `@findeg/db/queries/partner-sales` until #692
- * moves `partner-sales` into `@findeg/orders` and wires `L6 partners -> L5 orders`.
  */
 export interface PartnerSalesReadPort {
   listAttributedOrders(

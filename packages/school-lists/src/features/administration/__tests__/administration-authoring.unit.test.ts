@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/db';
+import { PERMISSION_CODES } from '@findeg/db/types';
 import { AdminSchoolSupplyListService } from '../index';
 import type { ISchoolSupplyListService, SupplyListStaffActor } from '../../../types';
 

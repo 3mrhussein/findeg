@@ -26,9 +26,8 @@ export interface UpsertPartnerSchoolProfileInput {
 }
 
 /**
- * Narrow port for `school_lists.partner_school_profiles` owned by `@findeg/school-lists`.
- * Temporarily defaults to a lazy import of `@findeg/db/queries/partners` until #692 moves
- * `partner_school_profiles` into `@findeg/school-lists` and wires it from L7.
+ * Narrow port for `school_lists.partner_school_profiles` owned by `@findeg/school-lists`,
+ * wired at L7 composition roots.
  */
 export interface PartnerSchoolProfilePort {
   getByPartnerId(

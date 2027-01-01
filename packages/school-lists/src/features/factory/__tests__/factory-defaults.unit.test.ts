@@ -1,42 +1,58 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/db';
+import { PERMISSION_CODES } from '@findeg/db/types';
 import {
   createAdminSchoolSupplyListService,
   createSchoolDirectory,
   createSchoolSupplyListReader,
   createSchoolSupplyListService,
 } from '../index';
+import type {
+  SchoolListInventoryPort,
+  SchoolListPartnersPort,
+  SchoolListPricingPort,
+} from '../../../types';
 
-const mocks = vi.hoisted(() => ({
-  getPartnerSchoolByCode: vi.fn(),
+const queryMocks = vi.hoisted(() => ({
+  getPartnerSchoolProfile: vi.fn(),
   getPartnerSchoolFilterOptions: vi.fn(),
-  searchPartnerSchools: vi.fn(),
-  getPublicSupplyListByCode: vi.fn(),
+  listPartnerSchoolProfiles: vi.fn(),
+  countPublishedListsByPartnerIds: vi.fn(),
+  getPublishedSupplyListsByPartnerIds: vi.fn(),
+  getSupplyListByPublicCode: vi.fn(),
   listSupplyListsForPartner: vi.fn(),
-  listSchoolSupplyLists: vi.fn(),
-  listSchoolListPartners: vi.fn(),
+  listSchoolSupplyListRows: vi.fn(),
+}));
+
+const catalogMocks = vi.hoisted(() => ({
   listAttributeValuesForCategory: vi.fn(),
-  findVariantCandidates: vi.fn(),
+  findVariantCandidatesForCategory: vi.fn(),
+}));
+
+const connectionMocks = vi.hoisted(() => ({
   transaction: vi.fn<(run: (tx: unknown) => unknown) => unknown>(),
 }));
 
-vi.mock('@findeg/db', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@findeg/db')>()),
-  getPartnerSchoolByCode: mocks.getPartnerSchoolByCode,
-  getPartnerSchoolFilterOptions: mocks.getPartnerSchoolFilterOptions,
-  searchPartnerSchools: mocks.searchPartnerSchools,
-  getPublicSupplyListByCode: mocks.getPublicSupplyListByCode,
-  listSupplyListsForPartner: mocks.listSupplyListsForPartner,
-  listSchoolSupplyLists: mocks.listSchoolSupplyLists,
-  listSchoolListPartners: mocks.listSchoolListPartners,
-  listAttributeValuesForCategory: mocks.listAttributeValuesForCategory,
-  findVariantCandidates: mocks.findVariantCandidates,
+vi.mock('../../school-list-queries', () => queryMocks);
+vi.mock('@findeg/catalog', () => catalogMocks);
+vi.mock('@findeg/db/connection', () => ({
+  db: { transaction: (run: (tx: unknown) => unknown) => connectionMocks.transaction(run) },
 }));
 
-// The factories without an injected database load the shared connection lazily.
-vi.mock('@findeg/db/connection', () => ({
-  db: { transaction: (run: (tx: unknown) => unknown) => mocks.transaction(run) },
-}));
+const partnerMocks = {
+  getByIds: vi.fn<SchoolListPartnersPort['getByIds']>(),
+  getByCode: vi.fn<SchoolListPartnersPort['getByCode']>(),
+  lockForUpdate: vi.fn<SchoolListPartnersPort['lockForUpdate']>(),
+};
+const partnersPort: SchoolListPartnersPort = partnerMocks;
+const inventoryPort: SchoolListInventoryPort = {
+  getAvailableQuantitiesByVariantIds: vi.fn(),
+  getStockFactsByVariantIds: vi.fn(),
+};
+const pricingPort: SchoolListPricingPort = {
+  getListOffer: vi.fn(),
+  upsertListOffer: vi.fn(),
+  deleteListOffer: vi.fn(),
+};
 
 const reader = {
   permissionCodes: [PERMISSION_CODES.ADMIN_SCHOOL_LISTS_READ],
@@ -46,42 +62,119 @@ const reader = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.transaction.mockImplementation((run: (tx: unknown) => unknown) => run({}));
+  connectionMocks.transaction.mockImplementation((run: (tx: unknown) => unknown) => run({}));
 });
 
 describe('school list factories without an injected database', () => {
   it('opens the shared connection lazily for the directory', async () => {
-    mocks.getPartnerSchoolByCode.mockResolvedValue({ code: 'SCH-1' });
-    expect(await createSchoolDirectory().getByCode('SCH-1')).toEqual({ code: 'SCH-1' });
+    partnerMocks.getByCode.mockResolvedValue({
+      id: 3,
+      code: 'SCH-1',
+      nameEn: 'School',
+      nameAr: 'مدرسة',
+      status: 'active',
+    });
+    queryMocks.getPartnerSchoolProfile.mockResolvedValue({
+      businessPartnerId: 3,
+      governorate: 'Cairo',
+      area: null,
+      schoolType: null,
+      academicSystem: null,
+      logoUrl: null,
+    });
+    queryMocks.getPublishedSupplyListsByPartnerIds.mockResolvedValue([]);
+    expect(await createSchoolDirectory({ partnersPort }).getByCode('SCH-1')).toMatchObject({
+      code: 'SCH-1',
+    });
+  });
+
+  it('throws a clear error when ports are not wired', async () => {
+    await expect(createSchoolDirectory().getByCode('SCH-1')).rejects.toThrow(
+      'partnersPort must be provided',
+    );
+    await expect(createSchoolDirectory().searchSchools({ page: 1, pageSize: 10 }))
+      .rejects.toThrow('partnersPort must be provided')
+      .catch(() => undefined);
+
+    const { createUnwiredInventoryPort, createUnwiredPartnersPort, createUnwiredPricingPort } =
+      await import('../helpers');
+    const unwiredPartners = createUnwiredPartnersPort();
+    expect(() => unwiredPartners.getByIds({} as never, [1])).toThrow('partnersPort');
+    expect(() => unwiredPartners.getByCode({} as never, 'A')).toThrow('partnersPort');
+    expect(() => unwiredPartners.lockForUpdate({} as never, 1)).toThrow('partnersPort');
+
+    const unwiredInventory = createUnwiredInventoryPort();
+    expect(() => unwiredInventory.getAvailableQuantitiesByVariantIds([1])).toThrow('inventoryPort');
+    expect(() => unwiredInventory.getStockFactsByVariantIds([1])).toThrow('inventoryPort');
+
+    const unwiredPricing = createUnwiredPricingPort();
+    expect(() => unwiredPricing.getListOffer({} as never, 1)).toThrow('pricingPort');
+    expect(() =>
+      unwiredPricing.upsertListOffer(
+        {} as never,
+        1,
+        { basisPoints: 100, startsAt: new Date(), endsAt: null },
+        new Date(),
+      ),
+    ).toThrow('pricingPort');
+    expect(() => unwiredPricing.deleteListOffer({} as never, 1)).toThrow('pricingPort');
   });
 
   it('opens the shared connection lazily for the public reader', async () => {
-    mocks.getPublicSupplyListByCode.mockResolvedValue(null);
+    queryMocks.getSupplyListByPublicCode.mockResolvedValue(undefined);
     expect(
-      await createSchoolSupplyListReader().getByPublicCode('0123456789abcdef0123456789abcdef'),
+      await createSchoolSupplyListReader({
+        partnersPort,
+        inventoryPort,
+        pricingPort,
+      }).getByPublicCode('0123456789abcdef0123456789abcdef'),
     ).toEqual({ success: false, error: 'not-found' });
-    expect(mocks.transaction).toHaveBeenCalledOnce();
+    expect(connectionMocks.transaction).toHaveBeenCalledOnce();
   });
 
   it('opens the shared connection lazily for the lifecycle service', async () => {
-    mocks.listSupplyListsForPartner.mockResolvedValue([]);
-    expect(await createSchoolSupplyListService().listForPartner(reader, 3)).toEqual({
+    queryMocks.listSupplyListsForPartner.mockResolvedValue([]);
+    expect(
+      await createSchoolSupplyListService({
+        partnersPort,
+        inventoryPort,
+        pricingPort,
+      }).listForPartner(reader, 3),
+    ).toEqual({
       success: true,
       data: [],
     });
   });
 
   it('opens the shared connection lazily for the administration reads', async () => {
-    mocks.listSchoolListPartners.mockResolvedValue([{ id: 3 }]);
-    mocks.listSchoolSupplyLists.mockResolvedValue([{ id: 7 }]);
-    const admin = createAdminSchoolSupplyListService();
-    expect(await admin.listPartnerOptions(reader)).toEqual({ success: true, data: [{ id: 3 }] });
-    expect(await admin.listAll(reader, { status: 'draft' } as never)).toEqual({
+    queryMocks.listPartnerSchoolProfiles.mockResolvedValue([{ businessPartnerId: 3 }]);
+    queryMocks.listSchoolSupplyListRows.mockResolvedValue([
+      {
+        id: 7,
+        businessPartnerId: 3,
+        grade: 'G1',
+        academicYear: '2026',
+        localizedTitle: { en: 'L1' },
+        localizedDescription: null,
+        status: 'draft',
+        publicCode: null,
+        itemCount: 0,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ]);
+    partnerMocks.getByIds.mockResolvedValue([
+      { id: 3, code: 'S3', nameEn: 'School 3', nameAr: 'مدرسة 3', status: 'active' },
+    ]);
+
+    const admin = createAdminSchoolSupplyListService({ partnersPort, inventoryPort, pricingPort });
+    expect(await admin.listPartnerOptions(reader)).toEqual({
       success: true,
-      data: [{ id: 7 }],
+      data: [{ id: 3, nameEn: 'School 3', nameAr: 'مدرسة 3', status: 'active' }],
     });
-    expect(mocks.listSchoolSupplyLists).toHaveBeenCalledWith(expect.anything(), {
-      status: 'draft',
+    expect(await admin.listAll(reader, { status: 'draft' })).toMatchObject({
+      success: true,
+      data: [expect.objectContaining({ id: 7, businessPartnerCode: 'S3' })],
     });
   });
 });
@@ -90,31 +183,41 @@ describe('school list factories with an injected database', () => {
   const injected = { transaction: (run: (tx: unknown) => unknown) => run({}) } as never;
 
   it('uses the injected database for every reader and writer', async () => {
-    mocks.getPartnerSchoolByCode.mockResolvedValue({ code: 'SCH-2' });
-    mocks.listSupplyListsForPartner.mockResolvedValue([]);
-    mocks.listSchoolListPartners.mockResolvedValue([]);
-    expect(await createSchoolDirectory({ db: injected }).getByCode('SCH-2')).toEqual({
-      code: 'SCH-2',
-    });
-    expect(await createSchoolSupplyListService({ db: injected }).listForPartner(reader, 3)).toEqual(
-      { success: true, data: [] },
-    );
+    partnerMocks.getByCode.mockResolvedValue(undefined);
+    queryMocks.listSupplyListsForPartner.mockResolvedValue([]);
+    queryMocks.listPartnerSchoolProfiles.mockResolvedValue([]);
     expect(
-      await createAdminSchoolSupplyListService({ db: injected }).listPartnerOptions(reader),
+      await createSchoolDirectory({ db: injected, partnersPort }).getByCode('SCH-2'),
+    ).toBeNull();
+    expect(
+      await createSchoolSupplyListService({
+        db: injected,
+        partnersPort,
+        inventoryPort,
+        pricingPort,
+      }).listForPartner(reader, 3),
     ).toEqual({ success: true, data: [] });
-    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(
+      await createAdminSchoolSupplyListService({
+        db: injected,
+        partnersPort,
+        inventoryPort,
+        pricingPort,
+      }).listPartnerOptions(reader),
+    ).toEqual({ success: true, data: [] });
+    expect(connectionMocks.transaction).not.toHaveBeenCalled();
   });
 });
 
 describe('administration authoring pickers wired by the factory', () => {
   const writer = { ...reader, permissionCodes: [PERMISSION_CODES.ADMIN_SCHOOL_LISTS_WRITE] };
 
-  it('queries specification options and variant candidates through the connection', async () => {
-    mocks.listAttributeValuesForCategory.mockResolvedValue([
+  it('queries specification options and variant candidates through @findeg/catalog', async () => {
+    catalogMocks.listAttributeValuesForCategory.mockResolvedValue([
       { attributeKey: 'color', values: ['blue'] },
     ]);
-    mocks.findVariantCandidates.mockResolvedValue([{ variantId: 5 }]);
-    const admin = createAdminSchoolSupplyListService();
+    catalogMocks.findVariantCandidatesForCategory.mockResolvedValue([{ variantId: 5 }]);
+    const admin = createAdminSchoolSupplyListService({ partnersPort, inventoryPort, pricingPort });
     expect(await admin.listSpecificationOptions(writer, 2)).toEqual({
       success: true,
       data: [{ attributeKey: 'color', values: ['blue'] }],

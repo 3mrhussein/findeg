@@ -5,7 +5,7 @@ import type {
   CheckoutQuote,
   CheckoutValidateInput,
 } from '../checkout-input/types';
-import type { DbTransaction } from '@findeg/db/queries';
+import type { OrderTransaction } from '../../helpers/database';
 
 export interface CheckoutValidateSuccess {
   success: true;
@@ -64,7 +64,7 @@ export type CheckoutAcceptResult = CheckoutAcceptSuccess | CheckoutAcceptFailure
  * Order on the same transaction. Payloads hold ids only (ADR-0008).
  */
 export type OutboxEnqueue = (
-  tx: DbTransaction,
+  tx: OrderTransaction,
   id: string,
   kind: string,
   payload: Record<string, unknown>,

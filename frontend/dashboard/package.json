@@ -27,6 +27,7 @@
     "@findeg/inventory": "workspace:*",
     "@findeg/orders": "workspace:*",
     "@findeg/platform": "workspace:*",
+    "@findeg/pricing": "workspace:*",
     "@findeg/school-lists": "workspace:*",
     "@findeg/ui": "workspace:*",
     "@hookform/resolvers": "^5.9.2",

@@ -5,7 +5,8 @@ vi.mock('@findeg/db/connection', async () => {
   return { db: fakeDatabase().db };
 });
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../order-queries', () => ({
+  orderQueries: {},
   checkoutIdempotencyQueries: {
     // A stored row with another fingerprint answers the replay check without a database.
     findByScopeAndKey: () => Promise.resolve({ fingerprint: 'stored-elsewhere', response: null }),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/db';
+import { PERMISSION_CODES } from '@findeg/db/types';
 import { canReadSupplyLists, canWriteSupplyLists } from '../index';
 
 const staff = (permissionCodes: string[] = []) => ({

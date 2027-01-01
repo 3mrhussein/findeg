@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { attributes, categories, productVariants, products, variantAttributes } from '@findeg/db';
-import { findVariantCandidates, listAttributeValuesForCategory } from '@findeg/db';
+import { findVariantCandidatesForCategory, listAttributeValuesForCategory } from '@findeg/catalog';
 import {
   connectToTestDatabase,
   type TestDatabase,
@@ -88,7 +88,7 @@ describe('School Supply List catalog queries', () => {
       await variant(cat, [{ attribute: color, value: 'red' }], { variantActive: false });
       await variant(cat, [{ attribute: color, value: 'green' }], { productActive: false });
 
-      const candidates = await findVariantCandidates(testDb.db, { categoryId: cat });
+      const candidates = await findVariantCandidatesForCategory({ categoryId: cat }, testDb.db);
 
       expect(candidates).toEqual([
         { variantId: active, categoryId: cat, attributes: { [color.key]: 'blue' } },
@@ -102,19 +102,21 @@ describe('School Supply List catalog queries', () => {
       const b = await variant(cat);
       await variant(other);
 
-      const inCategory = await findVariantCandidates(testDb.db, { categoryId: cat });
+      const inCategory = await findVariantCandidatesForCategory({ categoryId: cat }, testDb.db);
       expect(inCategory.map((c) => c.variantId)).toEqual([a, b]);
 
-      const byIds = await findVariantCandidates(testDb.db, { variantIds: [b] });
+      const byIds = await findVariantCandidatesForCategory({ variantIds: [b] }, testDb.db);
       expect(byIds.map((c) => c.variantId)).toEqual([b]);
-      expect(await findVariantCandidates(testDb.db, { variantIds: [] })).toEqual([]);
+      expect(await findVariantCandidatesForCategory({ variantIds: [] }, testDb.db)).toEqual([]);
     });
 
     it('has no row limit', async () => {
       const cat = await category();
       for (let i = 0; i < 60; i += 1) await variant(cat);
 
-      expect(await findVariantCandidates(testDb.db, { categoryId: cat })).toHaveLength(60);
+      expect(await findVariantCandidatesForCategory({ categoryId: cat }, testDb.db)).toHaveLength(
+        60,
+      );
     });
 
     it('feeds eligibleVariants end to end', async () => {
@@ -132,7 +134,7 @@ describe('School Supply List catalog queries', () => {
       await variant(cat, [{ attribute: color, value: 'red' }]);
       await variant(cat, [{ attribute: color, value: 'blue' }], { variantActive: false });
 
-      const candidates = await findVariantCandidates(testDb.db, { categoryId: cat });
+      const candidates = await findVariantCandidatesForCategory({ categoryId: cat }, testDb.db);
       const result = eligibleVariants(
         {
           variantId: blueA4,
@@ -152,7 +154,7 @@ describe('School Supply List catalog queries', () => {
     await testDb.db.update(attributes).set({ key: '__proto__' }).where(eq(attributes.id, odd.id));
     const matching = await variant(cat, [{ attribute: odd, value: 'x' }]);
 
-    const candidates = await findVariantCandidates(testDb.db, { categoryId: cat });
+    const candidates = await findVariantCandidatesForCategory({ categoryId: cat }, testDb.db);
     const result = eligibleVariants(
       {
         variantId: matching,
@@ -177,7 +179,7 @@ describe('School Supply List catalog queries', () => {
       await variant(cat, [{ attribute: color, value: 'blue' }]);
       await variant(cat, [{ attribute: color, value: 'green' }], { variantActive: false });
 
-      expect(await listAttributeValuesForCategory(testDb.db, cat)).toEqual([
+      expect(await listAttributeValuesForCategory(cat, testDb.db)).toEqual([
         { attributeKey: color.key, values: ['blue', 'red'] },
       ]);
     });
@@ -187,7 +189,7 @@ describe('School Supply List catalog queries', () => {
       const size = await attribute('size', ['A5', 'A4', 'A3']);
       await variant(cat, [{ attribute: size, value: 'A4' }]);
 
-      expect(await listAttributeValuesForCategory(testDb.db, cat)).toEqual([
+      expect(await listAttributeValuesForCategory(cat, testDb.db)).toEqual([
         { attributeKey: size.key, values: ['A3', 'A4', 'A5'] },
       ]);
     });
@@ -197,7 +199,7 @@ describe('School Supply List catalog queries', () => {
       const size = await attribute('size', []);
       await variant(cat, [{ attribute: size, value: 'A4' }]);
 
-      expect(await listAttributeValuesForCategory(testDb.db, cat)).toEqual([]);
+      expect(await listAttributeValuesForCategory(cat, testDb.db)).toEqual([]);
     });
 
     it('is scoped to the category and empty when nothing is in use', async () => {
@@ -206,7 +208,7 @@ describe('School Supply List catalog queries', () => {
       const color = await attribute('color');
       await variant(other, [{ attribute: color, value: 'blue' }]);
 
-      expect(await listAttributeValuesForCategory(testDb.db, cat)).toEqual([]);
+      expect(await listAttributeValuesForCategory(cat, testDb.db)).toEqual([]);
     });
   });
 });

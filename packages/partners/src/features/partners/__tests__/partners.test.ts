@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERMISSION_CODES } from '@findeg/db/types';
 import * as partnerQueries from '../../partner-queries';
-import { PartnerService, defaultPartnerSchoolProfilePort } from '../index';
+import { PartnerService } from '../index';
+import type { PartnerSchoolProfilePort } from '../../../helpers/partner/types';
 
 vi.mock('../../partner-queries', () => ({
   getBusinessPartnerById: vi.fn(),
@@ -14,11 +15,14 @@ vi.mock('../../partner-queries', () => ({
   setBusinessPartnerStatus: vi.fn(),
   updateBusinessPartner: vi.fn(),
 }));
-const legacySchoolProfileQueries = vi.hoisted(() => ({
-  getPartnerSchoolProfile: vi.fn(),
-  upsertPartnerSchoolProfile: vi.fn(),
-}));
-vi.mock('@findeg/db/queries/partners', () => legacySchoolProfileQueries);
+const schoolProfilePortMocks = {
+  getPartnerSchoolProfile: vi.fn<PartnerSchoolProfilePort['getByPartnerId']>(),
+  upsertPartnerSchoolProfile: vi.fn<PartnerSchoolProfilePort['upsert']>(),
+};
+const testSchoolProfilePort: PartnerSchoolProfilePort = {
+  getByPartnerId: (executor, id) => schoolProfilePortMocks.getPartnerSchoolProfile(executor, id),
+  upsert: (tx, values) => schoolProfilePortMocks.upsertPartnerSchoolProfile(tx, values),
+};
 
 const staff = {
   kind: 'staff' as const,
@@ -52,11 +56,8 @@ const profile = {
 };
 
 const service = () =>
-  new PartnerService(
-    () => Promise.resolve().then(() => executor as never),
-    defaultPartnerSchoolProfilePort,
-  );
-const q = { ...vi.mocked(partnerQueries), ...legacySchoolProfileQueries };
+  new PartnerService(() => Promise.resolve().then(() => executor as never), testSchoolProfilePort);
+const q = { ...vi.mocked(partnerQueries), ...schoolProfilePortMocks };
 
 beforeEach(() => {
   vi.resetAllMocks();

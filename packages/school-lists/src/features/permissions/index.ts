@@ -1,5 +1,8 @@
-import { PERMISSION_CODES, systemAdmin } from '@findeg/db';
-import { SupplyListIdSchema as supplyListIdSchema } from '@findeg/db';
+import {
+  PERMISSION_CODES,
+  SupplyListIdSchema as supplyListIdSchema,
+  systemAdmin,
+} from '@findeg/db/types';
 import type { SupplyListStaffActor } from '../../types';
 
 function isStaff(actor: SupplyListStaffActor): boolean {

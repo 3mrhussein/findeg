@@ -13,12 +13,15 @@ import {
   createSchoolSupplyListReader,
   type SchoolSearchParams,
 } from '@findeg/school-lists';
+import { schoolListPorts } from './ports';
 
 /**
  * Search the Partner School directory. Uncached: rows carry published-list counts.
  */
 export async function searchSchools(params: SchoolSearchParams) {
-  return createSchoolDirectory().searchSchools(params);
+  return createSchoolDirectory({ partnersPort: schoolListPorts.partnersPort }).searchSchools(
+    params,
+  );
 }
 
 /**
@@ -29,21 +32,21 @@ export async function getSchoolFilterOptions() {
   cacheTag('school-filters');
   cacheLife('hours');
 
-  return createSchoolDirectory().getFilterOptions();
+  return createSchoolDirectory({ partnersPort: schoolListPorts.partnersPort }).getFilterOptions();
 }
 
 /**
  * Get a Partner School profile by its code, with its published lists. Uncached.
  */
 export async function getSchoolProfile(code: string) {
-  return createSchoolDirectory().getByCode(code);
+  return createSchoolDirectory({ partnersPort: schoolListPorts.partnersPort }).getByCode(code);
 }
 
 /**
  * Read a School Supply List by public code. Live/uncached.
  */
 export async function getSchoolSupplyListByPublicCode(publicCode: string) {
-  const result = await createSchoolSupplyListReader().getByPublicCode(publicCode);
+  const result = await createSchoolSupplyListReader(schoolListPorts).getByPublicCode(publicCode);
   if (!result.success) {
     if (result.error === 'not-found') return null;
     throw new Error(result.error);

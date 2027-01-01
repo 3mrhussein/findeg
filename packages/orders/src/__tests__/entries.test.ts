@@ -44,11 +44,17 @@ const ROOT_RUNTIME_EXPORTS = [
   'createCheckoutService',
   'createGuestAccessService',
   'createOrders',
+  'getAttributedOrderTotals',
+  'getFirstAttributedOrderMonth',
   'guestAccessId',
+  'hasPurchasedProduct',
   'hashCode',
+  'listAttributedOrders',
+  'listAttributedSalesRows',
   'mintCode',
   'orderAcceptedId',
   'orderStatusId',
+  'readOrderPaymentStatus',
 ];
 
 describe('root runtime entry', () => {

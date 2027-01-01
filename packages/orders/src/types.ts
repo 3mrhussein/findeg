@@ -1,7 +1,11 @@
 import { DEFAULT_CURRENCY, BUSINESS_TIME_ZONE } from '@findeg/domain';
 import type { OrderStatus, PaymentStatus, PaymentMethod } from '@findeg/domain/types';
-import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import type * as schema from '@findeg/db/schema';
+import type {
+  OrderDatabase,
+  OrderExecutor,
+  OrderReadExecutor,
+  OrderTransaction,
+} from './helpers/database';
 import type {
   OrderStatusTransitionResult,
   PaymentStatusTransitionResult,
@@ -9,7 +13,7 @@ import type {
 import type { OrderStatusUpdate, ShippingAddress, VariantSnapshot } from './features/input-schemas';
 import type { OrderStaffActor } from './features/write-permission';
 
-export type OrderDatabase = PostgresJsDatabase<typeof schema>;
+export type { OrderDatabase, OrderExecutor, OrderReadExecutor, OrderTransaction };
 
 export interface OrdersDependencies {
   db?: OrderDatabase;
@@ -177,4 +181,17 @@ export type {
   GuestAccessRequestInput,
   GuestAccessVerifyInput,
 } from './features/guest-access-input';
-export type * from './index';
+export type {
+  AttributedOrderFilter,
+  AttributedOrderRow,
+  AttributedOrderTotalsRow,
+  AttributedSalesRow,
+} from './features/order-queries';
+export type {
+  OrderStatus,
+  OrderStatusUpdate,
+  PaymentStatus,
+  ShippingAddress,
+  VariantSnapshot,
+} from './features/input-schemas';
+export type { NotifiedOrderStatus, OrderStatusPayload } from './features/order-events';

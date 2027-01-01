@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PERMISSION_CODES } from '@findeg/db/types';
-import type { PartnerDatabase } from '../../partner-queries';
-import { getBusinessPartnerById } from '../../partner-queries';
 import {
-  listAttributedOrders,
   getAttributedOrderTotals,
   getFirstAttributedOrderMonth,
+  listAttributedOrders,
   listAttributedSalesRows,
-} from '@findeg/db/queries/partner-sales';
+} from '@findeg/orders';
+import type { PartnerDatabase } from '../../partner-queries';
+import { getBusinessPartnerById } from '../../partner-queries';
 import { createPartnerSalesServices } from '../index';
 
 vi.mock('@findeg/db/connection', () => ({
@@ -16,13 +16,14 @@ vi.mock('@findeg/db/connection', () => ({
 vi.mock('../../partner-queries', () => ({
   getBusinessPartnerById: vi.fn(() => Promise.resolve().then(() => ({ id: 1 }))),
 }));
-vi.mock('@findeg/db/queries/partner-sales', () => ({
+vi.mock('@findeg/orders', () => ({
   listAttributedOrders: vi.fn(() => Promise.resolve().then(() => [])),
   getAttributedOrderTotals: vi.fn(() =>
     Promise.resolve().then(() => ({
       orderCount: 0,
+      grossPiasters: 0n,
+      discountPiasters: 0n,
       chargedPiasters: 0n,
-      quantity: 0,
     })),
   ),
   getFirstAttributedOrderMonth: vi.fn(() => Promise.resolve().then(() => null)),
