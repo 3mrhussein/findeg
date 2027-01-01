@@ -29,6 +29,7 @@
     "@findeg/domain": "workspace:*",
     "@findeg/domain-errors": "workspace:*",
     "@findeg/identity": "workspace:*",
+    "@findeg/orders": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "zod": "^4.6.7",
     "postgres": "^3.4.5"

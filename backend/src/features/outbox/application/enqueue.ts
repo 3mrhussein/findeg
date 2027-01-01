@@ -1,15 +1,15 @@
-import { enqueue as enqueueOnTransaction, type DbTransaction } from '@findeg/db/queries/outbox';
+import { outbox, type PlatformTransaction } from '@findeg/platform';
 
 /**
  * Writes an outbox message on the caller's transaction, so it commits or rolls back with the
  * business change. `id` must be derived from the business fact (`order-accepted:<ref>`); enqueueing
  * the same id twice is a no-op. `payload` holds ids only (ADR-0008).
  */
-export function enqueue(
-  tx: DbTransaction,
+export async function enqueue(
+  tx: PlatformTransaction,
   id: string,
   kind: string,
   payload: Record<string, unknown>,
 ): Promise<void> {
-  return enqueueOnTransaction(tx, id, kind, payload);
+  await outbox.enqueue(tx, { id, kind, payload });
 }

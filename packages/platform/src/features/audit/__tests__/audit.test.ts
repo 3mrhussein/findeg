@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { record } from '../index';
-import type { PlatformTransaction } from '../../../types';
+import { listByEntity, record } from '../index';
+import type { PlatformExecutor, PlatformTransaction } from '../../../types';
 
 describe('platform audit.record', () => {
   it('inserts an audit log row and returns it', async () => {
@@ -67,5 +67,36 @@ describe('platform audit.record', () => {
       ipAddress: null,
       userAgent: null,
     });
+  });
+});
+
+describe('platform audit.listByEntity', () => {
+  it('queries audit_log rows for an entity ordered newest first', async () => {
+    const entries = [
+      {
+        id: 2,
+        adminUserId: 10,
+        entityType: 'order',
+        entityId: '42',
+        action: 'update_status',
+        oldValues: { status: 'pending' },
+        newValues: { status: 'confirmed' },
+        ipAddress: null,
+        userAgent: null,
+        createdAt: new Date('2027-01-02T00:00:00.000Z'),
+      },
+    ];
+    const orderBy = vi.fn().mockResolvedValue(entries);
+    const where = vi.fn().mockReturnValue({ orderBy });
+    const from = vi.fn().mockReturnValue({ where });
+    const select = vi.fn().mockReturnValue({ from });
+    const executor = { select } as unknown as PlatformExecutor;
+
+    const result = await listByEntity('order', '42', executor);
+
+    expect(result).toEqual(entries);
+    expect(select).toHaveBeenCalledOnce();
+    expect(where).toHaveBeenCalledOnce();
+    expect(orderBy).toHaveBeenCalledOnce();
   });
 });

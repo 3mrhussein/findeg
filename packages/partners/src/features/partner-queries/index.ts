@@ -13,13 +13,16 @@ type SchemaTransaction = Parameters<Parameters<SchemaDatabase['transaction']>[0]
  */
 export type PartnerTransaction = Pick<
   SchemaTransaction,
-  'select' | 'insert' | 'update' | 'delete' | 'rollback'
+  'select' | 'selectDistinct' | 'selectDistinctOn' | 'insert' | 'update' | 'delete' | 'rollback'
 >;
 
 /**
  * Structural database surface derived from the scoped `partners` schema.
  */
-export type PartnerDatabase = Pick<SchemaDatabase, 'select' | 'insert' | 'update' | 'delete'> & {
+export type PartnerDatabase = Pick<
+  SchemaDatabase,
+  'select' | 'selectDistinct' | 'selectDistinctOn' | 'insert' | 'update' | 'delete'
+> & {
   transaction<T>(
     fn: (tx: PartnerTransaction) => Promise<T>,
     config?: PgTransactionConfig,

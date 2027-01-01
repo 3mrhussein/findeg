@@ -9,7 +9,11 @@ const storage = vi.hoisted(() => ({
   enqueue: vi.fn(),
 }));
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../../helpers/database', () => ({
+  withOrderTransaction: (_tx: unknown, run: (tx: unknown) => Promise<unknown>) => run({ tx: true }),
+}));
+
+vi.mock('../../order-queries', () => ({
   guestAccessQueries: {
     findGuestOrder: storage.findGuestOrder,
     createRequest: storage.createRequest,
@@ -17,7 +21,6 @@ vi.mock('@findeg/db/queries', () => ({
     attemptVerification: storage.attemptVerification,
   },
   orderQueries: { getById: storage.getById },
-  withTransaction: (_tx: unknown, run: (tx: unknown) => Promise<unknown>) => run({ tx: true }),
 }));
 
 import { createGuestAccessService } from '../index';

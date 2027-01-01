@@ -1,23 +1,141 @@
 import type {
   CreateSupplyListDraftInput,
-  ListOffer,
   ListOfferInput,
-  SchoolSupplyListIndexFilters,
-  SchoolSupplyListIndexRow,
-  SchoolSupplyListItemRow,
-  SchoolSupplyListRow,
   SupplyListItemInput,
   UpdateSupplyListDraftInput,
-} from '@findeg/db';
-import type { BusinessPartnerStatus, PUBLIC_SUPPLY_LIST_STATUSES } from '@findeg/domain';
+} from '@findeg/db/types';
+import type { SchoolSupplyListItemRow, SchoolSupplyListRow } from '@findeg/db/schema/school-lists';
+import type {
+  BusinessPartnerStatus,
+  PUBLIC_SUPPLY_LIST_STATUSES,
+  StockBalance,
+  SupplyListStatus,
+  Warehouse,
+} from '@findeg/domain';
+import type {
+  SchoolSupplyListDatabase,
+  SchoolSupplyListExecutor,
+  SchoolSupplyListReadExecutor,
+  SchoolSupplyListTransaction,
+} from './helpers/database';
 
 export type {
   CreateSupplyListDraftInput,
   UpdateSupplyListDraftInput,
   SupplyListItemInput,
   ListOfferInput,
-} from '@findeg/db';
-export type { SchoolSupplyListIndexFilters, SchoolSupplyListIndexRow } from '@findeg/db';
+} from '@findeg/db/types';
+export type {
+  SchoolSupplyListDatabase,
+  SchoolSupplyListExecutor,
+  SchoolSupplyListReadExecutor,
+  SchoolSupplyListTransaction,
+} from './helpers/database';
+
+export interface SchoolSupplyListIndexFilters {
+  businessPartnerId?: number;
+  academicYear?: string;
+  grade?: string;
+  status?: SupplyListStatus;
+}
+
+export interface SchoolSupplyListIndexRow {
+  id: number;
+  businessPartnerId: number;
+  businessPartnerNameEn: string;
+  businessPartnerNameAr: string;
+  businessPartnerCode: string;
+  businessPartnerStatus: string;
+  grade: string;
+  academicYear: string;
+  localizedTitle: { en?: string; ar?: string };
+  localizedDescription: { en?: string; ar?: string } | null;
+  status: SupplyListStatus;
+  publicCode: string | null;
+  itemCount: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface SchoolListPartnerSummary {
+  id: number;
+  code: string;
+  nameEn: string;
+  nameAr: string;
+  status: BusinessPartnerStatus;
+}
+
+/**
+ * Narrow port for reading/locking `partners.business_partners` (owned by L6 `@findeg/partners`),
+ * wired at L7 composition roots.
+ */
+export interface SchoolListPartnersPort {
+  getByIds(
+    executor: SchoolSupplyListReadExecutor,
+    ids: number[],
+  ): Promise<SchoolListPartnerSummary[]>;
+  getByCode(
+    executor: SchoolSupplyListReadExecutor,
+    code: string,
+  ): Promise<SchoolListPartnerSummary | undefined>;
+  lockForUpdate(
+    tx: SchoolSupplyListTransaction,
+    id: number,
+  ): Promise<SchoolListPartnerSummary | undefined>;
+}
+
+export interface SchoolListStockFacts {
+  balances: StockBalance[];
+  warehouses: Warehouse[];
+}
+
+/**
+ * Narrow port for `inventory.*` reads (owned by peer L3 `@findeg/inventory`),
+ * wired at L7 composition roots.
+ */
+export interface SchoolListInventoryPort {
+  getAvailableQuantitiesByVariantIds(
+    variantIds: number[],
+    executor?: SchoolSupplyListExecutor,
+  ): Promise<Map<number, number>>;
+  getStockFactsByVariantIds(
+    variantIds: number[],
+    executor?: SchoolSupplyListExecutor,
+  ): Promise<SchoolListStockFacts>;
+}
+
+export interface SchoolListOfferRow {
+  listId: number;
+  basisPoints: number;
+  startsAt: Date;
+  endsAt: Date | null;
+  updatedAt: Date;
+}
+
+export interface SchoolListOfferTerms {
+  basisPoints: number;
+  startsAt: Date;
+  endsAt: Date | null;
+}
+
+/**
+ * Narrow port for `pricing.list_offers` (owned by L4 `@findeg/pricing`),
+ * wired at L7 composition roots.
+ */
+export interface SchoolListPricingPort {
+  getListOffer(
+    executor: SchoolSupplyListReadExecutor,
+    listId: number,
+    options?: { lock?: 'share' },
+  ): Promise<SchoolListOfferRow | undefined>;
+  upsertListOffer(
+    tx: SchoolSupplyListTransaction,
+    listId: number,
+    terms: SchoolListOfferTerms,
+    now: Date,
+  ): Promise<SchoolListOfferRow>;
+  deleteListOffer(tx: SchoolSupplyListTransaction, listId: number): Promise<void>;
+}
 
 /** Result metadata for cache integration; the package never calls Next.js APIs (spec #434). */
 type ServiceResult<T> = {
@@ -187,7 +305,6 @@ export interface ISchoolSupplyListService {
     actor: SupplyListStaffActor,
     input: CreateSupplyListDraftInput,
   ): Promise<SupplyListResult<SchoolSupplyList>>;
-  /** Clone a published or archived version. Publication replaces it only if it still holds the target slot. */
   cloneToDraft(
     actor: SupplyListStaffActor,
     sourceListId: number,
@@ -203,7 +320,6 @@ export interface ISchoolSupplyListService {
     listId: number,
     input: SupplyListItemInput,
   ): Promise<SupplyListResult<SchoolSupplyListItemRow>>;
-  /** Drafts may have no default yet; Exact mode clears any substitution specification. */
   updateItem(
     actor: SupplyListStaffActor,
     listId: number,
@@ -215,7 +331,6 @@ export interface ISchoolSupplyListService {
     listId: number,
     itemId: number,
   ): Promise<SupplyListResult<void>>;
-  /** All item IDs, once each, in their new order. */
   reorderItems(
     actor: SupplyListStaffActor,
     listId: number,
@@ -227,42 +342,25 @@ export interface ISchoolSupplyListService {
   ): Promise<SupplyListResult<PublishedSupplyList>>;
   archive(actor: SupplyListStaffActor, listId: number): Promise<SupplyListResult<SchoolSupplyList>>;
   getById(actor: SupplyListStaffActor, listId: number): Promise<SupplyListResult<SchoolSupplyList>>;
-  /** Every version (draft, published, archived) a Partner School has, for Staff navigation. */
   listForPartner(
     actor: SupplyListStaffActor,
     businessPartnerId: number,
   ): Promise<SupplyListResult<SchoolSupplyListRow[]>>;
-  /** The list's List Offer, or null when it has none. Offers are not part of the publish freeze. */
   getOffer(
     actor: SupplyListStaffActor,
     listId: number,
-  ): Promise<SupplyListResult<ListOffer | null>>;
-  /** Create or replace the offer on a draft, published or archived list without republishing. */
+  ): Promise<SupplyListResult<SchoolListOfferRow | null>>;
   setOffer(
     actor: SupplyListStaffActor,
     listId: number,
     input: ListOfferInput,
-  ): Promise<SupplyListResult<ListOffer>>;
+  ): Promise<SupplyListResult<SchoolListOfferRow>>;
   clearOffer(actor: SupplyListStaffActor, listId: number): Promise<SupplyListResult<void>>;
 }
 
-/**
- * List-checkout request contract (spec #206). Interface only: the checkout
- * spec implements it. `/checkout/validate` and Order Acceptance accept this
- * beside the existing `{ source: 'cart', lines: [{ variantId, quantity }] }`.
- *
- * The server must check that:
- * - the list is `published` (otherwise 409 `list-unavailable`);
- * - each `listItemId` belongs to the list and appears once;
- * - each variant is eligible via `eligibleVariants`, inside the acceptance
- *   transaction with candidates read `FOR SHARE`;
- * - quantities are 1 to 999 and the selection is not empty.
- * Line failures return 422 `selection-invalid` naming the offending `listItemId`s.
- */
 export interface ListCheckoutLine {
   listItemId: number;
   variantId: number;
-  /** 1 to 999. */
   quantity: number;
 }
 
@@ -310,4 +408,12 @@ export interface IAdminSchoolSupplyListService extends ISchoolSupplyListService 
     actor: SupplyListStaffActor,
     categoryId: number,
   ): Promise<SupplyListResult<SpecificationVariantCandidate[]>>;
+}
+
+export interface SchoolSupplyListDependencies {
+  db?: SchoolSupplyListDatabase;
+  clock?: () => Date;
+  partnersPort?: SchoolListPartnersPort;
+  inventoryPort?: SchoolListInventoryPort;
+  pricingPort?: SchoolListPricingPort;
 }

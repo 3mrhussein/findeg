@@ -5,7 +5,7 @@
  * connection-free on import: `@findeg/db/connection` is loaded lazily only when
  * callers omit an explicit database/transaction executor.
  */
-import { record as recordAudit } from './features/audit';
+import { listByEntity as listAuditByEntity, record as recordAudit } from './features/audit';
 import { get as getFlag, list as listFlags, set as setFlag } from './features/flags';
 import {
   create as createNotification,
@@ -49,6 +49,7 @@ export const outbox = {
 
 export const audit = {
   record: recordAudit,
+  listByEntity: listAuditByEntity,
 };
 
 export const timers = {

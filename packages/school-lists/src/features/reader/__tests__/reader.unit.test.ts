@@ -1,38 +1,64 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SchoolSupplyListReader } from '../index';
+import type {
+  SchoolListInventoryPort,
+  SchoolListPartnersPort,
+  SchoolListPricingPort,
+} from '../../../types';
 
-const mocks = vi.hoisted(() => ({
-  getPublicSupplyListByCode: vi.fn(),
-  findVariantCandidates:
-    vi.fn<(_tx: unknown, filter: { categoryId?: number }) => Promise<unknown>>(),
+const queryMocks = vi.hoisted(() => ({
+  getSupplyListByPublicCode: vi.fn(),
+  getPartnerSchoolProfile: vi.fn(),
+  getSupplyListItems: vi.fn(),
+  getSupplyList: vi.fn(),
+}));
+
+const catalogMocks = vi.hoisted(() => ({
+  findVariantCandidatesForCategory:
+    vi.fn<
+      (filter: { categoryId?: number; variantIds?: number[] }, tx: unknown) => Promise<unknown>
+    >(),
   getVariantDisplayDetails: vi.fn(),
-  getAvailableQuantities: vi.fn(),
-  getListOffer: vi.fn(),
 }));
 
-vi.mock('@findeg/db', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@findeg/db')>()),
-  ...mocks,
-}));
+vi.mock('../../school-list-queries', () => queryMocks);
+vi.mock('@findeg/catalog', () => catalogMocks);
+
+const partnerMocks = {
+  getByIds: vi.fn<SchoolListPartnersPort['getByIds']>(),
+  getByCode: vi.fn<SchoolListPartnersPort['getByCode']>(),
+  lockForUpdate: vi.fn<SchoolListPartnersPort['lockForUpdate']>(),
+};
+const inventoryMocks = {
+  getAvailableQuantitiesByVariantIds:
+    vi.fn<SchoolListInventoryPort['getAvailableQuantitiesByVariantIds']>(),
+  getStockFactsByVariantIds: vi.fn<SchoolListInventoryPort['getStockFactsByVariantIds']>(),
+};
+const pricingMocks = {
+  getListOffer: vi.fn<SchoolListPricingPort['getListOffer']>(),
+  upsertListOffer: vi.fn<SchoolListPricingPort['upsertListOffer']>(),
+  deleteListOffer: vi.fn<SchoolListPricingPort['deleteListOffer']>(),
+};
+const partnersPort: SchoolListPartnersPort = partnerMocks;
+const inventoryPort: SchoolListInventoryPort = inventoryMocks;
+const pricingPort: SchoolListPricingPort = pricingMocks;
 
 const CODE = '0123456789abcdef0123456789abcdef';
 const transaction = vi.fn((run: (tx: unknown) => unknown) => run({}));
 const db = { transaction } as never;
-const reader = () => new SchoolSupplyListReader(() => Promise.resolve().then(() => db));
+const reader = () =>
+  new SchoolSupplyListReader(() => Promise.resolve(db), partnersPort, inventoryPort, pricingPort);
 
-const found = (overrides: Record<string, unknown> = {}, items: unknown[] = []) => ({
-  list: {
-    id: 7,
-    status: 'published',
-    grade: 'Grade 5',
-    academicYear: '2026-2027',
-    localizedTitle: { en: 'Grade 5' },
-    localizedDescription: null,
-    heroImageUrl: null,
-  },
-  school: { id: 3, nameEn: 'Nile School', nameAr: 'مدرسة النيل', logoUrl: null },
-  replacementPublicCode: null,
-  items,
+const baseList = (overrides: Record<string, unknown> = {}) => ({
+  id: 7,
+  businessPartnerId: 3,
+  status: 'published',
+  grade: 'Grade 5',
+  academicYear: '2026-2027',
+  localizedTitle: { en: 'Grade 5' },
+  localizedDescription: null,
+  heroImageUrl: null,
+  replacedById: null,
   ...overrides,
 });
 
@@ -49,6 +75,7 @@ const specItem = {
 
 const details = (variantId: number, productName = { en: 'Notebook' }) => ({
   variantId,
+  productId: 100,
   sku: `SKU-${String(variantId)}`,
   productName,
   variantLabel: { en: 'Blue' },
@@ -58,8 +85,20 @@ const details = (variantId: number, productName = { en: 'Notebook' }) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.findVariantCandidates.mockImplementation((_tx, filter) =>
-    Promise.resolve().then(() =>
+  partnerMocks.getByIds.mockResolvedValue([
+    { id: 3, code: 'NILE', nameEn: 'Nile School', nameAr: 'مدرسة النيل', status: 'active' },
+  ]);
+  queryMocks.getPartnerSchoolProfile.mockResolvedValue({
+    businessPartnerId: 3,
+    governorate: 'Cairo',
+    area: null,
+    schoolType: null,
+    academicSystem: null,
+    logoUrl: null,
+  });
+  queryMocks.getSupplyListItems.mockResolvedValue([specItem]);
+  catalogMocks.findVariantCandidatesForCategory.mockImplementation((filter) =>
+    Promise.resolve(
       filter.categoryId !== undefined
         ? [
             { variantId: 5, categoryId: 2, attributes: { color: 'blue' } },
@@ -68,11 +107,11 @@ beforeEach(() => {
         : [{ variantId: 5, categoryId: 2, attributes: { color: 'blue' } }],
     ),
   );
-  mocks.getVariantDisplayDetails.mockImplementation((_tx, ids: number[]) =>
-    Promise.resolve().then(() => ids.map((id) => details(id))),
+  catalogMocks.getVariantDisplayDetails.mockImplementation((ids: number[]) =>
+    Promise.resolve(ids.map((id) => details(id))),
   );
-  mocks.getAvailableQuantities.mockResolvedValue(new Map([[5, 4]]));
-  mocks.getListOffer.mockResolvedValue(null);
+  inventoryMocks.getAvailableQuantitiesByVariantIds.mockResolvedValue(new Map([[5, 4]]));
+  pricingMocks.getListOffer.mockResolvedValue(undefined);
 });
 
 describe('SchoolSupplyListReader', () => {
@@ -81,13 +120,17 @@ describe('SchoolSupplyListReader', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
-  it('answers not-found when no list has the code', async () => {
-    mocks.getPublicSupplyListByCode.mockResolvedValue(null);
+  it('answers not-found when no list has the code or partner is missing', async () => {
+    queryMocks.getSupplyListByPublicCode.mockResolvedValueOnce(undefined);
+    expect(await reader().getByPublicCode(CODE)).toEqual({ success: false, error: 'not-found' });
+
+    queryMocks.getSupplyListByPublicCode.mockResolvedValueOnce(baseList());
+    partnerMocks.getByIds.mockResolvedValueOnce([]);
     expect(await reader().getByPublicCode(CODE)).toEqual({ success: false, error: 'not-found' });
   });
 
   it('returns a published list with its eligible substitutes and stock flags', async () => {
-    mocks.getPublicSupplyListByCode.mockResolvedValue(found({}, [specItem]));
+    queryMocks.getSupplyListByPublicCode.mockResolvedValue(baseList());
     const result = await reader().getByPublicCode(CODE);
     expect(result).toMatchObject({
       success: true,
@@ -113,14 +156,18 @@ describe('SchoolSupplyListReader', () => {
     });
   });
 
-  it('reports archived lists and an active List Offer', async () => {
-    mocks.getPublicSupplyListByCode.mockResolvedValue(
-      found({ list: { ...found().list, status: 'archived' }, replacementPublicCode: CODE }, []),
+  it('reports archived lists, replacement code, and an active List Offer', async () => {
+    queryMocks.getSupplyListByPublicCode.mockResolvedValue(
+      baseList({ status: 'archived', replacedById: 99 }),
     );
-    mocks.getListOffer.mockResolvedValue({
+    queryMocks.getSupplyList.mockResolvedValue({ publicCode: CODE });
+    queryMocks.getSupplyListItems.mockResolvedValue([]);
+    pricingMocks.getListOffer.mockResolvedValue({
+      listId: 7,
       basisPoints: 500,
       startsAt: new Date('2020-01-01T00:00:00Z'),
       endsAt: null,
+      updatedAt: new Date('2020-01-01T00:00:00Z'),
     });
     const result = await reader().getByPublicCode(CODE);
     expect(result).toMatchObject({
@@ -134,19 +181,18 @@ describe('SchoolSupplyListReader', () => {
   });
 
   it('drops items whose default variant was deleted and uses exact items as-is', async () => {
-    mocks.getPublicSupplyListByCode.mockResolvedValue(
-      found({}, [
-        { ...specItem, id: 12, variantId: null },
-        { ...specItem, id: 13, exactItem: true, specification: null },
-      ]),
-    );
+    queryMocks.getSupplyListByPublicCode.mockResolvedValue(baseList());
+    queryMocks.getSupplyListItems.mockResolvedValue([
+      { ...specItem, id: 12, variantId: null },
+      { ...specItem, id: 13, exactItem: true, specification: null },
+    ]);
     const result = await reader().getByPublicCode(CODE);
     expect(result.success && result.data.items.map((item) => item.id)).toEqual([13]);
   });
 
   it('fails loudly when a visible variant has no display details', async () => {
-    mocks.getPublicSupplyListByCode.mockResolvedValue(found({}, [specItem]));
-    mocks.getVariantDisplayDetails.mockResolvedValue([]);
+    queryMocks.getSupplyListByPublicCode.mockResolvedValue(baseList());
+    catalogMocks.getVariantDisplayDetails.mockResolvedValue([]);
     await expect(reader().getByPublicCode(CODE)).rejects.toThrow('missing from the list read');
   });
 });

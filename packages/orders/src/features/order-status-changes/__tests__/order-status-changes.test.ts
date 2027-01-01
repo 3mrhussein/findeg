@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERMISSION_CODES } from '@findeg/db/types';
-import { enqueue } from '@findeg/db/queries/outbox';
 import { consumeOrderStock, releaseOrderStock } from '@findeg/inventory';
+import { audit, outbox } from '@findeg/platform';
 import {
   InvalidOrderStatusTransitionError,
   InvalidPaymentStatusTransitionError,
@@ -10,7 +10,15 @@ import {
 import { createOrders } from '../../../helpers';
 import { fakeDatabase, storedOrder } from '../../../__tests__/fixture';
 
-vi.mock('@findeg/db/queries/outbox', () => ({ enqueue: vi.fn(() => Promise.resolve()) }));
+vi.mock('@findeg/platform', () => ({
+  audit: {
+    record: vi.fn(() => Promise.resolve({ id: 1 })),
+    listByEntity: vi.fn(() => Promise.resolve([])),
+  },
+  outbox: {
+    enqueue: vi.fn(() => Promise.resolve({ enqueued: true })),
+  },
+}));
 vi.mock('@findeg/inventory', () => ({
   consumeOrderStock: vi.fn(() => Promise.resolve()),
   releaseOrderStock: vi.fn(() => Promise.resolve()),
@@ -25,7 +33,8 @@ const now = new Date('2026-10-14T08:00:00Z');
 
 describe('Order status changes', () => {
   beforeEach(() => {
-    vi.mocked(enqueue).mockClear();
+    vi.mocked(outbox.enqueue).mockClear();
+    vi.mocked(audit.record).mockClear();
     vi.mocked(consumeOrderStock).mockClear();
     vi.mocked(releaseOrderStock).mockClear();
   });
@@ -39,15 +48,16 @@ describe('Order status changes', () => {
     );
     expect(result).toEqual({ changed: true, previousStatus: 'pending', status: 'confirmed' });
     expect(fake.callsTo('set')[0].args[0]).toMatchObject({ status: 'confirmed', updatedAt: now });
-    expect(fake.callsTo('values')[0].args[0]).toMatchObject({
+    expect(audit.record).toHaveBeenCalledWith(fake.db, {
       adminUserId: 1,
       entityType: 'order',
       entityId: '9',
       action: 'update_status',
       oldValues: { status: 'pending' },
       newValues: { status: 'confirmed' },
+      createdAt: now,
     });
-    expect(enqueue).not.toHaveBeenCalled();
+    expect(outbox.enqueue).not.toHaveBeenCalled();
   });
 
   it('enqueues the customer notification for a notified status', async () => {
@@ -56,12 +66,11 @@ describe('Order status changes', () => {
       status: 'shipped',
       trackingNumber: 'TRK-9',
     });
-    expect(enqueue).toHaveBeenCalledWith(
-      expect.anything(),
-      'order-status:FE-000009:shipped',
-      'order-status',
-      { orderId: 9, status: 'shipped' },
-    );
+    expect(outbox.enqueue).toHaveBeenCalledWith(expect.anything(), {
+      id: 'order-status:FE-000009:shipped',
+      kind: 'order-status',
+      payload: { orderId: 9, status: 'shipped' },
+    });
     expect(fake.callsTo('set')[0].args[0]).toMatchObject({ status: 'shipped' });
   });
 
@@ -72,10 +81,13 @@ describe('Order status changes', () => {
       trackingNumber: 'NEW',
       adminNotes: 'packed',
     });
-    expect(fake.callsTo('values')[0].args[0]).toMatchObject({
-      oldValues: { status: 'confirmed', trackingNumber: 'OLD', adminNotes: null },
-      newValues: { status: 'processing', trackingNumber: 'NEW', adminNotes: 'packed' },
-    });
+    expect(audit.record).toHaveBeenCalledWith(
+      fake.db,
+      expect.objectContaining({
+        oldValues: { status: 'confirmed', trackingNumber: 'OLD', adminNotes: null },
+        newValues: { status: 'processing', trackingNumber: 'NEW', adminNotes: 'packed' },
+      }),
+    );
   });
 
   it('reports an unchanged status without writing', async () => {
@@ -133,7 +145,10 @@ describe('Order status changes', () => {
     const fake = fakeDatabase([storedOrder({ status: 'delivered', paymentStatus: 'paid' })]);
     const result = await createOrders({ db: fake.db as never, now: () => now }).refund(writer, 9);
     expect(result).toEqual({ changed: true, previousStatus: 'delivered', status: 'refunded' });
-    expect(fake.callsTo('values')[0].args[0]).toMatchObject({ action: 'refund' });
+    expect(audit.record).toHaveBeenCalledWith(
+      fake.db,
+      expect.objectContaining({ action: 'refund' }),
+    );
     expect(fake.callsTo('set')[0].args[0]).toMatchObject({
       status: 'refunded',
       paymentStatus: 'refunded',
@@ -162,11 +177,14 @@ describe('Order status changes', () => {
       'paid',
     );
     expect(result).toEqual({ changed: true, previousStatus: 'unpaid', status: 'paid' });
-    expect(fake.callsTo('values')[0].args[0]).toMatchObject({
-      action: 'update_payment_status',
-      oldValues: { paymentStatus: 'unpaid' },
-      newValues: { paymentStatus: 'paid' },
-    });
+    expect(audit.record).toHaveBeenCalledWith(
+      fake.db,
+      expect.objectContaining({
+        action: 'update_payment_status',
+        oldValues: { paymentStatus: 'unpaid' },
+        newValues: { paymentStatus: 'paid' },
+      }),
+    );
   });
 
   it('reports an unchanged payment status without writing', async () => {

@@ -1,25 +1,45 @@
 /**
  * Order vocabulary for Staff and customer reads and lifecycle commands, Checkout (Quote, Order
- * Acceptance) and Guest Order Access. The server factories, typed errors and Staff write permission
- * are runtime values; the input schemas and the Order-status message protocol are pure and load
- * without application configuration. Database modules load only when an operation runs.
+ * Acceptance) and Guest Order Access. Uses explicit named exports only (no wildcard `export *`)
+ * and stays connection-free on import.
  */
 export { createOrders } from './helpers';
 export type {
+  AttributedOrderFilter,
+  AttributedOrderRow,
+  AttributedOrderTotalsRow,
+  AttributedSalesRow,
   Order,
   OrderActivityEntry,
   OrderDatabase,
   OrderDetail,
+  OrderExecutor,
   OrderFilters,
   OrderItem,
   OrderNote,
+  OrderReadExecutor,
   Orders,
   OrdersDependencies,
   OrderStats,
   OrderStatsOptions,
+  OrderTransaction,
 } from './types';
-export * from './features/input-schemas';
-export * from './features/order-events';
+export {
+  OrderStatusSchema,
+  OrderStatusUpdateSchema,
+  PaymentStatusSchema,
+  ShippingAddressSchema,
+  VariantSnapshotSchema,
+} from './features/input-schemas';
+export type {
+  OrderStatus,
+  OrderStatusUpdate,
+  PaymentStatus,
+  ShippingAddress,
+  VariantSnapshot,
+} from './features/input-schemas';
+export { ORDER_STATUS_KIND, orderStatusId } from './features/order-events';
+export type { NotifiedOrderStatus, OrderStatusPayload } from './features/order-events';
 export {
   InvalidOrderStatusTransitionError,
   InvalidPaymentStatusTransitionError,
@@ -40,10 +60,11 @@ export {
   CheckoutValidateSchema,
   ListCheckoutLineSchema,
 } from './features/checkout-input';
-export { createCheckoutService, CheckoutService } from './features/order-acceptance';
 export {
+  CheckoutService,
   ORDER_ACCEPTED_KIND,
   ORDER_SUCCESS_MESSAGES,
+  createCheckoutService,
   orderAcceptedId,
 } from './features/order-acceptance';
 export { computeOrderFingerprint } from './features/checkout-idempotency';
@@ -54,6 +75,18 @@ export {
 } from './features/checkout-errors';
 export { hashCode, mintCode } from './features/guest-access-codes';
 export { GUEST_ORDER_COOKIE, GUEST_ORDER_TOKEN_SECONDS } from './features/guest-access-token';
-export { createGuestAccessService, GuestAccessService } from './features/guest-access';
-export { GUEST_ACCESS_KIND, guestAccessId } from './features/guest-access';
+export {
+  GUEST_ACCESS_KIND,
+  GuestAccessService,
+  createGuestAccessService,
+  guestAccessId,
+} from './features/guest-access';
 export { GuestAccessRequestSchema, GuestAccessVerifySchema } from './features/guest-access-input';
+export { readOrderPaymentStatus } from './features/order-reads';
+export {
+  getAttributedOrderTotals,
+  getFirstAttributedOrderMonth,
+  hasPurchasedProduct,
+  listAttributedOrders,
+  listAttributedSalesRows,
+} from './features/order-queries';

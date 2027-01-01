@@ -5,7 +5,7 @@ import { NotAuthorizedError } from '@findeg/domain-errors';
 import { requireStaffAction } from '@lib/auth-guard';
 import { PERMISSION_CODES } from '@findeg/identity/types';
 import type { AcademicSystem, Governorate, Locale, SchoolType } from '@findeg/domain';
-import { createPartnerMembershipServices } from '@findeg/partners';
+import { createDashboardPartnerServices } from '@lib/partner-services';
 import { toStaffActor } from '../_lib/toStaffActor';
 
 export interface PartnerFormState {
@@ -23,7 +23,7 @@ export async function savePartnerAction(
   try {
     const session = await requireStaffAction(PERMISSION_CODES.PARTNERS_MANAGE, 'manage partners');
     const actor = toStaffActor(session);
-    const { partners } = createPartnerMembershipServices();
+    const { partners } = createDashboardPartnerServices();
     const fields = {
       code: String(formData.get('code') ?? '').trim(),
       nameEn: String(formData.get('nameEn') ?? ''),

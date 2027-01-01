@@ -1,9 +1,11 @@
-import { GUEST_ORDER_TOKEN_SECONDS } from '../guest-access-token/constants';
+import { withOrderTransaction } from '../../helpers/database';
+import { guestAccessQueries, orderQueries } from '../order-queries';
 import { matchesAnyHash } from '../guest-access-codes';
 import {
   GuestAccessRequestSchema as guestAccessRequestSchema,
   GuestAccessVerifySchema as guestAccessVerifySchema,
 } from '../guest-access-input/helpers';
+import { GUEST_ORDER_TOKEN_SECONDS } from '../guest-access-token/constants';
 import { GUEST_ACCESS_KIND, guestAccessId } from './constants';
 import type {
   GuestAccessServiceOptions,
@@ -14,16 +16,9 @@ import type {
 
 const normalizeReference = (reference: string) => reference.trim().toUpperCase();
 
-/** Sales queries load lazily so this package's root stays free of database configuration. */
-const loadQueries = () => import('@findeg/db/queries');
-
 export class GuestAccessService {
   constructor(private readonly options: GuestAccessServiceOptions) {}
 
-  /**
-   * Always answers `{ success: true }` for well-formed input, whether or not the reference and
-   * email match an Order (or the hourly limit was hit), so nobody can probe which Orders exist.
-   */
   async requestAccess(input: unknown): Promise<RequestAccessResult> {
     const parsed = guestAccessRequestSchema.safeParse(input);
     if (!parsed.success) return { success: false, reason: 'invalid-input' };
@@ -31,8 +26,7 @@ export class GuestAccessService {
     const reference = normalizeReference(parsed.data.reference);
     const email = parsed.data.email.toLowerCase();
 
-    const { guestAccessQueries, withTransaction } = await loadQueries();
-    await withTransaction(undefined, async (tx) => {
+    await withOrderTransaction(undefined, async (tx) => {
       const order = await guestAccessQueries.findGuestOrder(reference, email, tx);
       if (!order) return;
       const request = await guestAccessQueries.createRequest(order.id, tx);
@@ -44,13 +38,11 @@ export class GuestAccessService {
     return { success: true };
   }
 
-  /** A correct code consumes its whole request and yields a token that unlocks only that Order. */
   async verify(input: unknown): Promise<VerifyResult> {
     const parsed = guestAccessVerifySchema.safeParse(input);
     if (!parsed.success) return { success: false, reason: 'invalid-input' };
 
     const orderReference = normalizeReference(parsed.data.reference);
-    const { guestAccessQueries } = await loadQueries();
     const orderId = await guestAccessQueries.findOrderIdByReference(orderReference);
     if (orderId === null) return { success: false, reason: 'invalid-code' };
 
@@ -67,12 +59,10 @@ export class GuestAccessService {
     };
   }
 
-  /** The Order named by `reference`, only if `token` was issued for that very Order. */
   async getOrder(token: string | undefined, reference: string): Promise<GuestOrderView | null> {
     const wanted = normalizeReference(reference);
     if ((await this.options.tokens.verify(token)) !== wanted) return null;
 
-    const { guestAccessQueries, orderQueries } = await loadQueries();
     const orderId = await guestAccessQueries.findOrderIdByReference(wanted);
     const found = orderId === null ? null : await orderQueries.getById(orderId);
     if (!found) return null;

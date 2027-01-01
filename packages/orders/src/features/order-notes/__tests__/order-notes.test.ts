@@ -1,8 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERMISSION_CODES } from '@findeg/db/types';
 import { createOrders } from '../../../helpers';
 import { OrderNotFoundError } from '../../order-errors';
 import { fakeDatabase } from '../../../__tests__/fixture';
+
+const identityMocks = vi.hoisted(() => ({ getUserById: vi.fn(), getUsersByIds: vi.fn() }));
+const platformMocks = vi.hoisted(() => ({
+  audit: { record: vi.fn(), listByEntity: vi.fn() },
+  outbox: { enqueue: vi.fn() },
+}));
+
+vi.mock('@findeg/identity', () => identityMocks);
+vi.mock('@findeg/platform', () => platformMocks);
 
 const writer = {
   kind: 'staff' as const,
@@ -21,6 +30,11 @@ const stored = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('Order notes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    platformMocks.audit.record.mockResolvedValue({ id: 1 });
+  });
+
   it('appends a note with the actor name, writes an audit entry and returns the note', async () => {
     const fake = fakeDatabase([{ id: 9 }], [stored({ note: 'Called the customer' })]);
     const note = await createOrders({ db: fake.db as never, now: () => instant }).addNote(
@@ -46,24 +60,25 @@ describe('Order notes', () => {
         createdAt: instant,
       }),
     );
-    expect(fake.callsTo('values')[1].args[0]).toEqual(
-      expect.objectContaining({
-        adminUserId: 5,
-        entityType: 'order',
-        entityId: '9',
-        action: 'add_note',
-        newValues: { noteId: 1, note: 'Called the customer' },
-      }),
-    );
+    expect(platformMocks.audit.record).toHaveBeenCalledWith(fake.db, {
+      adminUserId: 5,
+      entityType: 'order',
+      entityId: '9',
+      action: 'add_note',
+      oldValues: {},
+      newValues: { noteId: 1, note: 'Called the customer' },
+      createdAt: instant,
+    });
     expect(fake.pendingReads()).toBe(0);
   });
 
   it('names the author from the account when the actor carries no name', async () => {
-    const fake = fakeDatabase(
-      [{ id: 9 }],
-      [{ firstName: 'Omar', lastName: 'Hassan', email: 'omar@example.com' }],
-      [stored({ authorName: 'Omar Hassan' })],
-    );
+    identityMocks.getUserById.mockResolvedValueOnce({
+      firstName: 'Omar',
+      lastName: 'Hassan',
+      email: 'omar@example.com',
+    });
+    const fake = fakeDatabase([{ id: 9 }], [stored({ authorName: 'Omar Hassan' })]);
     const note = await createOrders({ db: fake.db as never, now: () => instant }).addNote(
       writer,
       9,
@@ -73,11 +88,12 @@ describe('Order notes', () => {
   });
 
   it('falls back to the account email when the user has no name', async () => {
-    const fake = fakeDatabase(
-      [{ id: 9 }],
-      [{ firstName: null, lastName: null, email: 'omar@example.com' }],
-      [stored({ authorName: 'omar@example.com' })],
-    );
+    identityMocks.getUserById.mockResolvedValueOnce({
+      firstName: null,
+      lastName: null,
+      email: 'omar@example.com',
+    });
+    const fake = fakeDatabase([{ id: 9 }], [stored({ authorName: 'omar@example.com' })]);
     await createOrders({ db: fake.db as never, now: () => instant }).addNote(writer, 9, 'Check');
     expect(fake.callsTo('values')[0].args[0]).toEqual(
       expect.objectContaining({ authorName: 'omar@example.com' }),
@@ -85,7 +101,8 @@ describe('Order notes', () => {
   });
 
   it('falls back to Staff when the account no longer exists', async () => {
-    const fake = fakeDatabase([{ id: 9 }], [], [stored({ authorName: 'Staff' })]);
+    identityMocks.getUserById.mockResolvedValueOnce(undefined);
+    const fake = fakeDatabase([{ id: 9 }], [stored({ authorName: 'Staff' })]);
     await createOrders({ db: fake.db as never, now: () => instant }).addNote(writer, 9, 'Check');
     expect(fake.callsTo('values')[0].args[0]).toEqual(
       expect.objectContaining({ authorName: 'Staff' }),

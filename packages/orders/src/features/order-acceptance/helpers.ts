@@ -1,9 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
-import { domainId, mapStockBalance } from '@findeg/db';
-import { products, productVariants, type CheckoutIdempotency } from '@findeg/db/schema';
-import type { Db } from '@findeg/db/connection';
-import type { DbTransaction } from '@findeg/db/queries';
+import { getVariantDisplayDetails, lockVariantsForShare } from '@findeg/catalog';
+import type { CheckoutIdempotency } from '@findeg/db/schema/orders';
 import {
   acceptOrder,
   acceptedPaymentMethod,
@@ -17,9 +14,17 @@ import {
   shippingAddress,
   sku,
   sumMoney,
+  type Id,
   type Quote,
+  type StockBalance,
   type VariantId,
 } from '@findeg/domain';
+import {
+  resolveOrderDatabase,
+  resolveOrderExecutor,
+  type OrderTransaction,
+} from '../../helpers/database';
+import { checkoutIdempotencyQueries, orderQueries } from '../order-queries';
 import { computeConfirmation, toCheckoutQuote } from '../checkout-quote/helpers';
 import {
   buildIdempotencyScope,
@@ -57,7 +62,26 @@ import type {
   OutboxEnqueue,
 } from './types';
 
-type Executor = Db | DbTransaction;
+function domainId<Entity extends string>(value: number): Id<Entity> {
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new TypeError('Expected a positive safe integer id');
+  }
+  return value as Id<Entity>;
+}
+
+function mapStockBalance(row: {
+  variantId: number;
+  warehouseId: number;
+  onHand: number;
+  reserved: number;
+}): StockBalance {
+  return {
+    variantId: domainId<'ProductVariant'>(row.variantId),
+    warehouseId: domainId<'Warehouse'>(row.warehouseId),
+    onHand: row.onHand,
+    reserved: row.reserved,
+  };
+}
 
 /** Validated, normalized accept request with its derived idempotency scope and fingerprint. */
 type AcceptRequest = (
@@ -83,9 +107,6 @@ function rejected(
   return { success: false, status, error: { code, message, ...extra } };
 }
 
-/** Loads the default connection and the Sales queries only when a database operation runs. */
-const loadDatabase = () => import('@findeg/db/connection').then(({ db }) => db);
-const loadQueries = () => import('@findeg/db/queries');
 const loadInventory = () => import('@findeg/inventory');
 
 export class CheckoutService implements ICheckoutService {
@@ -160,18 +181,14 @@ export class CheckoutService implements ICheckoutService {
     const request = prepared.request;
 
     // Check saved outcome before any re-quote (ADR-0005)
-    const queries = await loadQueries();
     const replay = this.replayOutcome(
-      await queries.checkoutIdempotencyQueries.findByScopeAndKey(
-        request.scope,
-        request.idempotencyKey,
-      ),
+      await checkoutIdempotencyQueries.findByScopeAndKey(request.scope, request.idempotencyKey),
       request.fingerprint,
     );
     if (replay) return replay;
 
     try {
-      const db = await loadDatabase();
+      const db = await resolveOrderDatabase();
       return await db.transaction((tx) => this.placeOrder(tx, request));
     } catch (err: unknown) {
       return this.recoverAcceptFailure(err, request);
@@ -334,10 +351,9 @@ export class CheckoutService implements ICheckoutService {
    * stock and persist the outcome atomically.
    */
   private async placeOrder(
-    tx: DbTransaction,
+    tx: OrderTransaction,
     request: AcceptRequest,
   ): Promise<CheckoutAcceptResult> {
-    const queries = await loadQueries();
     const {
       source,
       publicCode,
@@ -353,7 +369,7 @@ export class CheckoutService implements ICheckoutService {
     } = request;
 
     // 1. Insert idempotency row first inside acceptance transaction so concurrent retries serialize
-    const claim = await queries.checkoutIdempotencyQueries.claimKey(
+    const claim = await checkoutIdempotencyQueries.claimKey(
       {
         scope,
         key: idempotencyKey,
@@ -417,7 +433,7 @@ export class CheckoutService implements ICheckoutService {
 
     // 4. Create the Order and Order Items (reuses variantMap without redundant second query)
     const create = (reference: string) =>
-      queries.orderQueries.create(
+      orderQueries.create(
         {
           orderReference: reference,
           userId,
@@ -474,7 +490,7 @@ export class CheckoutService implements ICheckoutService {
         stored = await create(reference);
         break;
       } catch (err) {
-        if (!queries.orderQueries.isOrderReferenceConflict(err) || attempt === 4) throw err;
+        if (!orderQueries.isOrderReferenceConflict(err) || attempt === 4) throw err;
         reference = generateOrderReference(randomBytes);
       }
     }
@@ -501,7 +517,7 @@ export class CheckoutService implements ICheckoutService {
     };
 
     // 7. Persist outcome on the idempotency row before commit
-    await queries.checkoutIdempotencyQueries.recordSuccess(
+    await checkoutIdempotencyQueries.recordSuccess(
       claim.id,
       {
         orderId: order.id,
@@ -523,15 +539,11 @@ export class CheckoutService implements ICheckoutService {
     err: unknown,
     request: AcceptRequest,
   ): Promise<CheckoutAcceptResult> {
-    const queries = await loadQueries();
-    if (queries.checkoutIdempotencyQueries.isScopeKeyConflict(err)) {
+    if (checkoutIdempotencyQueries.isScopeKeyConflict(err)) {
       // A concurrent attempt holds this key; wait briefly for its outcome and replay it.
       for (let attempt = 0; attempt < 10; attempt++) {
         const replay = this.replayOutcome(
-          await queries.checkoutIdempotencyQueries.findByScopeAndKey(
-            request.scope,
-            request.idempotencyKey,
-          ),
+          await checkoutIdempotencyQueries.findByScopeAndKey(request.scope, request.idempotencyKey),
           request.fingerprint,
         );
         if (replay) return replay;
@@ -568,7 +580,7 @@ export class CheckoutService implements ICheckoutService {
    */
   private async calculateQuote(
     lines: Array<{ variantId: number; quantity: number }>,
-    tx?: DbTransaction,
+    tx?: OrderTransaction,
   ): Promise<{
     quote: Quote;
     variantMap: Map<
@@ -584,45 +596,49 @@ export class CheckoutService implements ICheckoutService {
   }> {
     // Domain merges and validates the lines before any database module loads.
     const merged = cart(lines.map((line) => ({ ...line, variantId: line.variantId as VariantId })));
-    const variantIds = merged.lines.map((line) => line.variantId);
-    const executor: Executor = tx ?? (await loadDatabase());
+    const variantIds = [...merged.lines.map((line) => line.variantId)].sort((a, b) => a - b);
+    const executor = await resolveOrderExecutor(tx);
 
-    const query = executor
-      .select({
-        id: productVariants.id,
-        productId: productVariants.productId,
-        sku: productVariants.sku,
-        localizedLabel: productVariants.localizedLabel,
-        productName: products.localizedName,
-        basePrice: productVariants.basePrice,
-        isActive: productVariants.isActive,
-        productIsActive: products.isActive,
-      })
-      .from(productVariants)
-      .innerJoin(products, eq(productVariants.productId, products.id))
-      .where(
-        and(
-          inArray(productVariants.id, variantIds),
-          eq(productVariants.isActive, true),
-          eq(products.isActive, true),
-        ),
-      )
-      .orderBy(productVariants.id);
+    if (tx) {
+      const locked = await lockVariantsForShare(tx, variantIds);
+      if (
+        locked.length !== variantIds.length ||
+        locked.some((row) => !row.variantActive || !row.productActive)
+      ) {
+        throw new UnavailableVariantError();
+      }
+    } else {
+      const candidates = await (
+        await import('@findeg/catalog')
+      ).findVariantCandidatesForCategory({ variantIds }, executor);
+      if (candidates.length !== variantIds.length) {
+        throw new UnavailableVariantError();
+      }
+    }
 
-    const availableVariants = tx ? await query.for('share') : await query;
+    const availableVariants = await getVariantDisplayDetails(variantIds, executor);
     if (availableVariants.length !== variantIds.length) {
       throw new UnavailableVariantError();
     }
 
-    const variantMap = new Map(availableVariants.map((v) => [v.id, v]));
+    const variantMap = new Map(
+      availableVariants.map((v) => [
+        v.variantId,
+        {
+          id: v.variantId,
+          productId: v.productId,
+          sku: v.sku,
+          localizedLabel: v.variantLabel,
+          productName: v.productName,
+          basePrice: v.price,
+        },
+      ]),
+    );
     const quote = priceQuote(
       { kind: 'cart' },
       merged.lines.map((line) => {
-        const variant =
-          variantMap.get(line.variantId) ??
-          (() => {
-            throw new Error('Expected a value');
-          })();
+        const variant = variantMap.get(line.variantId);
+        if (!variant) throw new Error('Expected a value');
         const name = variant.productName as Record<string, string>;
         return {
           ...line,

@@ -1,13 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrders } from '../../../helpers';
 import { fakeDatabase, storedItem, storedOrder } from '../../../__tests__/fixture';
 
-const row = (overrides: Record<string, unknown> = {}) => ({
-  order: storedOrder(overrides),
-  user: null,
-});
+const identityMocks = vi.hoisted(() => ({ getUsersByIds: vi.fn(), getUserById: vi.fn() }));
+const platformMocks = vi.hoisted(() => ({
+  audit: { listByEntity: vi.fn(), record: vi.fn() },
+  outbox: { enqueue: vi.fn() },
+}));
+
+vi.mock('@findeg/identity', () => identityMocks);
+vi.mock('@findeg/platform', () => platformMocks);
 
 describe('Order reads', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    identityMocks.getUsersByIds.mockResolvedValue([]);
+    platformMocks.audit.listByEntity.mockResolvedValue([]);
+  });
+
   it('returns null for an unknown Order and accepts a numeric string id', async () => {
     const fake = fakeDatabase([]);
     expect(await createOrders({ db: fake.db as never }).get('12')).toBeNull();
@@ -15,7 +25,7 @@ describe('Order reads', () => {
   });
 
   it('loads an Order with its items in piasters', async () => {
-    const fake = fakeDatabase([row()], [storedItem()]);
+    const fake = fakeDatabase([storedOrder()], [storedItem()]);
     const order = await createOrders({ db: fake.db as never }).get(9);
     expect(order).toMatchObject({
       id: 9,
@@ -27,7 +37,7 @@ describe('Order reads', () => {
   });
 
   it('lists Orders with a default page of 50 and reports the total', async () => {
-    const fake = fakeDatabase([row()], [{ count: 1 }], [storedItem()]);
+    const fake = fakeDatabase([storedOrder()], [{ count: 1 }], [storedItem()]);
     const result = await createOrders({ db: fake.db as never }).list();
     expect(result.total).toBe(1);
     expect(result.orders).toHaveLength(1);
@@ -58,10 +68,15 @@ describe('Order reads', () => {
     expect(fake.callsTo('where')).toHaveLength(2);
   });
 
-  it('lists a customer history with their items', async () => {
-    const fake = fakeDatabase([{ order: storedOrder({ userId: 4 }), user: null }], [storedItem()]);
+  it('lists a customer history with their items hydrated from @findeg/identity', async () => {
+    identityMocks.getUsersByIds.mockResolvedValueOnce([
+      { id: 4, firstName: 'Nour', lastName: 'Hassan', email: 'nour@example.com' },
+    ]);
+    const fake = fakeDatabase([storedOrder({ userId: 4 })], [storedItem()]);
     const orders = await createOrders({ db: fake.db as never }).listForCustomer(4);
-    expect(orders).toEqual([expect.objectContaining({ id: 9, userId: 4 })]);
+    expect(orders).toEqual([
+      expect.objectContaining({ id: 9, userId: 4, customerEmail: 'nour@example.com' }),
+    ]);
   });
 
   it('returns no customer history without rows and skips the item query', async () => {
@@ -93,38 +108,30 @@ describe('Order reads', () => {
     expect(await createOrders({ db: fakeDatabase([]).db as never }).detail(9)).toBeNull();
   });
 
-  it('builds the activity trail with the admin name and the changed value', async () => {
+  it('builds the activity trail with @findeg/platform audit logs and @findeg/identity admin names', async () => {
     const when = new Date('2026-10-02T09:00:00Z');
-    const fake = fakeDatabase(
-      [row()],
-      [storedItem()],
-      [
-        {
-          log: {
-            id: 2,
-            action: 'update_status',
-            adminUserId: 5,
-            oldValues: { status: 'pending' },
-            newValues: { status: 'confirmed' },
-            createdAt: when,
-          },
-          firstName: 'Amina',
-          lastName: null,
-        },
-        {
-          log: {
-            id: 1,
-            action: 'update_notes',
-            adminUserId: null,
-            oldValues: null,
-            newValues: { adminNotes: 'packed' },
-            createdAt: when,
-          },
-          firstName: null,
-          lastName: null,
-        },
-      ],
-    );
+    platformMocks.audit.listByEntity.mockResolvedValueOnce([
+      {
+        id: 2,
+        action: 'update_status',
+        adminUserId: 5,
+        oldValues: { status: 'pending' },
+        newValues: { status: 'confirmed' },
+        createdAt: when,
+      },
+      {
+        id: 1,
+        action: 'update_notes',
+        adminUserId: null,
+        oldValues: null,
+        newValues: { adminNotes: 'packed' },
+        createdAt: when,
+      },
+    ]);
+    identityMocks.getUsersByIds.mockResolvedValueOnce([
+      { id: 5, firstName: 'Amina', lastName: null, email: 'amina@example.com' },
+    ]);
+    const fake = fakeDatabase([storedOrder()], [storedItem()], []);
     const detail = await createOrders({ db: fake.db as never }).detail(9);
     expect(detail?.activity).toEqual([
       expect.objectContaining({
@@ -148,6 +155,7 @@ describe('Order reads', () => {
 
 describe('Order detail notes', () => {
   it('carries the internal notes of the Order alongside the activity trail', async () => {
+    platformMocks.audit.listByEntity.mockResolvedValueOnce([]);
     const note = {
       id: 3,
       orderId: 9,
@@ -156,7 +164,7 @@ describe('Order detail notes', () => {
       note: 'Customer asked for evening delivery',
       createdAt: new Date('2026-10-03T08:00:00Z'),
     };
-    const fake = fakeDatabase([row()], [storedItem()], [], [note]);
+    const fake = fakeDatabase([storedOrder()], [storedItem()], [note]);
     const detail = await createOrders({ db: fake.db as never }).detail(9);
     expect(detail?.notes).toEqual([note]);
     expect(detail?.activity).toEqual([]);

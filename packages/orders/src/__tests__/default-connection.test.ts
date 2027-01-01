@@ -3,12 +3,18 @@ import { PERMISSION_CODES } from '@findeg/db/types';
 import { createOrders } from '../helpers';
 import { fakeDatabase, storedOrder } from './fixture';
 
-// Without an injected database, Orders resolves the application connection lazily; this test
-// stands in for that connection so the default path runs without PostgreSQL.
 vi.mock('@findeg/db/connection', async () => {
   const { fakeDatabase: connect, storedItem } = await import('./fixture');
-  return { db: connect([{ order: storedOrder(), user: null }], [storedItem()]).db };
+  return { db: connect([storedOrder()], [storedItem()]).db };
 });
+vi.mock('@findeg/identity', () => ({ getUsersByIds: vi.fn(() => Promise.resolve([])) }));
+vi.mock('@findeg/platform', () => ({
+  audit: {
+    record: vi.fn(() => Promise.resolve({ id: 1 })),
+    listByEntity: vi.fn(() => Promise.resolve([])),
+  },
+  outbox: { enqueue: vi.fn(() => Promise.resolve({ enqueued: true })) },
+}));
 
 describe('Orders with the default connection', () => {
   it('resolves the application connection on the first query', async () => {

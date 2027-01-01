@@ -1,5 +1,7 @@
 import { desc, eq } from 'drizzle-orm';
-import { auditLog, orderNotes, orders, users } from '@findeg/db/schema';
+import { orderNotes, orders } from '@findeg/db/schema/orders';
+import { getUserById } from '@findeg/identity';
+import { audit } from '@findeg/platform';
 import type { OrderContext, OrderDatabase, OrderNote, Orders } from '../../types';
 import { OrderNotFoundError } from '../order-errors';
 import { noteText, orderId } from '../validation';
@@ -30,13 +32,7 @@ export async function selectOrderNotes(db: OrderDatabase, id: number): Promise<O
 
 /** The name shown on a note: the account's name, else its email, else Staff. */
 async function authorNameFor(db: OrderDatabase, userId: number): Promise<string> {
-  const user = (
-    await db
-      .select({ firstName: users.firstName, lastName: users.lastName, email: users.email })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1)
-  ).at(0);
+  const user = await getUserById(db, userId);
   if (!user) return 'Staff';
   return [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
 }
@@ -61,7 +57,7 @@ export function createOrderNotes({
 
       return db.transaction(async (tx) => {
         const changedAt = now();
-        const [inserted] = await tx
+        const rows = await tx
           .insert(orderNotes)
           .values({
             orderId: key,
@@ -71,8 +67,10 @@ export function createOrderNotes({
             createdAt: changedAt,
           })
           .returning();
+        const inserted = rows.at(0);
+        if (!inserted) throw new Error('Failed to insert orders.order_notes row');
 
-        await tx.insert(auditLog).values({
+        await audit.record(tx, {
           adminUserId: actor.userId,
           entityType: 'order',
           entityId: String(key),

@@ -16,6 +16,6 @@ export default defineConfig({
       NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
     },
     // Integration tests need Postgres; they run via vitest.integration.config.ts.
-    exclude: ['**/node_modules/**', '**/dist/**', 'src/**/*.integration.test.ts'],
+    exclude: [...(nodeTest.exclude ?? []), 'src/**/*.integration.test.ts'],
   },
 });

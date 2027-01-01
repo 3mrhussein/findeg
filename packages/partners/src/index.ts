@@ -30,8 +30,8 @@ export interface PartnerMembershipDependencies {
    */
   enqueue?: EnqueueInvitation;
   /**
-   * Port for `school_lists.partner_school_profiles` owned by `@findeg/school-lists`.
-   * Temporarily defaults to a lazy `@findeg/db/queries/partners` adapter until #692 wires L7.
+   * Port for `school_lists.partner_school_profiles` owned by `@findeg/school-lists`,
+   * wired at the L7 composition root.
    */
   schoolProfilePort?: PartnerSchoolProfilePort;
 }

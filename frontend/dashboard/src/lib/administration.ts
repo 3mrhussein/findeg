@@ -27,6 +27,7 @@ import { createAuditLogService } from '@findeg/backend/features/audit';
 
 // Dashboard composition
 import { AdminDashboardService } from './dashboard-service';
+import { schoolListPorts } from './partner-services';
 import { createAdminSchoolSupplyListService } from '@findeg/school-lists';
 import {
   createAdminInventoryService,
@@ -64,7 +65,7 @@ export function createAdministrationServices(): AdministrationServices {
     deleteUnusedVariantBalances,
     getStockTotalsByVariantIds,
   );
-  const adminSchoolSupplyListService = createAdminSchoolSupplyListService();
+  const adminSchoolSupplyListService = createAdminSchoolSupplyListService(schoolListPorts);
 
   // Create admin services (inject repository dependencies)
   return {

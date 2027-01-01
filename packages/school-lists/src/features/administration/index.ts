@@ -1,7 +1,7 @@
 import {
   SupplyListIdSchema as supplyListIdSchema,
   SupplyListItemSchema as supplyListItemSchema,
-} from '@findeg/db';
+} from '@findeg/db/types';
 import { canReadSupplyLists, canWriteSupplyLists } from '../permissions';
 import type {
   CreateSupplyListDraftInput,

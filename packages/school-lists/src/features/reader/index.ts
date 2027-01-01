@@ -1,22 +1,33 @@
 import {
-  findVariantCandidates,
-  getAvailableQuantities,
-  getListOffer,
-  getPublicSupplyListByCode,
+  findVariantCandidatesForCategory,
   getVariantDisplayDetails,
-  type SchoolSupplyListDatabase,
   type VariantCandidateRow,
-} from '@findeg/db';
+} from '@findeg/catalog';
+import {
+  PUBLIC_CODE_PATTERN,
+  PUBLIC_SUPPLY_LIST_STATUSES,
+  listOfferBasisPointsAt,
+} from '@findeg/domain';
 import { eligibleVariants } from '../eligibility/index';
+import {
+  getPartnerSchoolProfile,
+  getSupplyList,
+  getSupplyListByPublicCode,
+  getSupplyListItems,
+} from '../school-list-queries';
 import type {
   ISchoolSupplyListReader,
   PublicSupplyListItem,
   PublicSupplyListOffer,
   PublicSupplyListResult,
   PublicSupplyListVariant,
+  SchoolListInventoryPort,
+  SchoolListPartnersPort,
+  SchoolListPricingPort,
+  SchoolSupplyListDatabase,
 } from '../../types';
 
-import { PUBLIC_CODE_PATTERN, listOfferBasisPointsAt } from '@findeg/domain';
+const PUBLIC_STATUS_SET: ReadonlySet<string> = new Set(PUBLIC_SUPPLY_LIST_STATUSES);
 
 function differingAttributes(
   candidate: Record<string, string>,
@@ -32,19 +43,38 @@ function differingAttributes(
  * caller decides whether to cache.
  */
 export class SchoolSupplyListReader implements ISchoolSupplyListReader {
-  constructor(private readonly getDb: () => Promise<SchoolSupplyListDatabase>) {}
+  constructor(
+    private readonly getDb: () => Promise<SchoolSupplyListDatabase>,
+    private readonly partnersPort: SchoolListPartnersPort,
+    private readonly inventoryPort: SchoolListInventoryPort,
+    private readonly pricingPort: SchoolListPricingPort,
+  ) {}
 
   async getByPublicCode(publicCode: string): Promise<PublicSupplyListResult> {
     if (!PUBLIC_CODE_PATTERN.test(publicCode)) return { success: false, error: 'not-found' };
     const db = await this.getDb();
-    // One snapshot so items, candidates and stock agree with each other.
+    // One snapshot so items, candidates, stock, and offers agree with each other.
     return db.transaction(
       async (tx): Promise<PublicSupplyListResult> => {
-        const found = await getPublicSupplyListByCode(tx, publicCode);
-        if (!found) return { success: false, error: 'not-found' };
-        const { list, school, replacementPublicCode } = found;
+        const list = await getSupplyListByPublicCode(publicCode, tx);
+        if (!list || !PUBLIC_STATUS_SET.has(list.status)) {
+          return { success: false, error: 'not-found' };
+        }
+
+        const [partners, profile, rawItems, replacement] = await Promise.all([
+          this.partnersPort.getByIds(tx, [list.businessPartnerId]),
+          getPartnerSchoolProfile(tx, list.businessPartnerId),
+          getSupplyListItems(tx, list.id),
+          list.replacedById !== null
+            ? getSupplyList(tx, list.replacedById)
+            : Promise.resolve(undefined),
+        ]);
+        const partner = partners.at(0);
+        if (!partner) return { success: false, error: 'not-found' };
+
+        const replacementPublicCode = replacement?.publicCode ?? null;
         // A published default is frozen, so a null variant only means the variant was deleted.
-        const items = found.items.flatMap((item) =>
+        const items = rawItems.flatMap((item) =>
           item.variantId === null ? [] : [{ ...item, variantId: item.variantId }],
         );
 
@@ -56,10 +86,10 @@ export class SchoolSupplyListReader implements ISchoolSupplyListReader {
         );
         const pools = new Map<number, VariantCandidateRow[]>();
         for (const categoryId of categoryIds) {
-          pools.set(categoryId, await findVariantCandidates(tx, { categoryId }));
+          pools.set(categoryId, await findVariantCandidatesForCategory({ categoryId }, tx));
         }
         const defaults = new Map(
-          (await findVariantCandidates(tx, { variantIds: defaultIds })).map((c) => [
+          (await findVariantCandidatesForCategory({ variantIds: defaultIds }, tx)).map((c) => [
             c.variantId,
             c,
           ]),
@@ -79,9 +109,10 @@ export class SchoolSupplyListReader implements ISchoolSupplyListReader {
             ...perItem.flatMap((p) => p.eligible.map((c) => c.variantId)),
           ]),
         ];
-        const [details, availability] = await Promise.all([
-          getVariantDisplayDetails(tx, variantIds),
-          getAvailableQuantities(tx, variantIds),
+        const [details, availability, offerRow] = await Promise.all([
+          getVariantDisplayDetails(variantIds, tx),
+          this.inventoryPort.getAvailableQuantitiesByVariantIds(variantIds, tx),
+          this.pricingPort.getListOffer(tx, list.id),
         ]);
         const detailsById = new Map(details.map((d) => [d.variantId, d]));
         const toVariant = (variantId: number): PublicSupplyListVariant => {
@@ -116,7 +147,6 @@ export class SchoolSupplyListReader implements ISchoolSupplyListReader {
           };
         });
 
-        const offerRow = await getListOffer(tx, list.id);
         const activeBasisPoints = offerRow ? listOfferBasisPointsAt(offerRow, new Date()) : null;
         const offer: PublicSupplyListOffer | null =
           activeBasisPoints !== null && offerRow
@@ -138,7 +168,12 @@ export class SchoolSupplyListReader implements ISchoolSupplyListReader {
             title: list.localizedTitle,
             description: list.localizedDescription,
             heroImageUrl: list.heroImageUrl,
-            school,
+            school: {
+              id: partner.id,
+              nameEn: partner.nameEn,
+              nameAr: partner.nameAr,
+              logoUrl: profile?.logoUrl ?? null,
+            },
             replacementPublicCode,
             offer,
             items: publicItems,

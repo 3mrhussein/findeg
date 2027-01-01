@@ -19,6 +19,7 @@ import {
   type SupplyListResult,
   type SupplyListStaffActor,
 } from '../../../index';
+import { createTestSchoolListPorts } from '../../factory/__tests__/helpers';
 
 const staff: SupplyListStaffActor = { kind: 'staff', userId: 1, activeRoleIds: ['system_admin'] };
 
@@ -38,8 +39,9 @@ describe('Partner School directory on real Postgres', () => {
 
   beforeAll(() => {
     testDb = connectToTestDatabase();
-    directory = createSchoolDirectory({ db: testDb.db });
-    lists = createSchoolSupplyListService({ db: testDb.db });
+    const ports = createTestSchoolListPorts(testDb.db);
+    directory = createSchoolDirectory({ db: testDb.db, partnersPort: ports.partnersPort });
+    lists = createSchoolSupplyListService({ db: testDb.db, ...ports });
   });
   afterAll(async () => testDb.close());
 

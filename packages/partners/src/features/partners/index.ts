@@ -12,7 +12,6 @@ import {
   type BusinessPartnerPatch,
   type BusinessPartnerRow,
   type PartnerDatabase,
-  type PartnerExecutor,
   type PartnerTransaction,
 } from '../partner-queries';
 import type { BusinessPartnerStatus as PartnerStatus } from '@findeg/domain';
@@ -40,7 +39,6 @@ import type {
   SavePartnerSchoolProfileInput,
   StaffActor,
   UpdatePartnerInput,
-  UpsertPartnerSchoolProfileInput,
 } from '../../helpers/partner/types';
 import { partnerFailure } from '../../helpers/domain-failures/index';
 import { canManagePartners, canViewPartners, fail, ok } from '../../helpers/shared/index';
@@ -96,31 +94,13 @@ function snapshot(row: BusinessPartnerRow) {
   return { code: row.code, nameEn: row.nameEn, nameAr: row.nameAr, status: row.status };
 }
 
-/**
- * Temporary lazy adapter until #692 moves `partner_school_profiles` into `@findeg/school-lists`
- * and wires it from L7.
- */
+function missingSchoolProfilePort(): never {
+  throw new Error('PartnerService schoolProfilePort must be wired at the composition root');
+}
+
 export const defaultPartnerSchoolProfilePort: PartnerSchoolProfilePort = {
-  async getByPartnerId(
-    executor: PartnerExecutor,
-    businessPartnerId: number,
-  ): Promise<PartnerSchoolProfileRow | undefined> {
-    const queries = await import('@findeg/db/queries/partners');
-    return queries.getPartnerSchoolProfile(
-      executor as unknown as Parameters<typeof queries.getPartnerSchoolProfile>[0],
-      businessPartnerId,
-    );
-  },
-  async upsert(
-    executor: PartnerTransaction,
-    values: UpsertPartnerSchoolProfileInput,
-  ): Promise<PartnerSchoolProfileRow> {
-    const queries = await import('@findeg/db/queries/partners');
-    return queries.upsertPartnerSchoolProfile(
-      executor as unknown as Parameters<typeof queries.upsertPartnerSchoolProfile>[0],
-      values,
-    );
-  },
+  getByPartnerId: () => missingSchoolProfilePort(),
+  upsert: () => missingSchoolProfilePort(),
 };
 
 /**

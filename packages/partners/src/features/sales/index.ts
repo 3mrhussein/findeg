@@ -15,8 +15,7 @@ export interface PartnerSalesDependencies {
   /** Defaults to the system clock. Tests pin it to place the current Cairo month. */
   now?: () => Date;
   /**
-   * Read port for attributed order and monthly sales queries. Temporarily defaults to a lazy
-   * `@findeg/db/queries/partner-sales` adapter until #692 moves them to `@findeg/orders`.
+   * Read port for attributed order and monthly sales queries. Defaults to `@findeg/orders`.
    */
   salesReadPort?: PartnerSalesReadPort;
 }

@@ -74,6 +74,9 @@ importers:
       '@findeg/partners':
         specifier: workspace:*
         version: link:../packages/partners
+      '@findeg/platform':
+        specifier: workspace:*
+        version: link:../packages/platform
       '@findeg/school-lists':
         specifier: workspace:*
         version: link:../packages/school-lists
@@ -345,6 +348,9 @@ importers:
       '@findeg/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+      '@findeg/pricing':
+        specifier: workspace:*
+        version: link:../../packages/pricing
       '@findeg/school-lists':
         specifier: workspace:*
         version: link:../../packages/school-lists
@@ -523,6 +529,9 @@ importers:
       '@findeg/platform':
         specifier: workspace:*
         version: link:../../packages/platform
+      '@findeg/pricing':
+        specifier: workspace:*
+        version: link:../../packages/pricing
       '@findeg/school-lists':
         specifier: workspace:*
         version: link:../../packages/school-lists
@@ -1000,6 +1009,9 @@ importers:
 
   packages/orders:
     dependencies:
+      '@findeg/catalog':
+        specifier: workspace:*
+        version: link:../catalog
       '@findeg/db':
         specifier: workspace:*
         version: link:../../db
@@ -1009,9 +1021,21 @@ importers:
       '@findeg/domain-errors':
         specifier: workspace:*
         version: link:../domain-errors
+      '@findeg/identity':
+        specifier: workspace:*
+        version: link:../identity
       '@findeg/inventory':
         specifier: workspace:*
         version: link:../inventory
+      '@findeg/payments':
+        specifier: workspace:*
+        version: link:../payments
+      '@findeg/platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@findeg/pricing':
+        specifier: workspace:*
+        version: link:../pricing
       '@findeg/school-lists':
         specifier: workspace:*
         version: link:../school-lists
@@ -1058,6 +1082,9 @@ importers:
       '@findeg/identity':
         specifier: workspace:*
         version: link:../identity
+      '@findeg/orders':
+        specifier: workspace:*
+        version: link:../orders
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)(postgres@3.4.9)
@@ -1092,12 +1119,21 @@ importers:
 
   packages/payments:
     dependencies:
+      '@findeg/db':
+        specifier: workspace:*
+        version: link:../../db
       '@findeg/domain':
         specifier: workspace:*
         version: link:../domain
       '@findeg/domain-errors':
         specifier: workspace:*
         version: link:../domain-errors
+      '@findeg/platform':
+        specifier: workspace:*
+        version: link:../platform
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)(postgres@3.4.9)
     devDependencies:
       '@findeg/config':
         specifier: workspace:*
@@ -1114,6 +1150,9 @@ importers:
       eslint:
         specifier: ^10.12.0
         version: 10.13.0(jiti@2.7.0)(supports-color@8.1.1)
+      postgres:
+        specifier: ^3.4.5
+        version: 3.4.9
       typescript:
         specifier: npm:@typescript/typescript6@^6.0.2
         version: '@typescript/typescript6@6.0.2'
@@ -1169,12 +1208,21 @@ importers:
 
   packages/pricing:
     dependencies:
+      '@findeg/db':
+        specifier: workspace:*
+        version: link:../../db
       '@findeg/domain':
         specifier: workspace:*
         version: link:../domain
       '@findeg/domain-errors':
         specifier: workspace:*
         version: link:../domain-errors
+      '@findeg/platform':
+        specifier: workspace:*
+        version: link:../platform
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)(postgres@3.4.9)
     devDependencies:
       '@findeg/config':
         specifier: workspace:*
@@ -1191,6 +1239,9 @@ importers:
       eslint:
         specifier: ^10.12.0
         version: 10.13.0(jiti@2.7.0)(supports-color@8.1.1)
+      postgres:
+        specifier: ^3.4.5
+        version: 3.4.9
       typescript:
         specifier: npm:@typescript/typescript6@^6.0.2
         version: '@typescript/typescript6@6.0.2'
@@ -1200,6 +1251,9 @@ importers:
 
   packages/school-lists:
     dependencies:
+      '@findeg/catalog':
+        specifier: workspace:*
+        version: link:../catalog
       '@findeg/db':
         specifier: workspace:*
         version: link:../../db
@@ -1209,6 +1263,12 @@ importers:
       '@findeg/domain-errors':
         specifier: workspace:*
         version: link:../domain-errors
+      '@findeg/platform':
+        specifier: workspace:*
+        version: link:../platform
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)(postgres@3.4.9)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1225,9 +1285,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.0.5
         version: 5.0.5(vitest@5.0.5)
-      drizzle-orm:
-        specifier: ^0.45.4
-        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)(postgres@3.4.9)
       eslint:
         specifier: ^10.12.0
         version: 10.13.0(jiti@2.7.0)(supports-color@8.1.1)

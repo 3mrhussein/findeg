@@ -1,13 +1,23 @@
-import type { Order as StoredOrder, OrderItem as StoredItem, User } from '@findeg/db/schema';
+import type { Order as StoredOrder, OrderItem as StoredItem } from '@findeg/db/schema/orders';
 import { moneyFromDecimal } from '@findeg/domain';
 import type { Order } from '../../types';
+
+export interface OrderCustomerSummary {
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
+}
 
 function amount(value: string | null): bigint {
   if (value === null) throw new TypeError('Missing canonical Order money snapshot');
   return moneyFromDecimal(value);
 }
 
-export function mapOrder(row: StoredOrder, items: StoredItem[], user?: User | null): Order {
+export function mapOrder(
+  row: StoredOrder,
+  items: StoredItem[],
+  user?: OrderCustomerSummary | null,
+): Order {
   return {
     id: row.id,
     orderReference: row.orderReference,

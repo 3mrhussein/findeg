@@ -124,10 +124,20 @@ export default defineConfig({
         },
         async createSupplyLists() {
           const { randomUUID } = await import('node:crypto');
-          const [{ db }, schema, { createSchoolSupplyListService }] = await Promise.all([
+          const [
+            { db },
+            schema,
+            { createSchoolSupplyListService },
+            { getBusinessPartnerByCode, getBusinessPartnersByIds, lockBusinessPartnerForUpdate },
+            { getAvailableQuantitiesByVariantIds, getStockFactsByVariantIds },
+            { deleteListOffer, getListOffer, upsertListOffer },
+          ] = await Promise.all([
             import('../../db/src/connection'),
             import('../../db/src/schema/index'),
             import('@findeg/school-lists'),
+            import('@findeg/partners'),
+            import('@findeg/inventory'),
+            import('@findeg/pricing'),
           ]);
           const suffix = randomUUID().slice(0, 8);
           const [staffUser] = await db
@@ -139,7 +149,25 @@ export default defineConfig({
             userId: staffUser.id,
             activeRoleIds: ['system_admin'],
           };
-          const service = createSchoolSupplyListService({ db });
+          const service = createSchoolSupplyListService({
+            db,
+            partnersPort: {
+              getByIds: (executor, ids) => getBusinessPartnersByIds(executor, ids),
+              getByCode: (executor, code) => getBusinessPartnerByCode(executor, code),
+              lockForUpdate: (tx, id) => lockBusinessPartnerForUpdate(tx, id),
+            },
+            inventoryPort: {
+              getAvailableQuantitiesByVariantIds: (variantIds, executor) =>
+                getAvailableQuantitiesByVariantIds(variantIds, executor),
+              getStockFactsByVariantIds: (variantIds, executor) =>
+                getStockFactsByVariantIds(variantIds, executor),
+            },
+            pricingPort: {
+              getListOffer: (executor, listId, options) => getListOffer(executor, listId, options),
+              upsertListOffer: (tx, listId, terms, now) => upsertListOffer(tx, listId, terms, now),
+              deleteListOffer: (tx, listId) => deleteListOffer(tx, listId),
+            },
+          });
           const must = <T>(result: { success: boolean; data?: T; error?: string }): T => {
             if (!result.success) throw new Error(result.error);
             return result.data as T;
@@ -262,10 +290,16 @@ export default defineConfig({
           partnerStatus?: 'onboarding' | 'active' | 'suspended' | 'closed';
         }) {
           const { randomUUID } = await import('node:crypto');
-          const [{ db }, schema, { createPartnerMembershipServices }] = await Promise.all([
+          const [
+            { db },
+            schema,
+            { createPartnerMembershipServices },
+            { getPartnerSchoolProfile, upsertPartnerSchoolProfile },
+          ] = await Promise.all([
             import('../../db/src/connection'),
             import('../../db/src/schema/index'),
             import('@findeg/partners'),
+            import('@findeg/school-lists'),
           ]);
           const { eq } = await import('drizzle-orm');
           const suffix = randomUUID().slice(0, 8);
@@ -273,7 +307,18 @@ export default defineConfig({
             .insert(schema.users)
             .values({ email: `cypress-staff-${suffix}@findeg.test`, portalRole: 'staff' })
             .returning();
-          const services = createPartnerMembershipServices({ db });
+          const services = createPartnerMembershipServices({
+            db,
+            schoolProfilePort: {
+              getByPartnerId: (executor, businessPartnerId) =>
+                getPartnerSchoolProfile(executor, businessPartnerId),
+              upsert: (tx, values) =>
+                upsertPartnerSchoolProfile(
+                  tx as Parameters<typeof upsertPartnerSchoolProfile>[0],
+                  values,
+                ),
+            },
+          });
           const actor = {
             kind: 'staff' as const,
             userId: staffUser.id,

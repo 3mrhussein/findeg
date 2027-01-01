@@ -43,7 +43,53 @@ vi.mock('@findeg/db/connection', () => ({
   },
 }));
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('@findeg/catalog', () => ({
+  lockVariantsForShare: () =>
+    Promise.resolve(
+      storage.catalog().map((row) => {
+        const v = row as { id: number; productId: number; sku: string; productName: unknown };
+        return {
+          variantId: v.id,
+          productId: v.productId,
+          sku: v.sku,
+          localizedName: v.productName,
+          variantActive: true,
+          productActive: true,
+        };
+      }),
+    ),
+  findVariantCandidatesForCategory: () =>
+    Promise.resolve(
+      storage.catalog().map((row) => {
+        const v = row as { id: number };
+        return { variantId: v.id, categoryId: 1, attributes: {} };
+      }),
+    ),
+  getVariantDisplayDetails: () =>
+    Promise.resolve(
+      storage.catalog().map((row) => {
+        const v = row as {
+          id: number;
+          productId: number;
+          sku: string;
+          localizedLabel: unknown;
+          productName: unknown;
+          basePrice: string;
+        };
+        return {
+          variantId: v.id,
+          productId: v.productId,
+          sku: v.sku,
+          variantLabel: v.localizedLabel,
+          productName: v.productName,
+          brandName: null,
+          price: v.basePrice,
+        };
+      }),
+    ),
+}));
+
+vi.mock('../../order-queries', () => ({
   orderQueries: {
     create: (...args: unknown[]) => storage.create(...args),
     isOrderReferenceConflict: () => {
