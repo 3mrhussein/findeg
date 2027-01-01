@@ -13,6 +13,8 @@ describe('@findeg/identity entries', () => {
     expect(typeof root.createIdentityServices).toBe('function');
     expect(typeof root.login).toBe('function');
     expect(typeof root.getMyAccountData).toBe('function');
+    expect(typeof root.getPartnerUserById).toBe('function');
+    expect(typeof root.verifyUserEmailIfUnset).toBe('function');
     expect(root.PERMISSION_CODES.ADMIN_PORTAL).toBeDefined();
     expect(typeof root.createUserVO).toBe('function');
   });
