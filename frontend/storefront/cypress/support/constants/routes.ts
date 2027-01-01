@@ -22,8 +22,6 @@ export const API_ROUTES = {
   cart: `${API_BASE}/cart`,
   cartItems: `${API_BASE}/cart/items`,
   cartItemById: (id: number) => `${API_BASE}/cart/items/${id}`,
-  checkoutValidate: `${API_BASE}/checkout/validate`,
-  checkoutOrder: `${API_BASE}/checkout/order`,
   products: `${API_BASE}/products`,
   categories: `${API_BASE}/categories`,
 } as const;

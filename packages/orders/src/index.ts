@@ -50,6 +50,10 @@ export type {
   OrderStatusPayload,
 } from './features/order-events';
 export type { ConfirmOrderErrorCode } from './features/order-confirmation';
+export type {
+  UpdateTrackingErrorCode,
+  UpdateTrackingResult,
+} from './features/order-status-changes';
 export {
   InvalidOrderStatusTransitionError,
   InvalidPaymentStatusTransitionError,
@@ -70,6 +74,14 @@ export {
   CheckoutValidateSchema,
   ListCheckoutLineSchema,
 } from './features/checkout-input';
+export {
+  QUOTE_TOKEN_TTL_MS,
+  signQuoteToken,
+  toSignedCheckoutQuote,
+  verifyQuoteToken,
+} from './features/checkout-quote';
+export type { QuoteTokenVerification } from './features/checkout-quote';
+export type { SignedCheckoutQuote } from './features/checkout-input';
 export {
   CheckoutService,
   ORDER_ACCEPTED_KIND,

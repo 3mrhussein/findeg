@@ -27,7 +27,11 @@ import {
   type OrderTransaction,
 } from '../../helpers/database';
 import { checkoutIdempotencyQueries, orderQueries } from '../order-queries';
-import { computeConfirmation, toCheckoutQuote } from '../checkout-quote/helpers';
+import {
+  computeConfirmation,
+  toSignedCheckoutQuote,
+  verifyQuoteToken,
+} from '../checkout-quote/helpers';
 import {
   buildIdempotencyScope,
   computeOrderFingerprint,
@@ -75,6 +79,7 @@ type AcceptRequest = (
   | { source: 'list'; publicCode: string; lines: ListCheckoutLine[] }
 ) & {
   confirmation: string;
+  quoteToken?: string;
   paymentMethod: string;
   address: CheckoutShippingAddress;
   userId?: number;
@@ -98,10 +103,21 @@ const loadInventory = () => import('@findeg/inventory');
 export class CheckoutService implements ICheckoutService {
   private readonly clock: () => Date;
   private readonly enqueue: OutboxEnqueue;
+  private readonly quoteSecret: string | (() => string);
 
   constructor(options: CheckoutServiceOptions) {
     this.clock = options.clock ?? (() => new Date());
     this.enqueue = options.enqueue;
+    this.quoteSecret = options.quoteSecret;
+  }
+
+  private resolveQuoteSecret(): string {
+    const secret = typeof this.quoteSecret === 'function' ? this.quoteSecret() : this.quoteSecret;
+    assertInvariant(
+      typeof secret === 'string' && secret.length >= 32,
+      'Checkout quote secret must be at least 32 characters',
+    );
+    return secret;
   }
 
   async validate(input: CheckoutValidateInput): Promise<CheckoutValidateResult> {
@@ -117,43 +133,29 @@ export class CheckoutService implements ICheckoutService {
       };
     }
 
+    const now = this.clock();
+    const quoted = await this.computeSignedQuote(parsed.data, this.resolveQuoteSecret(), now);
+    if (!quoted.ok) return quoted.failure;
+    return { success: true, data: quoted.quote };
+  }
+
+  private async computeSignedQuote(
+    input: CheckoutValidateInput,
+    secret: string,
+    now: Date,
+  ): Promise<
+    | { ok: true; quote: ReturnType<typeof toSignedCheckoutQuote> }
+    | { ok: false; failure: CheckoutAcceptFailure }
+  > {
     try {
       const { quote } =
-        parsed.data.source === 'list'
-          ? await calculateListQuote(parsed.data, undefined, this.clock())
-          : await this.calculateQuote(parsed.data.lines);
-      return { success: true, data: toCheckoutQuote(quote) };
+        input.source === 'list'
+          ? await calculateListQuote(input, undefined, now)
+          : await this.calculateQuote(input.lines);
+      return { ok: true, quote: toSignedCheckoutQuote(quote, secret, now) };
     } catch (err: unknown) {
-      const mapped = mapDomainError(err);
-      if (mapped) return mapped;
-      if (err instanceof ListUnavailableError) {
-        return {
-          success: false,
-          status: 409,
-          error: { code: 'list-unavailable', message: err.message },
-        };
-      }
-      if (err instanceof SelectionInvalidError) {
-        return {
-          success: false,
-          status: 422,
-          error: {
-            code: 'selection-invalid',
-            message: err.message,
-            listItemIds: err.listItemIds,
-          },
-        };
-      }
-      if (err instanceof UnavailableVariantError) {
-        return {
-          success: false,
-          status: 400,
-          error: {
-            code: 'unavailable-variant',
-            message: err.message,
-          },
-        };
-      }
+      const mapped = this.mapExpectedError(err);
+      if (mapped) return { ok: false, failure: mapped };
       throw err;
     }
   }
@@ -166,12 +168,24 @@ export class CheckoutService implements ICheckoutService {
     if (!prepared.ok) return prepared.failure;
     const request = prepared.request;
 
-    // Check saved outcome before any re-quote (ADR-0005)
-    const replay = this.replayOutcome(
-      await checkoutIdempotencyQueries.findByScopeAndKey(request.scope, request.idempotencyKey),
-      request.fingerprint,
+    // Check saved outcome before quote expiry or re-quote (ADR-0005 / #652 §2).
+    const saved = await checkoutIdempotencyQueries.findByScopeAndKey(
+      request.scope,
+      request.idempotencyKey,
     );
+    const replay = this.replayOutcome(saved, request.fingerprint);
     if (replay) return replay;
+
+    // Verify stateless HMAC quote token only for new keys; an in-flight row (saved !== null)
+    // skips expiry so it proceeds to conflict polling and returns replay or ORDERS_CHECKOUT_IN_PROGRESS.
+    if (!saved) {
+      const secret = this.resolveQuoteSecret();
+      const now = this.clock();
+      const verification = verifyQuoteToken(request.quoteToken, secret, now);
+      if (!verification.ok || verification.digest !== request.confirmation) {
+        return this.buildQuoteExpiredResult(request, secret, now);
+      }
+    }
 
     try {
       const db = await resolveOrderDatabase();
@@ -179,6 +193,39 @@ export class CheckoutService implements ICheckoutService {
     } catch (err: unknown) {
       return this.recoverAcceptFailure(err, request);
     }
+  }
+
+  private async buildQuoteExpiredResult(
+    request: AcceptRequest,
+    secret: string,
+    now: Date,
+  ): Promise<CheckoutAcceptFailure> {
+    const sourceInput: CheckoutValidateInput =
+      request.source === 'list'
+        ? { source: 'list', publicCode: request.publicCode, lines: request.lines }
+        : { source: 'cart', lines: request.lines };
+    const quoted = await this.computeSignedQuote(sourceInput, secret, now);
+    if (!quoted.ok) return quoted.failure;
+    return rejected(409, 'ORDERS_QUOTE_EXPIRED', 'Quote has expired; review the refreshed quote', {
+      quote: quoted.quote,
+    });
+  }
+
+  private mapExpectedError(err: unknown): CheckoutAcceptFailure | undefined {
+    const mapped = mapDomainError(err, { secret: this.resolveQuoteSecret(), now: this.clock() });
+    if (mapped) return mapped;
+    if (err instanceof ListUnavailableError) {
+      return rejected(409, 'list-unavailable', err.message);
+    }
+    if (err instanceof SelectionInvalidError) {
+      return rejected(422, 'selection-invalid', err.message, {
+        listItemIds: err.listItemIds,
+      });
+    }
+    if (err instanceof UnavailableVariantError) {
+      return rejected(400, 'unavailable-variant', err.message);
+    }
+    return undefined;
   }
 
   /** Validates the request and derives the idempotency scope and fingerprint. */
@@ -272,7 +319,7 @@ export class CheckoutService implements ICheckoutService {
       return reject('invalid-guest-id', 'Guest identifier is too long');
     }
 
-    const { lines, confirmation, address } = parsed.data;
+    const { lines, confirmation, quoteToken, address } = parsed.data;
     const effectiveGuestEmail = userId ? undefined : guestEmail;
 
     const fingerprint = computeOrderFingerprint({
@@ -288,6 +335,7 @@ export class CheckoutService implements ICheckoutService {
 
     const common = {
       confirmation,
+      quoteToken,
       paymentMethod: parsed.data.paymentMethod,
       address,
       userId,
@@ -319,7 +367,7 @@ export class CheckoutService implements ICheckoutService {
     if (saved.fingerprint !== fingerprint) {
       return rejected(
         409,
-        'idempotency-conflict',
+        'ORDERS_IDEMPOTENCY_CONFLICT',
         'Idempotency conflict: payload does not match original request',
       );
     }
@@ -548,24 +596,13 @@ export class CheckoutService implements ICheckoutService {
       // key rather than surfacing a 500.
       return rejected(
         409,
-        'idempotency-in-progress',
+        'ORDERS_CHECKOUT_IN_PROGRESS',
         'A request with this Idempotency-Key is still being processed; retry shortly',
       );
     }
 
-    const mapped = mapDomainError(err);
+    const mapped = this.mapExpectedError(err);
     if (mapped) return mapped;
-    if (err instanceof ListUnavailableError) {
-      return rejected(409, 'list-unavailable', err.message);
-    }
-    if (err instanceof SelectionInvalidError) {
-      return rejected(422, 'selection-invalid', err.message, {
-        listItemIds: err.listItemIds,
-      });
-    }
-    if (err instanceof UnavailableVariantError) {
-      return rejected(400, 'unavailable-variant', err.message);
-    }
     throw err;
   }
 

@@ -53,4 +53,50 @@ describe('backend environment', () => {
 
     expect(env.JWT_SECRET).toBe('j'.repeat(32));
   });
+
+  it('provides a deterministic dev/test default for CHECKOUT_QUOTE_SECRET when unset locally', async () => {
+    setEnvironment({ DATABASE_URL: backendOnlyDatabase, ...publicUrls });
+
+    const { env } = await import('../backend');
+
+    expect(env.CHECKOUT_QUOTE_SECRET).toBeDefined();
+    expect(env.CHECKOUT_QUOTE_SECRET.length).toBeGreaterThanOrEqual(32);
+  });
+
+  it.each(['staging', 'production'] as const)(
+    'rejects missing CHECKOUT_QUOTE_SECRET when APP_ENV is %s',
+    async (appEnv) => {
+      setEnvironment({
+        DATABASE_URL: backendOnlyDatabase,
+        ...publicUrls,
+        APP_ENV: appEnv,
+      });
+
+      await expect(import('../backend')).rejects.toThrow(/CHECKOUT_QUOTE_SECRET/);
+    },
+  );
+
+  it('rejects CHECKOUT_QUOTE_SECRET shorter than 32 characters', async () => {
+    setEnvironment({
+      DATABASE_URL: backendOnlyDatabase,
+      ...publicUrls,
+      CHECKOUT_QUOTE_SECRET: 'too-short',
+    });
+
+    await expect(import('../backend')).rejects.toThrow(/CHECKOUT_QUOTE_SECRET/);
+  });
+
+  it('accepts CHECKOUT_QUOTE_SECRET at minimum length in staging', async () => {
+    const secret = 'q'.repeat(32);
+    setEnvironment({
+      DATABASE_URL: backendOnlyDatabase,
+      ...publicUrls,
+      APP_ENV: 'staging',
+      CHECKOUT_QUOTE_SECRET: secret,
+    });
+
+    const { env } = await import('../backend');
+
+    expect(env.CHECKOUT_QUOTE_SECRET).toBe(secret);
+  });
 });

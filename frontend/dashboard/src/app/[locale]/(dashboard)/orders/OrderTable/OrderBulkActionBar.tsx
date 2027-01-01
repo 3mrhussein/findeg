@@ -8,8 +8,37 @@ import { Button } from '@findeg/ui';
 import { Check, Settings, Ban, X } from 'lucide-react';
 import { toast } from '@hooks/use-toast';
 import { useRouter } from '@i18n/navigation';
-import { bulkUpdateOrderStatusAction } from '@data/orders/actions';
+import { bulkConfirmOrdersAction, bulkUpdateOrderStatusAction } from '@data/orders/actions';
 import type { OrderStatus } from '@findeg/domain/types';
+
+function formatBulkConfirmError(error?: {
+  code: string;
+  details?: Record<string, unknown>;
+}): string {
+  if (!error) return 'Failed';
+  if (error.code === 'INVENTORY_INSUFFICIENT_STOCK' && Array.isArray(error.details?.shortfalls)) {
+    const shortfalls = error.details.shortfalls as Array<{
+      variantId: number;
+      requested: number;
+      available: number;
+    }>;
+    const summary = shortfalls
+      .map((s) => `variant #${s.variantId}: need ${s.requested}, have ${s.available}`)
+      .join(', ');
+    return `Insufficient stock (${summary})`;
+  }
+  if (error.code === 'ORDERS_INVALID_STATUS_TRANSITION') {
+    return `An Order cannot move from ${String(error.details?.from ?? '')} to ${String(error.details?.to ?? '')}`;
+  }
+  if (
+    error.code === 'AUTH_FORBIDDEN' ||
+    error.code === 'AUTH_UNAUTHENTICATED' ||
+    error.code === 'ORDERS_NOT_AUTHORIZED'
+  ) {
+    return 'Not authorized to change orders';
+  }
+  return typeof error.details?.message === 'string' ? error.details.message : error.code;
+}
 
 interface OrderBulkActionBarProps {
   table: Table<Order>;
@@ -29,6 +58,43 @@ export function OrderBulkActionBar({ selectedIds, onClearSelection }: OrderBulkA
     if (selectedIds.length === 0) return;
 
     startTransition(async () => {
+      if (status === 'confirmed') {
+        const result = await bulkConfirmOrdersAction({ orderIds: selectedIds });
+        if (!result.ok) {
+          toast({
+            title: t('UpdateFailed'),
+            description: formatBulkConfirmError(result.error),
+            variant: 'destructive',
+          });
+          return;
+        }
+        const { succeededCount, failedCount, results } = result.data;
+        if (succeededCount > 0) {
+          onClearSelection();
+          router.refresh();
+        }
+        if (failedCount > 0) {
+          const failureSummary = results
+            .filter((entry) => !entry.ok)
+            .map((entry) => `${entry.orderReference}: ${formatBulkConfirmError(entry.error)}`)
+            .join('; ');
+          toast({
+            title: t('UpdateFailed'),
+            description:
+              succeededCount > 0
+                ? t('BulkPartial', { count: succeededCount, error: failureSummary })
+                : failureSummary || t('UpdateFailed'),
+            variant: 'destructive',
+          });
+          return;
+        }
+        toast({
+          title: t('OrdersUpdated'),
+          description: t('BulkUpdated', { count: succeededCount }),
+        });
+        return;
+      }
+
       const result = await bulkUpdateOrderStatusAction(selectedIds, status);
       const updatedCount = 'updatedCount' in result ? (result.updatedCount ?? 0) : 0;
       if (updatedCount > 0) {

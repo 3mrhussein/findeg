@@ -28,7 +28,10 @@ describe('transitionOrderStatus on real Postgres', () => {
     if (!result.ok) throw new Error(`Confirm failed: ${result.error.code}`);
     return result.data;
   };
-  const checkout = createOrderCheckoutService({ enqueue });
+  const checkout = createOrderCheckoutService({
+    enqueue,
+    quoteSecret: 'test-checkout-quote-secret-at-least-32-chars',
+  });
 
   beforeAll(async () => {
     testDb = connectToTestDatabase();
@@ -84,6 +87,7 @@ describe('transitionOrderStatus on real Postgres', () => {
         source: 'cart',
         lines,
         confirmation: quote.data.confirmation,
+        quoteToken: quote.data.quoteToken,
         paymentMethod: 'cod',
         guestEmail: `transition-${sequence}@example.com`,
         address: {

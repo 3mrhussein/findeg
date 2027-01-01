@@ -14,7 +14,11 @@ import { connectToTestDatabase, type TestDatabase } from '../../../../../configs
 
 /** Acceptance with the backend outbox port; tests pass only what they vary. */
 const createCheckoutService = (options: Partial<CheckoutServiceOptions> = {}) =>
-  createOrderCheckoutService({ enqueue, ...options });
+  createOrderCheckoutService({
+    enqueue,
+    quoteSecret: 'test-checkout-quote-secret-at-least-32-chars',
+    ...options,
+  });
 
 const notAuthorized = { code: 'NOT_AUTHORIZED', message: 'Not authorized to change orders' };
 
@@ -76,6 +80,7 @@ describe('Staff authorization for Dashboard order writes', () => {
         source: 'cart',
         lines,
         confirmation: quote.data.confirmation,
+        quoteToken: quote.data.quoteToken,
         paymentMethod: 'cod',
         guestEmail: `authz-${sequence}@example.com`,
         address: {

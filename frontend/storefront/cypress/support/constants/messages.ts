@@ -17,7 +17,7 @@ export const SHOP_MESSAGES = {
   checkoutErrorStreet: 'Please enter your street.',
   checkoutOrderCreateFailed: 'Failed to create order.',
   placeOrderButton: 'Place Order',
-  orderConfirmed: 'Order Confirmed',
+  orderConfirmed: 'Order Received',
   sortPriceLowToHigh: 'Price: Low to High',
   sortPriceHighToLow: 'Price: High to Low',
   resultsRegex: /Showing\s+(\d+)\s+of\s+(\d+)\s+results/i,

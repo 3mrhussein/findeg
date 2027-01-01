@@ -9,6 +9,10 @@ import type {
 } from './helpers/database';
 import type { ConfirmOrderErrorCode } from './features/order-confirmation';
 import type {
+  UpdateTrackingErrorCode,
+  UpdateTrackingResult,
+} from './features/order-status-changes';
+import type {
   OrderStatusTransitionResult,
   PaymentStatusTransitionResult,
 } from './features/order-errors';
@@ -143,6 +147,11 @@ export interface Orders {
     id: number,
     update: OrderStatusUpdate,
   ): Promise<OrderStatusTransitionResult>;
+  updateTrackingNumber(
+    actor: OrderStaffActor,
+    id: number,
+    trackingNumber: string,
+  ): Promise<Result<UpdateTrackingResult, UpdateTrackingErrorCode>>;
   refund(actor: OrderStaffActor, id: number): Promise<OrderStatusTransitionResult>;
   changePaymentStatus(
     actor: OrderStaffActor,
@@ -164,7 +173,9 @@ export type {
   CheckoutShippingAddress,
   CheckoutValidateInput,
   ListCheckoutLine,
+  SignedCheckoutQuote,
 } from './features/checkout-input';
+export type { QuoteTokenVerification } from './features/checkout-quote';
 export type {
   CheckoutAcceptFailure,
   CheckoutAcceptResult,
@@ -201,6 +212,10 @@ export type {
   VariantSnapshot,
 } from './features/input-schemas';
 export type { ConfirmOrderErrorCode } from './features/order-confirmation';
+export type {
+  UpdateTrackingErrorCode,
+  UpdateTrackingResult,
+} from './features/order-status-changes';
 export type {
   NotifiedOrderStatus,
   OrderConfirmedPayload,

@@ -35,6 +35,7 @@ const ROOT_RUNTIME_EXPORTS = [
   'OrderStatusSchema',
   'OrderStatusUpdateSchema',
   'PaymentStatusSchema',
+  'QUOTE_TOKEN_TTL_MS',
   'SelectionInvalidError',
   'ShippingAddressSchema',
   'UnavailableVariantError',
@@ -60,6 +61,9 @@ const ROOT_RUNTIME_EXPORTS = [
   'orderQueries',
   'orderStatusId',
   'readOrderPaymentStatus',
+  'signQuoteToken',
+  'toSignedCheckoutQuote',
+  'verifyQuoteToken',
 ];
 
 describe('root runtime entry', () => {

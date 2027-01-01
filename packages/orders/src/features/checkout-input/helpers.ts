@@ -48,6 +48,7 @@ const checkoutValidateSchema = checkoutSourceSchema.and(
 const checkoutOrderSchema = checkoutSourceSchema.and(
   z.object({
     confirmation: z.string().min(1, 'Confirmation digest is required'),
+    quoteToken: z.string().optional(),
     paymentMethod: z.enum(ACCEPTED_PAYMENT_TYPES),
     deliveryMethod: z.string().optional(),
     address: checkoutShippingAddressSchema,

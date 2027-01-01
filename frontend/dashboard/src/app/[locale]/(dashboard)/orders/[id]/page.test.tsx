@@ -28,8 +28,10 @@ vi.mock('@i18n/navigation', () => ({
   ),
 }));
 vi.mock('@data/orders/actions', () => ({
+  confirmOrderAction: vi.fn(),
   updateOrderStatusAction: vi.fn(),
   updateOrderPaymentStatusAction: vi.fn(),
+  updateOrderTrackingAction: vi.fn(),
 }));
 vi.mock('@hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 
