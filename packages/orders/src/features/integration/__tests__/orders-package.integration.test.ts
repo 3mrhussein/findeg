@@ -221,7 +221,9 @@ describe('public injected Orders package on PostgreSQL', () => {
     const row = await seed('delivered', 'paid');
     const before = await api().detail(row.id);
     await withAuditFailure('refund', row.id, async () => {
-      await expect(api().refund(writer, row.id)).rejects.toThrow('injected audit failure');
+      await expect(api().refund(writer, row.id)).rejects.toMatchObject({
+        cause: { message: 'injected audit failure' },
+      });
     });
     expect(await api().detail(row.id)).toEqual(before);
   });
@@ -315,7 +317,9 @@ describe('public injected Orders package on PostgreSQL', () => {
           status: 'delivered',
           adminNotes: 'must roll back',
         }),
-      ).rejects.toThrow('injected audit failure');
+      ).rejects.toMatchObject({
+        cause: { message: 'injected audit failure' },
+      });
     });
     expect(await api().detail(row.id)).toEqual(before);
     expect(
@@ -325,9 +329,9 @@ describe('public injected Orders package on PostgreSQL', () => {
         .where(eq(outbox.id, `order-status:${row.orderReference}:delivered`)),
     ).toEqual([]);
     await withAuditFailure('update_payment_status', row.id, async () => {
-      await expect(api().changePaymentStatus(writer, row.id, 'paid')).rejects.toThrow(
-        'injected audit failure',
-      );
+      await expect(api().changePaymentStatus(writer, row.id, 'paid')).rejects.toMatchObject({
+        cause: { message: 'injected audit failure' },
+      });
     });
     expect(await api().detail(row.id)).toEqual(before);
   });
