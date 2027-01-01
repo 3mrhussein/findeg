@@ -7,6 +7,8 @@
   "scripts": {
     "prepare": "husky",
     "dev": "pnpm db:run && turbo run dev",
+    "worker:dev": "pnpm --filter @findeg/backend worker:dev",
+    "worker:start": "pnpm --filter @findeg/backend worker:start",
     "build": "turbo run build",
     "start": "turbo run start",
     "lint": "turbo run lint -- --fix",

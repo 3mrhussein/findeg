@@ -14,8 +14,8 @@ const backendSchema = z
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().default('no-reply@findeg.com'),
     EMAIL_FROM_NAME: z.string().default('Findeg'),
-    /** Bearer secret for POST /api/internal/outbox/drain; the sweeper rejects every call when unset. */
-    OUTBOX_SWEEPER_SECRET: z.string().min(16).optional(),
+    /** Mail delivery adapter; `'log'` emits PII-free structured JSON instead of sending via Resend. */
+    MAIL_ADAPTER: z.enum(['resend', 'log']).optional(),
     /** Signs Guest Order Access codes' hashes and the order cookie; guest access fails closed when unset. */
     GUEST_ACCESS_SECRET: z.string().min(32).optional(),
     /** Signs stateless 15-minute checkout quote tokens; required when APP_ENV is staging or production. */

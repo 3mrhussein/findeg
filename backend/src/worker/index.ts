@@ -1,0 +1,56 @@
+import { hostname } from 'node:os';
+import { connection, db } from '@findeg/db/connection';
+import { parsePollIntervalMs, startBackgroundWorker } from './runtime';
+
+function writeLog(line: string): void {
+  process.stdout.write(`${line}\n`);
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function main(): Promise<void> {
+  const workerId = process.env.WORKER_ID || `${hostname()}-${String(process.pid)}`;
+  const pollIntervalMs = parsePollIntervalMs(process.env.WORKER_POLL_INTERVAL_MS);
+
+  const worker = await startBackgroundWorker({
+    db,
+    workerId,
+    pollIntervalMs,
+    writeLog,
+  });
+
+  let shuttingDown = false;
+  const shutdown = (signal: NodeJS.Signals) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    writeLog(JSON.stringify({ event: 'worker.shutdown', workerId, signal }));
+    void worker
+      .stop()
+      .then(() => connection.end({ timeout: 5 }))
+      .then(() => {
+        process.exit(0);
+      })
+      .catch((error: unknown) => {
+        writeLog(
+          JSON.stringify({
+            event: 'worker.shutdown_error',
+            workerId,
+            error: errorMessage(error),
+          }),
+        );
+        process.exit(1);
+      });
+  };
+
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+main().catch((error: unknown) => {
+  writeLog(JSON.stringify({ event: 'worker.fatal', error: errorMessage(error) }));
+  void connection.end({ timeout: 2 }).finally(() => {
+    process.exit(1);
+  });
+});

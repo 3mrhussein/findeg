@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OutboxRow, TimerRow } from '@findeg/db/schema/platform';
 import type { PlatformExecutor } from '../../../types';
-import { runWorkerTick } from '../index';
+import { recurringTimerDedupeKey, runWorkerTick, startWorker } from '../index';
 
 const mocks = vi.hoisted(() => ({
   claimPendingOutbox: vi.fn(),
   markOutboxProcessed: vi.fn(),
+  markOutboxExpired: vi.fn(),
   markOutboxFailed: vi.fn(),
   claimDueTimers: vi.fn(),
   markTimerCompleted: vi.fn(),
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../outbox', () => ({
   claimPending: mocks.claimPendingOutbox,
   markProcessed: mocks.markOutboxProcessed,
+  markExpired: mocks.markOutboxExpired,
   markFailed: mocks.markOutboxFailed,
 }));
 
@@ -88,7 +90,7 @@ describe('platform worker tick', () => {
       .mockResolvedValueOnce({ updated: true, failed: false })
       .mockResolvedValueOnce({ updated: true, failed: true });
 
-    const outboxOk = vi.fn().mockResolvedValue(undefined);
+    const outboxOk = vi.fn().mockResolvedValue('delivered');
     const timerOk = vi.fn().mockResolvedValue(undefined);
 
     const summary = await runWorkerTick({
@@ -109,8 +111,32 @@ describe('platform worker tick', () => {
     expect(outboxOk).toHaveBeenCalledTimes(1);
     expect(timerOk).toHaveBeenCalledTimes(1);
     expect(summary).toEqual({
-      outbox: { claimed: 3, processed: 1, failed: 1, exhausted: 1 },
+      outbox: { claimed: 3, processed: 1, expired: 0, failed: 1, exhausted: 1 },
       timers: { claimed: 3, completed: 1, failed: 1, retried: 1 },
+    });
+  });
+
+  it('marks outbox rows expired when a handler returns expired', async () => {
+    mocks.claimPendingOutbox.mockResolvedValue([makeOutboxRow('o-exp', 'guest-access')]);
+    mocks.markOutboxExpired.mockResolvedValue(true);
+    mocks.claimDueTimers.mockResolvedValue([]);
+
+    const summary = await runWorkerTick({
+      db,
+      now,
+      workerId: 'worker-exp',
+      leaseTokenFactory: () => 'lease-exp',
+      outboxHandlers: {
+        'guest-access': () => Promise.resolve('expired'),
+      },
+      timerHandlers: {},
+    });
+
+    expect(mocks.markOutboxExpired).toHaveBeenCalledWith('o-exp', 'lease-exp', db);
+    expect(mocks.markOutboxProcessed).not.toHaveBeenCalled();
+    expect(summary).toEqual({
+      outbox: { claimed: 1, processed: 0, expired: 1, failed: 0, exhausted: 0 },
+      timers: { claimed: 0, completed: 0, failed: 0, retried: 0 },
     });
   });
 
@@ -144,8 +170,116 @@ describe('platform worker tick', () => {
     });
 
     expect(summary).toEqual({
-      outbox: { claimed: 2, processed: 0, failed: 1, exhausted: 1 },
+      outbox: { claimed: 2, processed: 0, expired: 0, failed: 1, exhausted: 1 },
       timers: { claimed: 2, completed: 0, failed: 1, retried: 1 },
     });
+  });
+});
+
+describe('recurringTimerDedupeKey', () => {
+  it('aligns timestamps in the same interval slot to one deterministic dedupe key', () => {
+    const intervalMs = 3_600_000;
+    const t1 = new Date('2027-01-01T12:05:00.000Z');
+    const t2 = new Date('2027-01-01T12:59:59.000Z');
+    const t3 = new Date('2027-01-01T13:00:00.000Z');
+
+    expect(recurringTimerDedupeKey('platform.cleanup', t1, intervalMs)).toBe(
+      recurringTimerDedupeKey('platform.cleanup', t2, intervalMs),
+    );
+    expect(recurringTimerDedupeKey('platform.cleanup', t1, intervalMs)).not.toBe(
+      recurringTimerDedupeKey('platform.cleanup', t3, intervalMs),
+    );
+  });
+});
+
+describe('startWorker', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('logs readiness without secrets, survives tick errors, and waits for in-flight work on stop', async () => {
+    const logs: string[] = [];
+    const errors: unknown[] = [];
+    let releaseTick!: () => void;
+    const secondTickStarted = new Promise<void>((resolve) => {
+      mocks.claimPendingOutbox
+        .mockRejectedValueOnce(new Error('transient db blip'))
+        .mockImplementationOnce(async () => {
+          resolve();
+          await new Promise<void>((r) => {
+            releaseTick = r;
+          });
+          return [];
+        });
+    });
+    mocks.claimDueTimers.mockResolvedValue([]);
+
+    const onStart = vi.fn().mockResolvedValue(undefined);
+    const worker = await startWorker({
+      db,
+      workerId: 'worker-loop',
+      pollIntervalMs: 10,
+      outboxHandlers: {},
+      timerHandlers: {},
+      onStart,
+      onError: (err) => errors.push(err),
+      writeLog: (line) => logs.push(line),
+    });
+
+    expect(onStart).toHaveBeenCalledWith('worker-loop');
+    expect(JSON.parse(logs[0] ?? '{}')).toEqual({
+      event: 'worker.ready',
+      workerId: 'worker-loop',
+      pollIntervalMs: 10,
+    });
+
+    await secondTickStarted;
+    expect(errors).toHaveLength(1);
+
+    let stopped = false;
+    const stopPromise = worker.stop().then(() => {
+      stopped = true;
+    });
+    await Promise.resolve();
+    expect(stopped).toBe(false);
+
+    releaseTick();
+    await stopPromise;
+    expect(stopped).toBe(true);
+    await worker.stop(); // idempotent
+
+    expect(JSON.parse(logs.at(-1) ?? '{}')).toEqual({
+      event: 'worker.stopped',
+      workerId: 'worker-loop',
+    });
+  });
+
+  it('logs tick errors via writeLog when onError is not provided and rejects invalid pollIntervalMs', async () => {
+    const logs: string[] = [];
+    mocks.claimPendingOutbox.mockRejectedValueOnce('string-failure');
+
+    const worker = await startWorker({
+      db,
+      workerId: 'worker-default-err',
+      pollIntervalMs: 500,
+      outboxHandlers: {},
+      timerHandlers: {},
+      writeLog: (line) => logs.push(line),
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await worker.stop();
+
+    const parsed = logs.map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(parsed.some((entry) => entry.event === 'worker.tick_error')).toBe(true);
+
+    await expect(
+      startWorker({
+        db,
+        pollIntervalMs: 0,
+        outboxHandlers: {},
+        timerHandlers: {},
+      }),
+    ).rejects.toThrow(/pollIntervalMs/);
   });
 });

@@ -39,13 +39,16 @@ export type {
   VariantSnapshot,
 } from './features/input-schemas';
 export {
+  ORDER_ACCEPTED_KIND,
   ORDER_CONFIRMED_KIND,
   ORDER_STATUS_KIND,
+  orderAcceptedId,
   orderConfirmedId,
   orderStatusId,
 } from './features/order-events';
 export type {
   NotifiedOrderStatus,
+  OrderAcceptedPayload,
   OrderConfirmedPayload,
   OrderStatusPayload,
 } from './features/order-events';
@@ -84,10 +87,8 @@ export type { QuoteTokenVerification } from './features/checkout-quote';
 export type { SignedCheckoutQuote } from './features/checkout-input';
 export {
   CheckoutService,
-  ORDER_ACCEPTED_KIND,
   ORDER_SUCCESS_MESSAGES,
   createCheckoutService,
-  orderAcceptedId,
 } from './features/order-acceptance';
 export { computeOrderFingerprint } from './features/checkout-idempotency';
 export {

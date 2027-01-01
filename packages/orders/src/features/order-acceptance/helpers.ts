@@ -58,7 +58,8 @@ import type {
   CheckoutValidateInput,
   ListCheckoutLine,
 } from '../checkout-input/types';
-import { ORDER_ACCEPTED_KIND, ORDER_SUCCESS_MESSAGES, orderAcceptedId } from './constants';
+import { ORDER_ACCEPTED_KIND, orderAcceptedId } from '../order-events';
+import { ORDER_SUCCESS_MESSAGES } from './constants';
 import type {
   CheckoutAcceptFailure,
   CheckoutAcceptResult,
@@ -542,9 +543,11 @@ export class CheckoutService implements ICheckoutService {
     assertInvariant(stored, 'Failed to create order');
     const { order } = stored;
 
-    // Confirmation email goes to the outbox in this transaction; delivery happens afterwards
-    await this.enqueue(tx, orderAcceptedId(order.orderReference), ORDER_ACCEPTED_KIND, {
+    // Order-accepted v1 event goes to the outbox in this transaction; worker handles delivery
+    await this.enqueue(tx, orderAcceptedId(order.id), ORDER_ACCEPTED_KIND, {
       orderId: order.id,
+      amountDue: order.totalAmount,
+      method: order.paymentMethod ?? accepted.paymentMethod,
     });
 
     const receipt: CheckoutReceipt = {

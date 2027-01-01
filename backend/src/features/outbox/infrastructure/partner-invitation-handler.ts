@@ -3,7 +3,7 @@ import env from '@findeg/env';
 import type { IInvitationService } from '@findeg/partners';
 import { DEFAULT_LOCALE } from '@findeg/catalog';
 import { PartnerInvitationEmail } from '../../notifications';
-import type { OutboxHandler } from '../domain/types';
+import { PARTNER_INVITATION_KIND, type OutboxHandler } from '../domain/types';
 import type { EmailProvider } from './EmailProvider';
 
 /**
@@ -40,6 +40,10 @@ export function createPartnerInvitationHandler(
         locale,
       }),
       idempotencyKey: `${rowId}:${attempt}`,
+      meta: {
+        eventId: rowId,
+        kind: PARTNER_INVITATION_KIND,
+      },
     });
     return 'delivered';
   };

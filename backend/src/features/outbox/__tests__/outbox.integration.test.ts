@@ -8,13 +8,7 @@ import { outbox as platformOutbox } from '@findeg/platform';
 import { createCheckoutService as createOrderCheckoutService } from '@findeg/orders';
 import type { CheckoutServiceOptions } from '@findeg/orders/types';
 import { connectToTestDatabase, type TestDatabase } from '../../../../../configs/vitest/postgres';
-import {
-  createOutbox,
-  enqueue,
-  isAuthorizedSweeper,
-  type EmailProvider,
-  type OutgoingEmail,
-} from '../index';
+import { createOutbox, enqueue, type EmailProvider, type OutgoingEmail } from '../index';
 
 /** Acceptance with the backend outbox port; tests pass only what they vary. */
 const createCheckoutService = (options: Partial<CheckoutServiceOptions> = {}) =>
@@ -291,15 +285,6 @@ describe('Outbox on real Postgres', () => {
       expect(await rowOf('stuck')).toBeDefined();
       expect(await rowOf('old-delivered')).toBeUndefined();
     });
-
-    it('rejects unauthenticated sweeper calls', () => {
-      expect(isAuthorizedSweeper(null, 'secret-secret-secret')).toBe(false);
-      expect(isAuthorizedSweeper('Bearer wrong-wrong-wrong-x', 'secret-secret-secret')).toBe(false);
-      expect(isAuthorizedSweeper('secret-secret-secret', 'secret-secret-secret')).toBe(false);
-      expect(isAuthorizedSweeper('Bearer secret-secret-secret', undefined)).toBe(false);
-      expect(isAuthorizedSweeper('Bearer ', '')).toBe(false);
-      expect(isAuthorizedSweeper('Bearer secret-secret-secret', 'secret-secret-secret')).toBe(true);
-    });
   });
 
   describe('order confirmation email', () => {
@@ -373,11 +358,19 @@ describe('Outbox on real Postgres', () => {
       );
       if (!accepted.success) throw new Error(JSON.stringify(accepted.error));
       const reference = accepted.data.order.orderReference;
+      const orderId = accepted.data.order.id;
 
-      // the row exists, holding ids only
-      const row = await rowOf(`order-accepted:${reference}`);
-      expect(row).toMatchObject({ kind: 'order-accepted', status: 'pending' });
-      expect(Object.keys(row.payload)).toEqual(['orderId']);
+      // the row exists, holding non-PII v1 fields only
+      const row = await rowOf(`order.accepted:${orderId}`);
+      expect(row).toMatchObject({
+        kind: 'order.accepted',
+        status: 'pending',
+        payload: {
+          orderId,
+          amountDue: accepted.data.order.totalAmount,
+          method: 'cod',
+        },
+      });
 
       const provider = new FakeEmailProvider();
       provider.failures = 1;

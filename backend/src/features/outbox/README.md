@@ -1,25 +1,33 @@
 # Outbox Feature
 
-One general transactional outbox (`platform.outbox`; its target design is ADR-0022). A feature writes a message with
-`enqueue(tx, id, kind, payload)` on its own transaction; `drainOutbox({ limit })` delivers it
-afterwards, at least once.
+One general transactional outbox (`platform.outbox`; ADR-0022). A feature writes a message with
+`enqueue(tx, id, kind, payload)` on its own transaction; the standalone background worker
+(`backend/src/worker/index.ts`, run via `pnpm worker:dev` / `pnpm worker:start`) is the sole
+drainer of `platform.outbox` and `platform.timers`.
 
 - **Producers outside Backend** (e.g. `@findeg/orders`) call `outbox.enqueue` from
   `@findeg/platform`, a connection-free entry that writes only on the caller's
   transaction. Claiming, completion and retries go through `@findeg/platform`'s `outbox` helpers.
-- **Ids** come from the business fact (`order-accepted:<ref>`), so enqueueing twice is a no-op.
-- **Payloads** hold ids only (`{ orderId }`). The email is rendered when it is sent.
-- **Claiming** takes one due row `FOR UPDATE SKIP LOCKED` with a 60 second lease; completion is
+- **Ids** come from the business fact (`order.accepted:<orderId>`, `order.confirmed:<orderId>`), so
+  enqueueing twice is a no-op.
+- **Payloads** hold non-PII event fields only (`{ orderId, amountDue, method }`, `{ orderId }`).
+  Email bodies are rendered at send time.
+- **Claiming** takes due rows `FOR UPDATE SKIP LOCKED` with a 60 second lease; completion is
   guarded by the lease token, so an overlapping or stale drain can't overwrite a newer outcome.
 - **Retries** back off 30s × 2^n (capped at 1h) for 8 attempts, then the row is `exhausted` and kept.
 - **Secret-bearing rows** whose request has expired end as `expired` (handler returns `'expired'`)
   and are never sent.
-- **Email** goes through an injectable `EmailProvider` (Resend by default, passing the row id as
-  `idempotencyKey`).
+- **Email** goes through an injectable `EmailProvider`. When `APP_ENV === 'staging'` or
+  `MAIL_ADAPTER === 'log'`, `LoggingEmailProvider` writes strictly `{ eventId, kind, orderId }`
+  (omitting `orderId` when absent) with zero PII. Otherwise Resend is used with the row id as
+  `idempotencyKey`.
 
 ## Kinds
 
-- `order-accepted:<ref>`: confirmation email, enqueued by checkout.
+- `order.accepted:<orderId>` (v1 `{ orderId, amountDue, method }`): order-received email, enqueued
+  by checkout acceptance.
+- `order.confirmed:<orderId>` (v1 `{ orderId }`): structured zero-PII worker log consumer, enqueued
+  by `orders.confirmOrder` in the same transaction as stock reservation and audit.
 - `order-status:<ref>:<status>`: `shipped`, `delivered` and `cancelled` emails, enqueued by
   `createOrders().changeStatus` in the same transaction as stock settlement and audit. The id carries the status, so a repeated
   transition sends nothing new.
@@ -37,20 +45,13 @@ The Dashboard shows the exhausted count (`countExhaustedOutbox`) and lists the r
 (`listExhaustedOutbox`). Staff retry (`retryOutbox(id)`) puts a row back to `pending` with a fresh
 attempt budget; it returns false if the row is no longer exhausted.
 
-## Triggers
+## Worker runtime & recurring cleanup timers
 
-1. The enqueueing route calls `drainOutbox()` through Next.js `after()` once its response is sent.
-2. The sweeper, `POST /api/internal/outbox/drain` on the storefront, authenticated with
-   `Authorization: Bearer $OUTBOX_SWEEPER_SECRET`. It drains due rows, purges `delivered` rows
-   older than 30 days and checkout idempotency rows older than 24 hours, and returns counts per
-   status. With no secret configured it rejects every call.
+Run `pnpm worker:dev` (watch mode, also started automatically by root `pnpm dev` via Turborepo) or
+`pnpm worker:start`. The worker polls every `WORKER_POLL_INTERVAL_MS` (default `2000`), drains
+`platform.outbox` and `platform.timers`, and shuts down gracefully on `SIGINT`/`SIGTERM`.
 
-## Scheduler requirement
-
-**The host must call the sweeper once a minute** (cron job, scheduled workflow, platform cron).
-Without it, failed deliveries are only retried when new traffic triggers a drain, and purging never
-runs.
-
-```bash
-curl -fsS -X POST -H "Authorization: Bearer $OUTBOX_SWEEPER_SECRET" https://<storefront>/api/internal/outbox/drain
-```
+Two recurring `platform.timers` jobs are scheduled idempotently on startup and rescheduled per
+interval slot:
+1. `platform.cleanup.outbox-delivered`: purges `delivered` `platform.outbox` rows older than 30 days.
+2. `orders.cleanup.checkout-idempotency`: purges `orders.checkout_idempotency` rows older than 24 hours.

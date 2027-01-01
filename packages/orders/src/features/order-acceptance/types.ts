@@ -80,7 +80,7 @@ export interface ICheckoutService {
 export interface CheckoutServiceOptions {
   /** Source of the acceptance time that decides whether a List Offer or quote token is active. */
   clock?: () => Date;
-  /** Writes the order-accepted outbox row on the acceptance transaction. */
+  /** Writes the order.accepted v1 outbox row on the acceptance transaction. */
   enqueue: OutboxEnqueue;
   /** Server-side HMAC secret (min 32 chars) used to sign and verify 15-minute quote tokens. */
   quoteSecret: string | (() => string);
