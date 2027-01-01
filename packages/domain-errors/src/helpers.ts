@@ -1,3 +1,5 @@
+import type { Err, Ok, Result } from './types';
+
 /**
  * Base class for all domain-specific errors.
  *
@@ -233,5 +235,44 @@ export class ValidationErrors extends DomainError {
       map.set(error.field, messages);
     }
     return map;
+  }
+}
+
+/**
+ * Creates a successful `Result` (ADR-0023).
+ */
+export function ok<T>(data: T): Ok<T> {
+  return { ok: true, data };
+}
+
+/**
+ * Creates a failed `Result` carrying a stable error code and optional structured details.
+ */
+export function err<E extends string>(code: E, details?: Record<string, unknown>): Err<E> {
+  return details === undefined
+    ? { ok: false, error: { code } }
+    : { ok: false, error: { code, details } };
+}
+
+/**
+ * Type guard narrowing a `Result` to its success variant.
+ */
+export function isOk<T, E extends string>(result: Result<T, E>): result is Ok<T> {
+  return result.ok;
+}
+
+/**
+ * Type guard narrowing a `Result` to its failure variant.
+ */
+export function isErr<T, E extends string>(result: Result<T, E>): result is Err<E> {
+  return !result.ok;
+}
+
+/**
+ * Asserts a programmer or system invariant, throwing an `Error` when violated.
+ */
+export function assertInvariant(condition: unknown, message: string): asserts condition {
+  if (!condition) {
+    throw new Error(message);
   }
 }

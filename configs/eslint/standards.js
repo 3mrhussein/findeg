@@ -20,6 +20,7 @@ export const completeScopes = [
   'packages/orders',
   'packages/partners',
   'packages/payments',
+  'packages/platform',
   'packages/pricing',
   'packages/school-lists',
 ];

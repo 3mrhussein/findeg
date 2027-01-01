@@ -48,11 +48,13 @@ test('drizzle-kit check fails closed on missing snapshot referenced by meta/_jou
   try {
     const journalPath = join(staged.migrationsCopy, 'meta/_journal.json');
     const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+    const nextIdx = journal.entries.length;
+    const tag = `${String(nextIdx).padStart(4, '0')}_missing_migration_file`;
     journal.entries.push({
-      idx: 1,
+      idx: nextIdx,
       version: '7',
-      when: journal.entries[0].when + 1000,
-      tag: '0001_missing_migration_file',
+      when: journal.entries.at(-1).when + 1000,
+      tag,
       breakpoints: true,
     });
     writeFileSync(journalPath, JSON.stringify(journal, null, 2));
@@ -89,6 +91,6 @@ test('zero-drift check fails closed when TS schema adds an un-migrated column', 
           writeFileSync(filePath, updated);
         },
       }),
-    /Schema drift detected.*0001_.*\.sql/s,
+    /Schema drift detected.*\d{4}_.*\.sql/s,
   );
 });

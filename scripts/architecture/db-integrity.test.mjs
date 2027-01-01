@@ -28,14 +28,14 @@ test('db:check-integrity passes on a fresh migrated Postgres 16 database', async
     const result = await checkDatabaseIntegrity(sql);
     assert.equal(result.ok, true, JSON.stringify(result.violations, null, 2));
     assert.equal(result.schemaCount, 9);
-    assert.equal(result.expectedTableCount, 52);
+    assert.equal(result.expectedTableCount, 54);
     assert.equal(result.actualTableCount, EXPECTED_TABLE_COUNT);
     assert.equal(result.schemaCount, EXPECTED_SCHEMA_COUNT);
     assert.ok(result.crossSchemaFkCount > 0, 'expected cross-schema RESTRICT FKs to be present');
 
     const cli = runCli(databaseUrl);
     assert.equal(cli.status, 0, cli.stdout + cli.stderr);
-    assert.match(cli.stdout, /52 tables across 9 schemas/);
+    assert.match(cli.stdout, /54 tables across 9 schemas/);
   });
 });
 

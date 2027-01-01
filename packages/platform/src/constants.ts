@@ -1,0 +1,16 @@
+/**
+ * Shared platform error codes owned by `@findeg/platform` (ADR-0023).
+ */
+export const PLATFORM_ERROR_CODES = {
+  VALIDATION_INVALID_INPUT: 'VALIDATION_INVALID_INPUT',
+  AUTH_UNAUTHENTICATED: 'AUTH_UNAUTHENTICATED',
+  AUTH_FORBIDDEN: 'AUTH_FORBIDDEN',
+} as const;
+
+export const OUTBOX_DEFAULT_LEASE_SECONDS = 60;
+export const OUTBOX_DEFAULT_MAX_ATTEMPTS = 8;
+export const OUTBOX_BACKOFF_BASE_SECONDS = 30;
+export const OUTBOX_BACKOFF_CAP_SECONDS = 3600;
+export const TIMER_DEFAULT_MAX_ATTEMPTS = 5;
+export const DEFAULT_CLAIM_LIMIT = 10;
+export const MAX_LAST_ERROR_LENGTH = 2000;
