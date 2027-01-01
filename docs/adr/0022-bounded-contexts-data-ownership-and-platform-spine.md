@@ -42,4 +42,4 @@ Sources: [#631](https://github.com/3mrhussein/findeg/issues/631), [#637](https:/
 
 - The single Postgres database is what makes one transaction across order, stock and payment possible.
 - Integrity across contexts depends on code, reconciliation and the CI checks, not on foreign keys.
-- All 52 tables now reside in the nine target schemas (`identity`, `catalog`, `orders`, `pricing`, `payments`, `inventory`, `partners`, `school_lists`, `platform`) with one fresh baseline migration per schema and zero cross-schema foreign keys. Remaining Phase 2b+ work in [#651](https://github.com/3mrhussein/findeg/issues/651) moves schema ownership into each context package, enforces static raw-SQL cross-schema checks, and replaces the legacy outbox path.
+- The code today has six legacy schemas and 21 cross-schema foreign keys (the count is from [#649](https://github.com/3mrhussein/findeg/issues/649)). Until the phases in #649 and [#651](https://github.com/3mrhussein/findeg/issues/651) land, it keeps those foreign keys and the legacy outbox path, and the rules in Decisions, including the CI data checks, do not yet hold.

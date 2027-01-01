@@ -12,7 +12,14 @@ import {
 import { relations } from 'drizzle-orm';
 import { identitySchema } from '../schemas';
 import { users } from './users';
-import { AuthProvider, OrganizationId, PermissionCode, RoleId, RoleScope } from '@findeg/db/types';
+import {
+  AuthProvider,
+  OrganizationId,
+  PaymentProvider,
+  PermissionCode,
+  RoleId,
+  RoleScope,
+} from '@findeg/db/types';
 
 /**
  * Linked authentication identities per user.
@@ -194,6 +201,29 @@ export const organizationMemberships = identitySchema.table(
 );
 
 /**
+ * Tokenized saved payment methods.
+ */
+export const paymentMethods = identitySchema.table(
+  'payment_methods',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: varchar('provider', { length: 40 }).$type<PaymentProvider>().notNull(),
+    tokenReference: text('token_reference').notNull(),
+    displayLabel: text('display_label'),
+    isDefault: boolean('is_default').notNull().default(false),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_payment_methods_user_provider').on(table.userId, table.provider),
+    index('idx_payment_methods_user_id').on(table.userId),
+  ],
+);
+
+/**
  * Persistent guest principal records.
  */
 export const guestPrincipals = identitySchema.table(
@@ -276,6 +306,13 @@ export const organizationMembershipsRelations = relations(organizationMembership
   }),
 }));
 
+export const paymentMethodsRelations = relations(paymentMethods, ({ one }) => ({
+  user: one(users, {
+    fields: [paymentMethods.userId],
+    references: [users.id],
+  }),
+}));
+
 export type AuthAccount = typeof authAccounts.$inferSelect;
 export type NewAuthAccount = typeof authAccounts.$inferInsert;
 export type PasswordCredential = typeof passwordCredentials.$inferSelect;
@@ -294,5 +331,7 @@ export type Organization = typeof organizations.$inferSelect;
 export type NewOrganization = typeof organizations.$inferInsert;
 export type OrganizationMembershipRecord = typeof organizationMemberships.$inferSelect;
 export type NewOrganizationMembership = typeof organizationMemberships.$inferInsert;
+export type PaymentMethodRow = typeof paymentMethods.$inferSelect;
+export type NewPaymentMethod = typeof paymentMethods.$inferInsert;
 export type GuestPrincipal = typeof guestPrincipals.$inferSelect;
 export type NewGuestPrincipal = typeof guestPrincipals.$inferInsert;

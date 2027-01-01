@@ -59,3 +59,8 @@ export async function updateProfile(
   const { userService } = createIdentityServices();
   return userService.updateProfile(userId, input);
 }
+
+export async function getMyAccountData(userId: number) {
+  const { userService } = createIdentityServices();
+  return userService.getProfileData(userId);
+}

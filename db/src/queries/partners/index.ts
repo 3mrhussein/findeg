@@ -1,5 +1,5 @@
 import { PARTNER_ADMINISTRATOR, type PartnerRole } from '@findeg/domain';
-import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import * as schema from '../../schema';
 
@@ -284,6 +284,35 @@ export async function insertPartnerMembership(
   values: NewPartnerMembershipRow,
 ): Promise<PartnerMembershipRow> {
   const [row] = await executor.insert(partnerMemberships).values(values).returning();
+  return row;
+}
+
+export async function verifyUserEmailIfUnset(
+  executor: PartnerTransaction,
+  userId: number,
+  verifiedAt: Date,
+): Promise<void> {
+  await executor
+    .update(users)
+    .set({ emailVerified: verifiedAt, updatedAt: verifiedAt })
+    .where(and(eq(users.id, userId), isNull(users.emailVerified)));
+}
+
+export async function getPartnerUserById(
+  executor: PartnerExecutor,
+  userId: number,
+): Promise<
+  { id: number; email: string; isActive: boolean; authorizationVersion: number } | undefined
+> {
+  const [row] = await executor
+    .select({
+      id: users.id,
+      email: users.email,
+      isActive: users.isActive,
+      authorizationVersion: users.authorizationVersion,
+    })
+    .from(users)
+    .where(eq(users.id, userId));
   return row;
 }
 

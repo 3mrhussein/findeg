@@ -1,9 +1,9 @@
 import { serial, text, integer, boolean, timestamp, varchar } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { users } from './users';
-import { identitySchema } from '../schemas';
+import { salesSchema } from '../schemas';
 
-export const addresses = identitySchema.table('addresses', {
+export const addresses = salesSchema.table('addresses', {
   id: serial('id').primaryKey(),
   userId: integer('user_id')
     .notNull()

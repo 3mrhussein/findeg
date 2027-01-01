@@ -16,10 +16,7 @@ import {
   ProductEditData,
 } from '../administration-i-admin-product-service/types';
 import { AdminProductReadService } from '../administration-admin-product-read-service/index';
-import {
-  AdminProductMutationService,
-  type BeforeVariantsDelete,
-} from '../administration-admin-product-mutation-service/index';
+import { AdminProductMutationService } from '../administration-admin-product-mutation-service/index';
 import { AdminProductVariantService } from '../administration-admin-product-variant-service/index';
 
 /**
@@ -46,14 +43,10 @@ export class AdminProductService implements IAdminProductService {
    *
    * @param auditLogService - Optional service for tracking mutations.
    */
-  constructor(
-    private auditLogService?: IAuditLogService,
-    beforeVariantsDelete?: BeforeVariantsDelete,
-  ) {
+  constructor(private auditLogService?: IAuditLogService) {
     this.readService = new AdminProductReadService();
     this.mutationService = new AdminProductMutationService({
       auditLogService: this.auditLogService,
-      beforeVariantsDelete,
     });
     this.variantService = new AdminProductVariantService(this.auditLogService);
   }

@@ -5,7 +5,6 @@ import { db } from '../../connection';
 import { products, productTags, productVariants, variantImages } from '../../schema';
 import type { InsertProductVariantInput } from './insert-product-variant-in-tx';
 import { insertProductVariantInTx } from './insert-product-variant-in-tx';
-import type { BeforeVariantsDelete } from './bulk-delete-products';
 
 type LocalizedRecord = Record<string, string>;
 
@@ -61,7 +60,6 @@ export interface UpdateProductWithVariantsDbInput {
 export async function updateProductWithVariantsInDb(
   productId: number,
   input: UpdateProductWithVariantsDbInput,
-  options?: { beforeVariantsDelete?: BeforeVariantsDelete },
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const spuUpdate: Record<string, unknown> = {};
@@ -95,9 +93,6 @@ export async function updateProductWithVariantsInDb(
     }
 
     if (input.variantsToDelete?.length) {
-      if (options?.beforeVariantsDelete) {
-        await options.beforeVariantsDelete(input.variantsToDelete, tx);
-      }
       await tx.delete(productVariants).where(inArray(productVariants.id, input.variantsToDelete));
     }
 

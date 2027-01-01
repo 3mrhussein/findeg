@@ -231,10 +231,10 @@ describe('Business Partner status changes', () => {
       const [, activation] = await runConcurrently(
         async (sql, peer) => {
           await sql.begin(async (tx) => {
-            await tx`select id from partners.business_partners where id = ${partner.id} for update`;
+            await tx`select id from identity.business_partners where id = ${partner.id} for update`;
             locked();
             await waitUntilBlocked(testDb.sql, peer.pid);
-            await tx`update partners.partner_memberships set status = 'ended' where id = ${membershipId}`;
+            await tx`update identity.partner_memberships set status = 'ended' where id = ${membershipId}`;
           });
         },
         async (sql) => {

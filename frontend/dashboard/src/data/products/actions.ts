@@ -81,28 +81,6 @@ export async function deleteProduct(id: number) {
 }
 
 /**
- * Bulk delete products atomically in a single transaction.
- * If any product/variant deletion is refused, nothing is deleted.
- *
- * Invalidates: All product and inventory caches
- */
-export async function bulkDeleteProducts(ids: number[]) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_PRODUCTS_WRITE, 'delete products');
-    const { products } = createAdministrationServices();
-    await products.bulkDelete(ids);
-
-    updateTag('products');
-    updateTag('inventory');
-
-    return { success: true };
-  } catch (error: unknown) {
-    console.error('[bulkDeleteProducts]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
-
-/**
  * Bulk import products
  *
  * Invalidates: All product caches

@@ -96,10 +96,14 @@
       "outputs": ["db/migrations/**"]
     },
     "db:migrate": {
+      "dependsOn": ["db:generate"],
+      "cache": false
+    },
+    "db:push": {
       "cache": false
     },
     "db:seed": {
-      "dependsOn": ["db:migrate"],
+      "dependsOn": ["db:push"],
       "cache": false
     },
     "db:studio": {

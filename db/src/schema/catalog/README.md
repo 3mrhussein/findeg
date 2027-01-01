@@ -238,7 +238,7 @@ erDiagram
 | `icon`                      | `text`        | Optional icon for badge display on product cards.                                                             |
 | `color`                     | `text`        | Optional color hex for tag chip styling.                                                                      |
 | `is_active`                 | `boolean`     | Soft-visibility toggle.                                                                                       |
-| `scope`                     | `text`        | `"catalog"` by default. Allows future scoping to other domains (e.g., `"school_lists"`).                     |
+| `scope`                     | `text`        | `"catalog"` by default. Allows future scoping to other domains (e.g., `"school_engine"`).                     |
 | `created_at` / `updated_at` | `timestamp`   | Audit timestamps.                                                                                             |
 
 **Why Tags AND Categories?** Categories are _hierarchical_ and _exclusive_ (a pen is in "Writing > Pens", not also in "Art Supplies"). Tags are _flat_ and _additive_ (a pen can be tagged "new-arrival" + "back-to-school" + "eco-friendly" simultaneously).
@@ -300,7 +300,7 @@ The catalog schema is referenced by other schemas:
 | --------------- | -------------------------- | --------------------- | ------------------------------------------------------- |
 | `inventory`     | `inventory_balances`       | `product_variants.id` | Tracks stock levels per variant per warehouse.          |
 | `sales`         | `order_items`              | `product_variants.id` | Each order line item references a specific variant SKU. |
-| `school_lists`  | `school_supply_list_items` | `product_variants.id` | School supply lists reference specific variant SKUs.    |
+| `school_engine` | `school_supply_list_items` | `product_variants.id` | School supply lists reference specific variant SKUs.    |
 | `system`        | `reviews`                  | `products.id`         | Customer reviews are attached at the SPU level.         |
 
 ---

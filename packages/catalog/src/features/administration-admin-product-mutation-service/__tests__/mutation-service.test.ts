@@ -114,43 +114,4 @@ describe('AdminProductMutationService', () => {
     await bare.bulkDelete([1]);
     expect(queries.bulkDeleteProducts).toHaveBeenCalledWith([1]);
   });
-
-  it('forwards beforeVariantsDelete on single delete, bulk delete, and update', async () => {
-    const hook = vi.fn().mockResolvedValue(undefined);
-    const wired = new AdminProductMutationService({
-      auditLogService: audit as never,
-      beforeVariantsDelete: hook,
-    });
-    queries.bulkDeleteProducts.mockResolvedValue(undefined);
-    queries.updateProductWithVariantsInDb.mockResolvedValue(undefined);
-
-    await wired.deleteProduct(6, 1);
-    expect(queries.bulkDeleteProducts).toHaveBeenCalledWith([6], { beforeVariantsDelete: hook });
-
-    await wired.bulkDelete([4, 5], 1);
-    expect(queries.bulkDeleteProducts).toHaveBeenCalledWith([4, 5], { beforeVariantsDelete: hook });
-
-    await wired.updateProduct(1, { variantsToDelete: [99] }, 1);
-    expect(queries.updateProductWithVariantsInDb).toHaveBeenCalledWith(
-      1,
-      { variantsToDelete: [99] },
-      { beforeVariantsDelete: hook },
-    );
-  });
-
-  it('propagates a refused deletion without writing an audit log', async () => {
-    const hook = vi.fn().mockResolvedValue(undefined);
-    const wired = new AdminProductMutationService({
-      auditLogService: audit as never,
-      beforeVariantsDelete: hook,
-    });
-    queries.bulkDeleteProducts.mockRejectedValueOnce(
-      new Error('Cannot delete variant #12 because it has active stock reservations.'),
-    );
-
-    await expect(wired.bulkDelete([1, 2], 5)).rejects.toThrow(
-      'Cannot delete variant #12 because it has active stock reservations.',
-    );
-    expect(audit.logAction).not.toHaveBeenCalled();
-  });
 });

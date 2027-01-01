@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERMISSION_CODES } from '@findeg/db/types';
 import { enqueue } from '@findeg/db/queries/outbox';
-import { consumeOrderStock, releaseOrderStock } from '@findeg/inventory';
+import { consumeOrderStock, releaseOrderStock } from '@findeg/db/queries/stock-reservations';
 import {
   InvalidOrderStatusTransitionError,
   InvalidPaymentStatusTransitionError,
@@ -11,7 +11,7 @@ import { createOrders } from '../../../helpers';
 import { fakeDatabase, storedOrder } from '../../../__tests__/fixture';
 
 vi.mock('@findeg/db/queries/outbox', () => ({ enqueue: vi.fn(() => Promise.resolve()) }));
-vi.mock('@findeg/inventory', () => ({
+vi.mock('@findeg/db/queries/stock-reservations', () => ({
   consumeOrderStock: vi.fn(() => Promise.resolve()),
   releaseOrderStock: vi.fn(() => Promise.resolve()),
 }));
@@ -76,30 +76,6 @@ describe('Order status changes', () => {
       oldValues: { status: 'confirmed', trackingNumber: 'OLD', adminNotes: null },
       newValues: { status: 'processing', trackingNumber: 'NEW', adminNotes: 'packed' },
     });
-  });
-
-  it('consumes reserved stock through Inventory when an Order is delivered', async () => {
-    const fake = fakeDatabase([storedOrder({ status: 'shipped' })]);
-    const result = await createOrders({ db: fake.db as never, now: () => now }).changeStatus(
-      writer,
-      9,
-      { status: 'delivered' },
-    );
-    expect(result).toEqual({ changed: true, previousStatus: 'shipped', status: 'delivered' });
-    expect(consumeOrderStock).toHaveBeenCalledWith(9, fake.db);
-    expect(releaseOrderStock).not.toHaveBeenCalled();
-  });
-
-  it('releases reserved stock through Inventory when an Order is cancelled', async () => {
-    const fake = fakeDatabase([storedOrder({ status: 'confirmed' })]);
-    const result = await createOrders({ db: fake.db as never, now: () => now }).changeStatus(
-      writer,
-      9,
-      { status: 'cancelled' },
-    );
-    expect(result).toEqual({ changed: true, previousStatus: 'confirmed', status: 'cancelled' });
-    expect(releaseOrderStock).toHaveBeenCalledWith(9, fake.db);
-    expect(consumeOrderStock).not.toHaveBeenCalled();
   });
 
   it('reports an unchanged status without writing', async () => {

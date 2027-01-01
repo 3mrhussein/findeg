@@ -254,10 +254,9 @@ jobs:
           NEXT_PUBLIC_SITE_URL=http://localhost:3000
           NODE_ENV=test
           EOF
-      - name: Migrate, verify ownership, and seed the database
+      - name: Migrate and seed the database
         run: |
           pnpm --filter @findeg/db run db:migrate
-          pnpm --filter @findeg/db run db:check-ownership
           pnpm --filter @findeg/db run db:seed
       # --only: the Type check job already covers type-check, which build
       # otherwise depends on.
@@ -358,10 +357,9 @@ jobs:
           JWT_REFRESH_SECRET=ci-e2e-refresh-secret-at-least-32-characters
           GUEST_ACCESS_SECRET=ci-e2e-guest-secret-at-least-32-characters
           EOF
-      - name: Migrate, verify ownership, and seed the database
+      - name: Migrate and seed the database
         run: |
           pnpm --filter @findeg/db run db:migrate
-          pnpm --filter @findeg/db run db:check-ownership
           pnpm --filter @findeg/db run db:seed
       - name: Build storefront and dashboard from scratch
         run: >-

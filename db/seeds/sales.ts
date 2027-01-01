@@ -38,7 +38,7 @@ export async function seedSales(db: PostgresJsDatabase<typeof schema>) {
   if (orderItemsData.length > 0) {
     console.log('  - Seeding Order Items...');
     await ensureParents(db, [
-      { table: schema.orders, name: '"orders"."orders"' },
+      { table: schema.orders, name: '"sales"."orders"' },
       { table: schema.productVariants, name: '"catalog"."product_variants"' },
     ]);
     await db.insert(schema.orderItems).values(prepareSeedData(schema.orderItems, orderItemsData));

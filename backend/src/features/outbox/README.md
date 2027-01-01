@@ -1,6 +1,6 @@
 # Outbox Feature
 
-One general transactional outbox (`platform.outbox`; its target design is ADR-0022). A feature writes a message with
+One general transactional outbox (`system.outbox`; its target design is ADR-0022). A feature writes a message with
 `enqueue(tx, id, kind, payload)` on its own transaction; `drainOutbox({ limit })` delivers it
 afterwards, at least once.
 

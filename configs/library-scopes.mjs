@@ -8,7 +8,5 @@ export const libraryScopes = {
   'packages/catalog': ['src'],
   'packages/partners': ['src'],
   'packages/inventory': ['src'],
-  'packages/pricing': ['src'],
-  'packages/payments': ['src'],
   'packages/domain-errors': ['src'],
 };

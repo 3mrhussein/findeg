@@ -4,7 +4,6 @@ export { createProductWithVariantsInDb } from './create-product-with-variants';
 export { bulkActivateProducts } from './bulk-activate-products';
 export { bulkDeactivateProducts } from './bulk-deactivate-products';
 export { bulkDeleteProducts } from './bulk-delete-products';
-export type { BeforeVariantsDelete } from './bulk-delete-products';
 export { duplicateProductWithVariants } from './duplicate-product';
 export { getProductVariantAttributes } from './get-product-variant-attributes';
 export { insertProductVariantInTx } from './insert-product-variant-in-tx';

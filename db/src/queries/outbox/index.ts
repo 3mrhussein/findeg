@@ -7,7 +7,7 @@
  * `outboxQueries` (`@findeg/db/queries`), which uses the default connection.
  */
 
-import { outbox } from '../../schema/platform/outbox';
+import { outbox } from '../../schema/system/outbox';
 import type { DbTransaction } from '../db-transaction';
 
 export type { DbTransaction };

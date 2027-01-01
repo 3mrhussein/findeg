@@ -1,7 +1,10 @@
 import { PERMISSION_CODES, systemAdmin } from '@findeg/db';
-import { getCurrentPartnerMembership, type PartnerExecutor } from '@findeg/db/queries/partners';
+import {
+  getCurrentPartnerMembership,
+  getPartnerUserById,
+  type PartnerExecutor,
+} from '@findeg/db/queries/partners';
 import { canManagePartnerMembers } from '@findeg/domain';
-import { getPartnerUserById } from '@findeg/identity';
 import type { StaffActor } from '../partner/types';
 
 export function canManagePartners(actor: StaffActor): boolean {
