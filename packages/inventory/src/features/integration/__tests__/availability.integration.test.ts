@@ -14,7 +14,7 @@ beforeAll(() => {
   testDb = connectToTestDatabase();
 });
 afterAll(async () => {
-  await testDb.db.delete(products).where(eq(products.slug, 'availability-parity'));
+  // Delete warehouses first so intra-schema cascade clears inventory_balances before products.
   await testDb.db
     .delete(warehouses)
     .where(
@@ -24,6 +24,7 @@ afterAll(async () => {
         'availability-inactive',
       ]),
     );
+  await testDb.db.delete(products).where(eq(products.slug, 'availability-parity'));
   await testDb.close();
 });
 

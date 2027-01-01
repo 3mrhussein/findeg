@@ -395,8 +395,4 @@ export class ProductService implements IProductService {
 
     return result;
   }
-
-  async delete(id: ID): Promise<void> {
-    await productQueries.deleteProduct(id);
-  }
 }

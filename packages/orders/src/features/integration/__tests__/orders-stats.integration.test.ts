@@ -158,10 +158,14 @@ describe('Orders statistics through the public PostgreSQL API', () => {
         lineTotal: '21.41',
       },
       { orderId: row.id, productId: deleted.id, quantity: 10, unitPrice: '0', lineTotal: '0' },
+      { orderId: row.id, productId: null, quantity: 10, unitPrice: '0', lineTotal: '0' },
     ]);
-    await database.sql`delete from catalog.products where id = ${deleted.id}`;
+    await expect(
+      database.sql`delete from catalog.products where id = ${deleted.id}`,
+    ).rejects.toMatchObject({ code: '23503' });
     const api = createOrders({ db: database.db, now: () => new Date('2025-02-19T08:00:00Z') });
     expect((await api.getStats({ from: '2025-02-19', to: '2025-02-19' })).topProducts).toEqual([
+      { id: deleted.id, name: 'Deleted', sold: 10, revenue: 0n },
       { id: first.id, name: 'First', sold: 3, revenue: 2896n },
       { id: second.id, name: 'Second', sold: 3, revenue: 2141n },
     ]);

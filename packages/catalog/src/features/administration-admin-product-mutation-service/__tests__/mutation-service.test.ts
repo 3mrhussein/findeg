@@ -23,11 +23,16 @@ const variant = (overrides: Record<string, unknown> = {}) => ({
 
 describe('AdminProductMutationService', () => {
   let audit: { logAction: ReturnType<typeof vi.fn> };
+  let beforeDeleteVariants: ReturnType<typeof vi.fn>;
   let service: AdminProductMutationService;
   beforeEach(() => {
     vi.clearAllMocks();
     audit = { logAction: vi.fn().mockResolvedValue(undefined) };
-    service = new AdminProductMutationService({ auditLogService: audit as never });
+    beforeDeleteVariants = vi.fn().mockResolvedValue(undefined);
+    service = new AdminProductMutationService({
+      auditLogService: audit as never,
+      beforeDeleteVariants: beforeDeleteVariants as never,
+    });
     queries.getCategoryById.mockResolvedValue({ id: 1 });
     queries.getBrandById.mockResolvedValue({ id: 1 });
     queries.getProductById.mockResolvedValue({ id: 1 });
@@ -64,7 +69,11 @@ describe('AdminProductMutationService', () => {
       } as never,
       2,
     );
-    expect(queries.updateProductWithVariantsInDb).toHaveBeenCalledWith(1, expect.anything());
+    expect(queries.updateProductWithVariantsInDb).toHaveBeenCalledWith(
+      1,
+      expect.anything(),
+      beforeDeleteVariants,
+    );
     expect(audit.logAction).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'update', entityId: '1' }),
     );
@@ -95,7 +104,7 @@ describe('AdminProductMutationService', () => {
     await service.bulkDelete([4]);
     expect(queries.bulkActivateProducts).toHaveBeenCalledWith([1, 2]);
     expect(queries.bulkDeactivateProducts).toHaveBeenCalledWith([3]);
-    expect(queries.bulkDeleteProducts).toHaveBeenCalledWith([4]);
+    expect(queries.bulkDeleteProducts).toHaveBeenCalledWith([4], beforeDeleteVariants);
     expect(audit.logAction).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'bulk_delete' }),
     );
@@ -103,15 +112,17 @@ describe('AdminProductMutationService', () => {
 
   it('deletes a single existing product and audits it', async () => {
     await service.deleteProduct(6, 1);
-    expect(queries.bulkDeleteProducts).toHaveBeenCalledWith([6]);
+    expect(queries.bulkDeleteProducts).toHaveBeenCalledWith([6], beforeDeleteVariants);
     expect(audit.logAction).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'delete', entityId: '6' }),
     );
   });
 
-  it('works without an audit service', async () => {
-    const bare = new AdminProductMutationService({});
+  it('works without an audit service when the cleanup hook is supplied', async () => {
+    const bare = new AdminProductMutationService({
+      beforeDeleteVariants: beforeDeleteVariants as never,
+    });
     await bare.bulkDelete([1]);
-    expect(queries.bulkDeleteProducts).toHaveBeenCalledWith([1]);
+    expect(queries.bulkDeleteProducts).toHaveBeenCalledWith([1], beforeDeleteVariants);
   });
 });

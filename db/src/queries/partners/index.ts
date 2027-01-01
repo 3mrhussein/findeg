@@ -1,5 +1,5 @@
 import { PARTNER_ADMINISTRATOR, type PartnerRole } from '@findeg/domain';
-import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import * as schema from '../../schema';
 
@@ -21,7 +21,6 @@ const {
   partnerInvitations,
   partnerInvitationTokens,
   partnerMemberships,
-  users,
 } = schema;
 
 /** An active membership holding `partner-administrator`; the one definition in this layer. */
@@ -287,35 +286,6 @@ export async function insertPartnerMembership(
   return row;
 }
 
-export async function verifyUserEmailIfUnset(
-  executor: PartnerTransaction,
-  userId: number,
-  verifiedAt: Date,
-): Promise<void> {
-  await executor
-    .update(users)
-    .set({ emailVerified: verifiedAt, updatedAt: verifiedAt })
-    .where(and(eq(users.id, userId), isNull(users.emailVerified)));
-}
-
-export async function getPartnerUserById(
-  executor: PartnerExecutor,
-  userId: number,
-): Promise<
-  { id: number; email: string; isActive: boolean; authorizationVersion: number } | undefined
-> {
-  const [row] = await executor
-    .select({
-      id: users.id,
-      email: users.email,
-      isActive: users.isActive,
-      authorizationVersion: users.authorizationVersion,
-    })
-    .from(users)
-    .where(eq(users.id, userId));
-  return row;
-}
-
 export type ActivePartnerMembershipRow = {
   membership: PartnerMembershipRow;
   partner: BusinessPartnerRow;
@@ -334,28 +304,24 @@ export async function listActivePartnerMembershipsForUser(
     .orderBy(asc(businessPartners.code));
 }
 
-/**
- * A non-ended membership of the partner held by the user with this (lowercased) email.
- * `users.email` is stored as entered and its unique index is case-sensitive, so the match
- * lowercases the column.
- */
-export async function getCurrentPartnerMembershipByEmail(
+/** A non-ended membership of the partner held by any of the supplied user IDs. */
+export async function getCurrentPartnerMembershipForUserIds(
   executor: PartnerExecutor,
   businessPartnerId: number,
-  email: string,
+  userIds: number[],
 ): Promise<PartnerMembershipRow | undefined> {
+  if (userIds.length === 0) return undefined;
   const [row] = await executor
-    .select({ membership: partnerMemberships })
+    .select()
     .from(partnerMemberships)
-    .innerJoin(users, eq(users.id, partnerMemberships.userId))
     .where(
       and(
         eq(partnerMemberships.businessPartnerId, businessPartnerId),
         isCurrentMembership,
-        sql`lower(${users.email}) = ${email}`,
+        inArray(partnerMemberships.userId, userIds),
       ),
     );
-  return row?.membership;
+  return row;
 }
 
 export async function getPartnerMembershipById(
@@ -369,29 +335,16 @@ export async function getPartnerMembershipById(
   return row;
 }
 
-export type PartnerMemberRow = PartnerMembershipRow & {
-  email: string;
-  firstName: string | null;
-  lastName: string | null;
-};
-
-/** Non-ended memberships of the partner with the member's identity, oldest first. */
+/** Non-ended memberships of the partner, oldest first. Caller hydrates user fields via Identity. */
 export async function listCurrentPartnerMembers(
   executor: PartnerExecutor,
   businessPartnerId: number,
-): Promise<PartnerMemberRow[]> {
-  const rows = await executor
-    .select({ membership: partnerMemberships, user: users })
+): Promise<PartnerMembershipRow[]> {
+  return executor
+    .select()
     .from(partnerMemberships)
-    .innerJoin(users, eq(users.id, partnerMemberships.userId))
     .where(and(eq(partnerMemberships.businessPartnerId, businessPartnerId), isCurrentMembership))
     .orderBy(asc(partnerMemberships.createdAt), asc(partnerMemberships.id));
-  return rows.map(({ membership, user }) => ({
-    ...membership,
-    email: user.email,
-    firstName: user.firstName,
-    lastName: user.lastName,
-  }));
 }
 
 /** Count of active `partner-administrator` memberships other than `excludingMembershipId`. */

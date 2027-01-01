@@ -54,7 +54,7 @@ describe('AdminProductService catalogue write rules', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(createProductWithVariantsInDb).mockResolvedValue(42);
-    service = new AdminProductService();
+    service = new AdminProductService(undefined, vi.fn());
   });
 
   it('saves a variant whose compare-at price is above its price', async () => {

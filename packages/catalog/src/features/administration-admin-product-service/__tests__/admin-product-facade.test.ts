@@ -11,7 +11,7 @@ describe('AdminProductService facade', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
-    service = new AdminProductService();
+    service = new AdminProductService(undefined, vi.fn());
   });
 
   it('returns raw rows as products and null for unknown ids', async () => {

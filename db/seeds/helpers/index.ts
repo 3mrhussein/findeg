@@ -6,7 +6,17 @@ import type { Db } from '../../src/connection';
 
 type SeedDatabase = Pick<Db, 'execute'>;
 
-const managedSchemas = ['identity', 'catalog', 'sales', 'inventory', 'school_engine', 'system'];
+const managedSchemas = [
+  'platform',
+  'identity',
+  'catalog',
+  'partners',
+  'school_lists',
+  'pricing',
+  'orders',
+  'inventory',
+  'payments',
+];
 
 /**
  * Repair sequences in the managed seed schemas after inserting explicit fixture IDs.

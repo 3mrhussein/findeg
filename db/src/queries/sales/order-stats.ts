@@ -1,7 +1,7 @@
 import { sql, and, gte, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../../connection';
-import { orders } from '../../schema/sales';
+import { orders } from '../../schema/orders';
 
 /**
  * Sales order statistics queries

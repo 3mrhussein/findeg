@@ -11,3 +11,18 @@ export type * from './features/inventory-ports/types';
 export type * from './features/admin-inventory-service/types';
 
 export * from './features/metrics';
+export {
+  consumeOrderStock,
+  InsufficientStockError,
+  lockOrderStock,
+  persistOrderStock,
+  releaseOrderStock,
+  reserveOrderStock,
+  StockReservationStateError,
+} from './features/order-stock/index';
+export type { ReservationLine, ReservedStock, StockShortfall } from './features/order-stock/index';
+export {
+  deleteUnusedVariantBalances,
+  VariantHasInventoryHistoryError,
+} from './features/draft-variant-cleanup/index';
+export type { InventoryTransaction } from './features/draft-variant-cleanup/index';

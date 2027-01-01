@@ -6,6 +6,9 @@ import { createPartnerMembershipServices } from '../index';
 vi.mock('@findeg/db/connection', () => ({
   db: { transaction: (run: (tx: unknown) => unknown) => run({}) },
 }));
+vi.mock('@findeg/identity', () => ({
+  findPartnerUserIdsByEmail: vi.fn(() => Promise.resolve([])),
+}));
 vi.mock('@findeg/db/queries/partners', () => ({
   listBusinessPartners: vi.fn(() => Promise.resolve().then(() => [])),
   lockBusinessPartnerById: vi.fn(() =>
@@ -17,7 +20,7 @@ vi.mock('@findeg/db/queries/partners', () => ({
       status: 'active',
     })),
   ),
-  getCurrentPartnerMembershipByEmail: vi.fn(() => Promise.resolve().then(() => undefined)),
+  getCurrentPartnerMembershipForUserIds: vi.fn(() => Promise.resolve().then(() => undefined)),
   getPendingPartnerInvitationByEmail: vi.fn(() => Promise.resolve().then(() => undefined)),
   insertPartnerAccessHistory: vi.fn(() => Promise.resolve().then(() => undefined)),
   insertPartnerInvitation: vi.fn(() =>

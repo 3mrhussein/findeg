@@ -1,13 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { userQueries } from '@findeg/db/queries';
-import {
-  createIdentityServices,
-  getMyAccountData,
-  login,
-  logout,
-  updateMyProfile,
-  updateProfile,
-} from '../helpers';
+import { createIdentityServices, login, logout, updateMyProfile, updateProfile } from '../helpers';
 
 vi.mock('@findeg/db/queries', () => ({
   userQueries: {
@@ -19,10 +12,6 @@ vi.mock('@findeg/db/queries', () => ({
   getAdminUsersSnapshotRaw: vi.fn(),
   listAdminUserIdsRaw: vi.fn(),
   updateAdminUserRaw: vi.fn(),
-}));
-
-vi.mock('@findeg/orders', () => ({
-  createOrders: () => ({ listForCustomer: vi.fn().mockResolvedValue([]) }),
 }));
 
 describe('identity composition', () => {
@@ -65,8 +54,6 @@ describe('identity composition', () => {
 
     await updateProfile(2, { firstName: 'Per' });
     expect(userQueries.update).toHaveBeenCalledWith(2, { firstName: 'Per' });
-
-    expect(await getMyAccountData(2)).toEqual({ user: { id: 2 }, orders: [] });
   });
 
   it('delegates admin self-updates to the admin user service', async () => {

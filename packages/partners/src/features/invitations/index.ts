@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import {
   getBusinessPartnerById,
-  getCurrentPartnerMembershipByEmail,
+  getCurrentPartnerMembershipForUserIds,
   getPartnerInvitationById,
   getPartnerInvitationByTokenDigest,
   getPendingPartnerInvitationByEmail,
@@ -28,6 +28,7 @@ import {
   resendPartnerInvitation,
   revokePartnerInvitation,
 } from '@findeg/domain';
+import { findPartnerUserIdsByEmail } from '@findeg/identity';
 import type { PartnerResult } from '../../helpers/partner/types';
 import type {
   EnqueueInvitation,
@@ -103,12 +104,13 @@ export class InvitationService implements IInvitationService {
       const parsed = inviteSchema.safeParse(input);
       if (!parsed.success) return fail('invalid-input');
 
+      const matchingUserIds = await findPartnerUserIdsByEmail(
+        tx,
+        parsed.data.email.trim().toLowerCase(),
+      );
       const alreadyMember =
-        (await getCurrentPartnerMembershipByEmail(
-          tx,
-          partnerId,
-          parsed.data.email.trim().toLowerCase(),
-        )) !== undefined;
+        matchingUserIds.length > 0 &&
+        (await getCurrentPartnerMembershipForUserIds(tx, partnerId, matchingUserIds)) !== undefined;
       let issued: ReturnType<typeof issuePartnerInvitation>;
       try {
         issued = issuePartnerInvitation(

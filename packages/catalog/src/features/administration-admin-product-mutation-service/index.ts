@@ -11,6 +11,7 @@ import {
   createProductWithVariantsInDb,
   duplicateProductWithVariants,
   updateProductWithVariantsInDb,
+  type BeforeDeleteVariants,
 } from '@findeg/db/queries';
 import {
   assertCatalogueWriteRules,
@@ -38,6 +39,7 @@ function priceRowsOf(input: {
 
 interface AdminProductMutationDependencies {
   auditLogService?: IAuditLogService;
+  beforeDeleteVariants: BeforeDeleteVariants;
 }
 
 /**
@@ -86,7 +88,9 @@ export class AdminProductMutationService {
     assertCatalogueWriteRules(priceRowsOf(input));
     await ensureCategoryExists(input.categoryId);
 
-    await updateProductWithVariantsInDb(id, input).catch(rethrowCatalogueWriteError);
+    await updateProductWithVariantsInDb(id, input, this.dependencies.beforeDeleteVariants).catch(
+      rethrowCatalogueWriteError,
+    );
 
     await this.dependencies.auditLogService?.logAction({
       entityType: 'product',
@@ -142,7 +146,7 @@ export class AdminProductMutationService {
   async bulkDelete(ids: number[], adminUserId?: number): Promise<void> {
     if (!ids.length) return;
 
-    await bulkDeleteProducts(ids);
+    await bulkDeleteProducts(ids, this.dependencies.beforeDeleteVariants);
 
     await this.dependencies.auditLogService?.logAction({
       entityType: 'product',
@@ -156,7 +160,7 @@ export class AdminProductMutationService {
   async deleteProduct(id: ID, adminUserId?: number): Promise<void> {
     await getExistingProductOrThrow(id);
 
-    await bulkDeleteProducts([id]);
+    await bulkDeleteProducts([id], this.dependencies.beforeDeleteVariants);
 
     await this.dependencies.auditLogService?.logAction({
       entityType: 'product',

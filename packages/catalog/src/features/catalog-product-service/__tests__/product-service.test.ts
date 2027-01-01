@@ -21,7 +21,6 @@ const { productQueries } = vi.hoisted(() => ({
     getProductsByTagIds: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
-    deleteProduct: vi.fn(),
   },
 }));
 vi.mock('@findeg/db/queries', () => ({ productQueries }));
@@ -251,8 +250,7 @@ describe('ProductService', () => {
     await expect(service.update(8, input)).rejects.toThrow('Failed to retrieve updated product 8');
   });
 
-  it('deletes a product', async () => {
-    await service.delete(4);
-    expect(productQueries.deleteProduct).toHaveBeenCalledWith(4);
+  it('does not expose a direct delete bypass', () => {
+    expect(service).not.toHaveProperty('delete');
   });
 });

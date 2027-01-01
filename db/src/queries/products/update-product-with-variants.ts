@@ -3,6 +3,7 @@ import { moneyFromDecimal } from '@findeg/domain';
 import { eq, inArray } from 'drizzle-orm';
 import { db } from '../../connection';
 import { products, productTags, productVariants, variantImages } from '../../schema';
+import type { BeforeDeleteVariants } from './bulk-delete-products';
 import type { InsertProductVariantInput } from './insert-product-variant-in-tx';
 import { insertProductVariantInTx } from './insert-product-variant-in-tx';
 
@@ -60,6 +61,7 @@ export interface UpdateProductWithVariantsDbInput {
 export async function updateProductWithVariantsInDb(
   productId: number,
   input: UpdateProductWithVariantsDbInput,
+  beforeDeleteVariants: BeforeDeleteVariants,
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const spuUpdate: Record<string, unknown> = {};
@@ -93,6 +95,7 @@ export async function updateProductWithVariantsInDb(
     }
 
     if (input.variantsToDelete?.length) {
+      await beforeDeleteVariants(tx, input.variantsToDelete);
       await tx.delete(productVariants).where(inArray(productVariants.id, input.variantsToDelete));
     }
 
