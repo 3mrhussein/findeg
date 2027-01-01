@@ -17,4 +17,5 @@ export type {
   CheckoutShippingAddress,
   CheckoutValidateInput,
   ListCheckoutLine,
+  SignedCheckoutQuote,
 } from './types';

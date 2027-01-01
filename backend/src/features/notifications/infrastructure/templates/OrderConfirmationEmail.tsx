@@ -43,11 +43,11 @@ export const OrderConfirmationEmail = ({
   const isRtl = locale === 'ar';
 
   const content = {
-    title: isRtl ? 'تأكيد الطلب 🧾' : 'Order Confirmation 🧾',
+    title: isRtl ? 'تم استلام الطلب 🧾' : 'Order Received 🧾',
     greeting: isRtl ? `مرحباً ${customerName}،` : `Hello ${customerName},`,
     message: isRtl
-      ? `شكراً لتسوقك من فايند إي جي. لقد استلمنا طلبك (${orderReference}) ونقوم حالياً بتجهيزه. سنرسل لك بريداً إلكترونياً آخر عندما يتم شحن طلبك.`
-      : `Thank you for shopping at FindEg. We've received your order (${orderReference}) and are currently processing it. We'll send you another email when your order has been shipped.`,
+      ? `شكراً لتسوقك من فايند إي جي. تم استلام طلبك (${orderReference}) وسنتواصل معك هاتفياً لتأكيده قبل تجهيزه وشحنه. سنرسل لك بريداً إلكترونياً آخر عندما يتم شحن طلبك.`
+      : `Thank you for shopping at FindEg. We've received your order (${orderReference}) and will call you to confirm it before preparing and shipping. We'll send you another email when your order has been shipped.`,
     orderSummaryStr: isRtl ? 'ملخص الطلب' : 'Order Summary',
     itemStr: isRtl ? 'العنصر' : 'Item',
     qtyStr: isRtl ? 'الكمية' : 'Qty',

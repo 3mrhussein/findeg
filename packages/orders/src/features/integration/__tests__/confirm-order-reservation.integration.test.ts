@@ -44,6 +44,7 @@ describe('Confirm order reservation, acceptance DB-diff, and concurrency on real
   let sequence = 0;
 
   const checkout = createCheckoutService({
+    quoteSecret: 'test-checkout-quote-secret-at-least-32-chars',
     enqueue: async (tx, id, kind, payload) => {
       await platformOutbox.enqueue(tx, { id, kind, payload });
     },
@@ -223,6 +224,7 @@ describe('Confirm order reservation, acceptance DB-diff, and concurrency on real
         source: 'cart',
         lines,
         confirmation: quote.data.confirmation,
+        quoteToken: quote.data.quoteToken,
         paymentMethod: 'cod',
         guestEmail: `cor-cart-${String(sequence)}@example.com`,
         address: validAddress,
@@ -255,6 +257,7 @@ describe('Confirm order reservation, acceptance DB-diff, and concurrency on real
         publicCode: list.publicCode,
         lines: listLines,
         confirmation: listQuote.data.confirmation,
+        quoteToken: listQuote.data.quoteToken,
         paymentMethod: 'cod',
         guestEmail: `cor-list-${String(++sequence)}@example.com`,
         address: validAddress,
@@ -275,6 +278,7 @@ describe('Confirm order reservation, acceptance DB-diff, and concurrency on real
         source: 'cart',
         lines: [{ variantId: item.variantId, quantity: 4 }],
         confirmation: shortCartQuote.data.confirmation,
+        quoteToken: shortCartQuote.data.quoteToken,
         paymentMethod: 'cod',
         guestEmail: `cor-short-cart-${String(sequence)}@example.com`,
         address: validAddress,
@@ -312,6 +316,7 @@ describe('Confirm order reservation, acceptance DB-diff, and concurrency on real
         publicCode: list.publicCode,
         lines: shortListLines,
         confirmation: shortListQuote.data.confirmation,
+        quoteToken: shortListQuote.data.quoteToken,
         paymentMethod: 'cod',
         guestEmail: `cor-short-list-${String(sequence)}@example.com`,
         address: validAddress,

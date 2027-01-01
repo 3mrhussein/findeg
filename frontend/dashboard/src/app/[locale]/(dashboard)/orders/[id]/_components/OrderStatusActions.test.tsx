@@ -5,7 +5,11 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { Order } from '@findeg/orders';
 import type { OrderStatus, PaymentStatus } from '@findeg/domain/types';
 
-vi.mock('@data/orders/actions', () => ({ updateOrderStatusAction: vi.fn() }));
+vi.mock('@data/orders/actions', () => ({
+  confirmOrderAction: vi.fn(),
+  updateOrderStatusAction: vi.fn(),
+  updateOrderTrackingAction: vi.fn(),
+}));
 vi.mock('@i18n/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 

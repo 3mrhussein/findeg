@@ -1,7 +1,6 @@
 import { shopSelectors } from '../selectors/shop.selectors';
 import { GUEST_CHECKOUT_DATA } from '../constants/test-data';
 import { SHOP_MESSAGES } from '../constants/messages';
-import { API_ROUTES } from '../constants/routes';
 
 export interface CheckoutFormInput {
   fullName: string;
@@ -52,37 +51,4 @@ export function submitCheckoutForm(): void {
   cy.get(shopSelectors.checkoutSubmitButton)
     .contains(SHOP_MESSAGES.placeOrderButton)
     .click({ force: true });
-}
-
-/**
- * Creates an order through checkout API for an authenticated user.
- */
-export function createOrderViaApiAsUser(token: string): Cypress.Chainable<number> {
-  return cy
-    .request({
-      method: 'POST',
-      url: API_ROUTES.checkoutOrder,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Cookie: `admin_session=${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: {
-        address: {
-          fullName: GUEST_CHECKOUT_DATA.fullName,
-          phone: GUEST_CHECKOUT_DATA.phone,
-          city: GUEST_CHECKOUT_DATA.city,
-          area: GUEST_CHECKOUT_DATA.area,
-          street: GUEST_CHECKOUT_DATA.street,
-        },
-        paymentMethod: 'cod',
-      },
-      failOnStatusCode: false,
-    })
-    .then((response) => {
-      expect(response.status, 'checkout order status').to.eq(201);
-      const orderId = response.body?.data?.order?.id as number | undefined;
-      expect(orderId, 'created order id').to.be.a('number');
-      return orderId!;
-    });
 }

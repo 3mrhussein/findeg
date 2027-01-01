@@ -17,6 +17,8 @@ describe('Order confirmation email', () => {
       }),
     );
     expect(html).toContain('/en/order-lookup?ref=FE-GUEST123');
+    expect(html).toContain('Order Received');
+    expect(html).not.toContain('Order Confirmation');
   });
 
   it('links registered users to my-account/orders', () => {
@@ -33,5 +35,7 @@ describe('Order confirmation email', () => {
     );
     expect(html).toContain('/ar/my-account/orders');
     expect(html).toContain('dir="rtl"');
+    expect(html).toContain('تم استلام الطلب');
+    expect(html).not.toContain('تأكيد الطلب');
   });
 });

@@ -120,8 +120,9 @@ const address = {
   governorate: 'Cairo' as const,
 };
 
+const QUOTE_SECRET = 'checkout-quote-test-secret-at-least-32-chars';
 const enqueue = (...args: unknown[]) => storage.enqueue(...args);
-const service = () => new CheckoutService({ enqueue: enqueue as never });
+const service = () => new CheckoutService({ enqueue: enqueue as never, quoteSecret: QUOTE_SECRET });
 
 const input = {
   source: 'cart' as const,
@@ -151,34 +152,83 @@ describe('acceptance outcomes', () => {
     storage.available.mockResolvedValue(new Map([[1, 5]]));
   });
 
+  it('maps a Domain failure inside the transaction and rethrows anything else', async () => {
+    const quote = await service().validate({ source: 'cart', lines: input.lines });
+    if (!quote.success) throw new Error('quote failed');
+    const signedInput = {
+      ...input,
+      confirmation: quote.data.confirmation,
+      quoteToken: quote.data.quoteToken,
+    };
+    storage.transaction.mockRejectedValueOnce(
+      new (class extends DomainError {})('INVALID_PHONE', 'phone'),
+    );
+    expect(await service().accept(signedInput, { idempotencyKey: 'domain' })).toMatchObject({
+      status: 400,
+      error: { code: 'validation-error' },
+    });
+    storage.transaction.mockRejectedValueOnce(new Error('database down'));
+    await expect(service().accept(signedInput, { idempotencyKey: 'boom' })).rejects.toThrow(
+      'database down',
+    );
+  });
+
   it.each<[Error, number, string]>([
     [new ListUnavailableError(), 409, 'list-unavailable'],
     [new SelectionInvalidError([4]), 422, 'selection-invalid'],
     [new UnavailableVariantError(), 400, 'unavailable-variant'],
   ])('maps %s raised inside the transaction to a client outcome', async (error, status, code) => {
+    const quote = await service().validate({ source: 'cart', lines: input.lines });
+    if (!quote.success) throw new Error('quote failed');
+    const signedInput = {
+      ...input,
+      confirmation: quote.data.confirmation,
+      quoteToken: quote.data.quoteToken,
+    };
     storage.transaction.mockRejectedValue(error);
-    expect(await service().accept(input, { idempotencyKey: `k-${code}` })).toMatchObject({
+    expect(await service().accept(signedInput, { idempotencyKey: `k-${code}` })).toMatchObject({
       success: false,
       status,
       error: { code },
     });
   });
 
-  it('maps a Domain failure inside the transaction and rethrows anything else', async () => {
-    storage.transaction.mockRejectedValueOnce(
-      new (class extends DomainError {})('INVALID_PHONE', 'phone'),
+  it('returns ORDERS_QUOTE_EXPIRED with a fresh signed quote for an invalid or expired token on a new key', async () => {
+    const expiredToken = 'invalid.token';
+    const result = await service().accept(
+      { ...input, quoteToken: expiredToken },
+      { idempotencyKey: 'expired-new-key' },
     );
-    expect(await service().accept(input, { idempotencyKey: 'domain' })).toMatchObject({
-      status: 400,
-      error: { code: 'validation-error' },
+    expect(result).toMatchObject({
+      success: false,
+      status: 409,
+      error: {
+        code: 'ORDERS_QUOTE_EXPIRED',
+        quote: {
+          subtotal: '0.10',
+          total: '50.10',
+        },
+      },
     });
-    storage.transaction.mockRejectedValueOnce(new Error('database down'));
-    await expect(service().accept(input, { idempotencyKey: 'boom' })).rejects.toThrow(
-      'database down',
-    );
+    if (!result.success) {
+      expect(result.error.quote?.confirmation).toMatch(/^[0-9a-f]{64}$/);
+      expect(
+        result.error.quote && 'quoteToken' in result.error.quote
+          ? result.error.quote.quoteToken
+          : undefined,
+      ).toMatch(/^[^.]+\.[^.]+$/);
+    }
+    expect(storage.transaction).not.toHaveBeenCalled();
   });
 
   it('replays a concurrent winner outcome after a scope-key conflict', async () => {
+    const quote = await service().validate({ source: 'cart', lines: input.lines });
+    if (!quote.success) throw new Error('quote failed');
+    const signedInput = {
+      ...input,
+      confirmation: quote.data.confirmation,
+      quoteToken: quote.data.quoteToken,
+    };
     const receipt = { order: { id: 9 }, message: 'Order created successfully' };
     storage.transaction.mockRejectedValueOnce(new Error('conflict'));
     storage.scopeConflict.value = true;
@@ -186,9 +236,9 @@ describe('acceptance outcomes', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ fingerprint: 'unused', response: receipt });
     // The fingerprint differs, so the stored outcome is a conflict, not a replay.
-    expect(await service().accept(input, { idempotencyKey: 'race' })).toMatchObject({
+    expect(await service().accept(signedInput, { idempotencyKey: 'race' })).toMatchObject({
       status: 409,
-      error: { code: 'idempotency-conflict' },
+      error: { code: 'ORDERS_IDEMPOTENCY_CONFLICT' },
     });
   });
 
@@ -215,7 +265,11 @@ describe('acceptance outcomes', () => {
     const quote = await service().validate({ source: 'cart', lines: input.lines });
     if (!quote.success) throw new Error('quote failed');
     const result = await service().accept(
-      { ...input, confirmation: quote.data.confirmation },
+      {
+        ...input,
+        confirmation: quote.data.confirmation,
+        quoteToken: quote.data.quoteToken,
+      },
       { idempotencyKey: 'collision' },
     );
     expect(result).toMatchObject({ success: true, status: 201 });

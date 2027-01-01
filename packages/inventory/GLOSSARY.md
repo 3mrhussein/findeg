@@ -21,5 +21,5 @@ How a variant's Available Stock reads to a Customer: out of stock (none), low st
 _Avoid_: Availability flag
 
 **Stock Reservation**:
-Units held for an accepted Order at a specific warehouse, from Order Acceptance until they are consumed at delivery or released on cancellation.
+Units held for a confirmed Order at a specific warehouse, starting at Staff confirmation (not at Order Acceptance) until they are consumed at delivery or released on cancellation.
 _Avoid_: Allocation, hold

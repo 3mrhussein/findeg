@@ -16,16 +16,16 @@ _Avoid_: Estimate, cart total
 The money of a Quote or Order: the gross subtotal before discounts, the discount, the net subtotal after it, the shipping fee and the total (net subtotal plus shipping).
 _Avoid_: Price summary, grand total
 
-**Confirmation**:
-The terms of a Quote that the Customer agrees to: its lines, discounts, List Offer, list, shipping, total and currency. An Order is accepted only if a fresh Quote has the same terms; otherwise the Customer must reconfirm.
-_Avoid_: Price token, checksum
+**Quoted Terms**:
+The terms of a Quote that the Customer agrees to: its lines, discounts, List Offer, list, shipping, total and currency. An Order is accepted only if a fresh Quote has the same terms; otherwise the Customer must reconfirm. ("Confirmed" keeps only its Order Status meaning: Staff phoned the Customer and the Customer agreed.)
+_Avoid_: Confirmation (for quote terms), price token, checksum
 
 **Order**:
 A Customer's accepted purchase, from either the Cart or exactly one School Supply List, never both. Its lines, prices and attribution are frozen at Order Acceptance.
 _Avoid_: Purchase, transaction, basket
 
 **Order Acceptance**:
-The single all-or-nothing moment an Order comes into existence: re-priced, stock reserved, prices and attribution frozen. It is not an Order Status.
+The single all-or-nothing moment an Order comes into existence: re-priced, unlocked availability checked, prices and attribution frozen. Stock is NOT reserved yet; Stock Reservation starts at Staff confirmation. It is not an Order Status.
 _Avoid_: Order placement, order creation, confirmed order
 
 **Order Reference**:
@@ -45,7 +45,7 @@ Whether an Order's money has been collected: unpaid, paid or refunded. An Order 
 _Avoid_: Payment state, Order Status
 
 **Cancellation**:
-Stopping an Order before delivery, including a parcel refused at the door or returned. It releases the Order's Stock Reservation; a shipped Order is cancelled only once Staff state that the parcel is back in the warehouse.
+Stopping an Order before delivery, including a parcel refused at the door or returned. Cancelling a confirmed or processing Order releases its Stock Reservation; cancelling a pending Order has no stock effect. A shipped Order is cancelled only once Staff state that the parcel is back in the warehouse.
 _Avoid_: Refund (before delivery), void
 
 **Refund**:

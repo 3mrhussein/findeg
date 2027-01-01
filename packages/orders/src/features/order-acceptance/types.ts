@@ -4,12 +4,13 @@ import type {
   CheckoutOrderInput,
   CheckoutQuote,
   CheckoutValidateInput,
+  SignedCheckoutQuote,
 } from '../checkout-input/types';
 import type { OrderTransaction } from '../../helpers/database';
 
 export interface CheckoutValidateSuccess {
   success: true;
-  data: CheckoutQuote;
+  data: SignedCheckoutQuote;
 }
 
 export interface CheckoutValidateFailure {
@@ -39,19 +40,20 @@ export interface CheckoutAcceptFailure {
   error: {
     code:
       | 'reconfirmation-required'
+      | 'ORDERS_QUOTE_EXPIRED'
       | 'ORDERS_INSUFFICIENT_STOCK'
+      | 'ORDERS_IDEMPOTENCY_CONFLICT'
+      | 'ORDERS_CHECKOUT_IN_PROGRESS'
       | 'unavailable-variant'
       | 'unsupported-payment-method'
       | 'validation-error'
       | 'missing-idempotency-key'
       | 'invalid-idempotency-key'
       | 'invalid-guest-id'
-      | 'idempotency-conflict'
-      | 'idempotency-in-progress'
       | 'list-unavailable'
       | 'selection-invalid';
     message: string;
-    quote?: CheckoutQuote;
+    quote?: CheckoutQuote | SignedCheckoutQuote;
     shortfalls?: Array<{ variantId: number; requested: number; available: number }>;
     listItemIds?: number[];
   };
@@ -76,8 +78,10 @@ export interface ICheckoutService {
 }
 
 export interface CheckoutServiceOptions {
-  /** Source of the acceptance time that decides whether a List Offer is active. */
+  /** Source of the acceptance time that decides whether a List Offer or quote token is active. */
   clock?: () => Date;
   /** Writes the order-accepted outbox row on the acceptance transaction. */
   enqueue: OutboxEnqueue;
+  /** Server-side HMAC secret (min 32 chars) used to sign and verify 15-minute quote tokens. */
+  quoteSecret: string | (() => string);
 }

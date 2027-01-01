@@ -18,7 +18,11 @@ import {
 
 /** Acceptance with the backend outbox port; tests pass only what they vary. */
 const createCheckoutService = (options: Partial<CheckoutServiceOptions> = {}) =>
-  createOrderCheckoutService({ enqueue, ...options });
+  createOrderCheckoutService({
+    enqueue,
+    quoteSecret: 'test-checkout-quote-secret-at-least-32-chars',
+    ...options,
+  });
 
 class FakeEmailProvider implements EmailProvider {
   sent: OutgoingEmail[] = [];
@@ -359,6 +363,7 @@ describe('Outbox on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId, quantity: 2 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           address,
           paymentMethod: 'cod',
           deliveryMethod: 'standard',

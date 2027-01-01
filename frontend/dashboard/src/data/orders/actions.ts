@@ -7,11 +7,157 @@
 'use server';
 
 import { updateTag } from 'next/cache';
-import { createOrders } from '@findeg/orders';
-import { OrderStatusUpdateSchema, type OrderStatusUpdate } from '@findeg/orders';
+import { err, ok } from '@findeg/domain-errors';
+import { PERMISSION_CODES } from '@findeg/identity';
+import { createOrders, OrderStatusUpdateSchema, type OrderStaffActor } from '@findeg/orders';
+import type { OrderStatusUpdate } from '@findeg/orders/types';
 import type { OrderStatus, PaymentStatus } from '@findeg/domain/types';
+import { z } from 'zod';
 import { getErrorMessage } from '@lib/type-guards';
 import { requireOrderWriteActor } from '@lib/order-write-access';
+import { defineAction } from '../_shared/define-action';
+
+const CONFIRM_ORDER_SCHEMA = z.object({
+  orderId: z.number().int().positive(),
+});
+
+const BULK_CONFIRM_ORDERS_SCHEMA = z.object({
+  orderIds: z.array(z.number().int().positive()).min(1),
+});
+
+const UPDATE_ORDER_TRACKING_SCHEMA = z.object({
+  orderId: z.number().int().positive(),
+  trackingNumber: z.string().trim().min(1).max(120),
+});
+
+export interface BulkConfirmOrderItemResult {
+  orderId: number;
+  orderReference: string;
+  ok: boolean;
+  changed?: boolean;
+  error?: {
+    code: string;
+    details?: Record<string, unknown>;
+  };
+}
+
+function toOrderStaffActor(actor: {
+  readonly userId: number;
+  readonly permissionCodes: readonly string[];
+  readonly activeRoleIds: readonly string[];
+}): OrderStaffActor {
+  return {
+    kind: 'staff',
+    userId: actor.userId,
+    permissionCodes: [...actor.permissionCodes],
+    activeRoleIds: [...actor.activeRoleIds],
+  };
+}
+
+/**
+ * Confirms a pending Order through `orders.confirmOrder` (reserves stock atomically).
+ * Returns typed `Result` including `INVENTORY_INSUFFICIENT_STOCK` shortfalls so Staff
+ * can adjust stock and retry, or cancel.
+ */
+export const confirmOrderAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_ORDERS_WRITE },
+  input: CONFIRM_ORDER_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const confirmed = await createOrders()
+      .confirmOrder(toOrderStaffActor(actor), input.orderId)
+      .finally(() => {
+        updateTag('orders');
+        updateTag('dashboard');
+      });
+    if (!confirmed.ok) {
+      return err(confirmed.error.code, confirmed.error.details);
+    }
+    return ok(confirmed.data);
+  },
+});
+
+/**
+ * Confirms multiple Orders by calling `orders.confirmOrder` once per Order and reporting
+ * per-order success or failure (including `INVENTORY_INSUFFICIENT_STOCK` shortfalls).
+ */
+export const bulkConfirmOrdersAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_ORDERS_WRITE },
+  input: BULK_CONFIRM_ORDERS_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const orders = createOrders();
+    const staffActor = toOrderStaffActor(actor);
+    const orderRecords = await Promise.all(input.orderIds.map((id) => orders.get(id)));
+    const refMap = new Map(
+      orderRecords.map((order, idx) => [
+        input.orderIds[idx],
+        order?.orderReference ?? `#${input.orderIds[idx]}`,
+      ]),
+    );
+
+    const settled = await Promise.allSettled(
+      input.orderIds.map((orderId) => orders.confirmOrder(staffActor, orderId)),
+    );
+    const results: BulkConfirmOrderItemResult[] = settled.map((entry, idx) => {
+      const orderId = input.orderIds[idx]!;
+      const orderReference = refMap.get(orderId) ?? `#${orderId}`;
+      if (entry.status === 'rejected') {
+        return {
+          orderId,
+          orderReference,
+          ok: false,
+          error: {
+            code: 'ORDERS_CONFIRM_FAILED',
+            details: { message: getErrorMessage(entry.reason) },
+          },
+        };
+      }
+      if (!entry.value.ok) {
+        return {
+          orderId,
+          orderReference,
+          ok: false,
+          error: {
+            code: entry.value.error.code,
+            details: entry.value.error.details,
+          },
+        };
+      }
+      return {
+        orderId,
+        orderReference,
+        ok: true,
+        changed: entry.value.data.changed,
+      };
+    });
+
+    updateTag('orders');
+    updateTag('dashboard');
+    const succeededCount = results.filter((entry) => entry.ok).length;
+    const failedCount = results.length - succeededCount;
+    return ok({ succeededCount, failedCount, results });
+  },
+});
+
+/**
+ * Updates an Order's fulfillment tracking number cleanly without invoking status transitions
+ * or `confirmOrder`.
+ */
+export const updateOrderTrackingAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_ORDERS_WRITE },
+  input: UPDATE_ORDER_TRACKING_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const updated = await createOrders()
+      .updateTrackingNumber(toOrderStaffActor(actor), input.orderId, input.trackingNumber)
+      .finally(() => {
+        updateTag('orders');
+        updateTag('dashboard');
+      });
+    if (!updated.ok) {
+      return err(updated.error.code, updated.error.details);
+    }
+    return ok(updated.data);
+  },
+});
 
 /**
  * Update order status
@@ -27,16 +173,6 @@ export async function updateOrderStatusAction(id: number, input: OrderStatusUpda
     const orders = createOrders();
     // A rejected transition can reveal state changed by another writer.
     // Expire stale reads even when the authorized command fails.
-    if (input.status === 'confirmed') {
-      const confirmed = await orders.confirmOrder(actor, id).finally(() => {
-        updateTag('orders');
-        updateTag('dashboard');
-      });
-      if (!confirmed.ok) {
-        return { success: false, error: confirmed.error.code };
-      }
-      return { success: true, data: confirmed.data };
-    }
     const result = await orders.changeStatus(actor, id, input).finally(() => {
       updateTag('orders');
       updateTag('dashboard');
@@ -71,20 +207,13 @@ export async function bulkUpdateOrderStatusAction(ids: number[], status: OrderSt
     );
 
     const settled = await Promise.allSettled(
-      ids.map((id) =>
-        status === 'confirmed'
-          ? orders.confirmOrder(actor, id)
-          : orders.changeStatus(actor, id, update),
-      ),
+      ids.map((id) => orders.changeStatus(actor, id, update)),
     );
     const failures = settled.flatMap((result, index) => {
       const id = ids[index];
       const ref = refMap.get(id) ?? `#${id}`;
       if (result.status === 'rejected') {
         return [{ orderId: id, orderReference: ref, error: getErrorMessage(result.reason) }];
-      }
-      if ('ok' in result.value && !result.value.ok) {
-        return [{ orderId: id, orderReference: ref, error: result.value.error.code }];
       }
       return [];
     });

@@ -16,14 +16,61 @@ import {
   getAllowedPaymentStatusTransitions,
 } from '@lib/order-presentation';
 import {
+  confirmOrderAction,
   updateOrderStatusAction as adminUpdateOrderStatusAction,
   updateOrderPaymentStatusAction,
+  updateOrderTrackingAction,
 } from '@data/orders/actions';
 
 import { useRouter } from '@i18n/navigation';
 import { useToast } from '@hooks/use-toast';
 
 import type { OrderStatus, PaymentStatus } from '@findeg/domain/types';
+
+interface StockShortfall {
+  variantId: number;
+  requested: number;
+  available: number;
+}
+
+function formatShortfalls(
+  shortfalls: readonly StockShortfall[],
+  items: import('@findeg/orders').Order['items'] | undefined,
+): string {
+  return shortfalls
+    .map((s) => {
+      const label = items?.find((item) => item.variantId === s.variantId)?.productNameSnapshot;
+      const name = label || `Variant #${s.variantId}`;
+      return `${name}: requested ${s.requested}, available ${s.available}`;
+    })
+    .join('; ');
+}
+
+function formatConfirmError(
+  error: { code: string; details?: Record<string, unknown> },
+  items: import('@findeg/orders').Order['items'] | undefined,
+): { message: string; shortfalls: StockShortfall[] } {
+  if (
+    error.code === 'AUTH_FORBIDDEN' ||
+    error.code === 'AUTH_UNAUTHENTICATED' ||
+    error.code === 'ORDERS_NOT_AUTHORIZED'
+  ) {
+    return { message: 'Not authorized to change orders', shortfalls: [] };
+  }
+  if (error.code === 'ORDERS_INVALID_STATUS_TRANSITION') {
+    const from = String(error.details?.from ?? '');
+    const to = String(error.details?.to ?? '');
+    return { message: `An Order cannot move from ${from} to ${to}`, shortfalls: [] };
+  }
+  if (error.code === 'INVENTORY_INSUFFICIENT_STOCK' && Array.isArray(error.details?.shortfalls)) {
+    const shortfalls = error.details.shortfalls as StockShortfall[];
+    return {
+      message: `Insufficient stock: ${formatShortfalls(shortfalls, items)}`,
+      shortfalls,
+    };
+  }
+  return { message: error.code, shortfalls: [] };
+}
 
 interface OrderPaymentFulfillmentProps {
   order: import('@findeg/orders').Order;
@@ -53,6 +100,7 @@ export function OrderPaymentFulfillment({ order }: OrderPaymentFulfillmentProps)
   const { toast } = useToast();
   const router = useRouter();
   const [trackingNumber, setTrackingNumber] = useState(order.trackingNumber || '');
+  const [confirmShortfalls, setConfirmShortfalls] = useState<StockShortfall[]>([]);
   const allowedTargets = getAllowedOrderStatusTransitions(order.status);
   const paymentTargets = getAllowedPaymentStatusTransitions(order);
   // A delivered Order's only next status is refunded, which the header's refund action owns.
@@ -63,17 +111,19 @@ export function OrderPaymentFulfillment({ order }: OrderPaymentFulfillmentProps)
    * server error) is shown as a failed update rather than escaping as an unhandled rejection.
    */
   const runUpdate = (
-    write: () => Promise<{ success: boolean; error?: string }>,
+    write: () => Promise<{ success: boolean; error?: string; shortfalls?: StockShortfall[] }>,
     successTitle: string,
   ) => {
     startTransition(async () => {
       try {
         const result = await write();
         if (result.success) {
+          setConfirmShortfalls([]);
           toast({ title: successTitle });
           // The page is rendered from the database on demand; re-render it with the new state.
           router.refresh();
         } else {
+          setConfirmShortfalls(result.shortfalls ?? []);
           toast({ title: t('UpdateFailed'), description: result.error, variant: 'destructive' });
         }
       } catch {
@@ -87,6 +137,21 @@ export function OrderPaymentFulfillment({ order }: OrderPaymentFulfillmentProps)
   };
 
   const handleStatusChange = (newStatus: string) => {
+    if (newStatus === 'confirmed') {
+      runUpdate(async () => {
+        const result = await confirmOrderAction({ orderId: Number(order.id) });
+        if (!result.ok) {
+          const formatted = formatConfirmError(result.error, order.items);
+          return {
+            success: false,
+            error: formatted.message,
+            shortfalls: formatted.shortfalls,
+          };
+        }
+        return { success: true };
+      }, t('StatusUpdated'));
+      return;
+    }
     if (newStatus === 'shipped' && !trackingNumber.trim()) {
       toast({
         title: t('UpdateFailed'),
@@ -111,14 +176,20 @@ export function OrderPaymentFulfillment({ order }: OrderPaymentFulfillmentProps)
   };
 
   const handleUpdateTracking = () =>
-    runUpdate(
-      () =>
-        adminUpdateOrderStatusAction(Number(order.id), {
-          status: order.status,
-          trackingNumber: trackingNumber.trim() || undefined,
-        }),
-      t('TrackingUpdated'),
-    );
+    runUpdate(async () => {
+      const trimmed = trackingNumber.trim();
+      if (!trimmed) {
+        return { success: false, error: t('TrackingRequired') };
+      }
+      const result = await updateOrderTrackingAction({
+        orderId: Number(order.id),
+        trackingNumber: trimmed,
+      });
+      if (!result.ok) {
+        return { success: false, error: formatConfirmError(result.error, order.items).message };
+      }
+      return { success: true };
+    }, t('TrackingUpdated'));
 
   const handlePaymentChange = (paymentStatus: PaymentStatus) =>
     runUpdate(
@@ -200,6 +271,27 @@ export function OrderPaymentFulfillment({ order }: OrderPaymentFulfillmentProps)
           </Select>
           {order.status === 'shipped' && (
             <p className="text-xs text-muted-foreground">{t('ShippedCancelHint')}</p>
+          )}
+          {confirmShortfalls.length > 0 && (
+            <div
+              role="alert"
+              data-testid="order-confirm-shortfalls"
+              className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive space-y-1"
+            >
+              <p className="font-semibold">Insufficient stock to confirm this order</p>
+              <ul className="list-disc pl-4 space-y-0.5">
+                {confirmShortfalls.map((shortfall) => {
+                  const name =
+                    order.items?.find((item) => item.variantId === shortfall.variantId)
+                      ?.productNameSnapshot || `Variant #${shortfall.variantId}`;
+                  return (
+                    <li key={shortfall.variantId}>
+                      {name}: requested {shortfall.requested}, available {shortfall.available}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
         </div>
 

@@ -18,8 +18,9 @@ import type {
   CheckoutAcceptFailure,
   CheckoutOrderInput,
   CheckoutQuote,
-  CheckoutReceipt,
+  SignedCheckoutQuote,
 } from '@findeg/orders/types';
+import { placeOrder, quoteCheckout } from '@/data/orders/actions';
 import { SectionStateEmpty } from '@components/shared/state/SectionStateEmpty';
 import { useCheckoutForm, type CheckoutValidationError } from './useCheckoutForm';
 import { ShippingForm } from '../_components/ShippingForm';
@@ -43,15 +44,16 @@ import {
 } from '@/lib/list-selection/list-selection';
 
 /** The order body as sent: COD is the only supported payment method (ADR-0007). */
-type PendingOrderPayload = Omit<CheckoutOrderInput, 'paymentMethod'> & {
+type PendingOrderPayload = CheckoutOrderInput & {
   paymentMethod: PaymentMethod;
+  quoteToken: string;
 };
 
 interface PendingAttempt {
   signature: string;
-  idempotencyKey: string;
+  checkoutKey: string;
   totals: CheckoutTotals;
-  quote: CheckoutQuote;
+  quote: SignedCheckoutQuote;
   payload: PendingOrderPayload;
 }
 
@@ -236,15 +238,17 @@ export function CheckoutClient({
     setIsSubmitting(true);
     try {
       const guestId = getGuestId();
-      let idempotencyKey: string;
+      let checkoutKey: string;
       let orderPayload: PendingOrderPayload;
+      let activeQuote: SignedCheckoutQuote;
 
       const pendingAttempt = pendingAttemptsRef.current.get(sourceKey);
       if (pendingAttempt) {
         // Reuse original key and payload on retry so that matching replays return the stored order
-        // even if price/quote changed in the meantime (per Issue #239).
-        idempotencyKey = pendingAttempt.idempotencyKey;
+        // even after quote expiry or a price change (ADR-0005 / #652 §2).
+        checkoutKey = pendingAttempt.checkoutKey;
         orderPayload = pendingAttempt.payload;
+        activeQuote = pendingAttempt.quote;
         setValidatedTotals(pendingAttempt.totals);
       } else {
         const address = {
@@ -262,27 +266,27 @@ export function CheckoutClient({
           ? { source: 'list' as const, publicCode: list.publicCode, lines: selectedLines }
           : { source: 'cart' as const, lines: checkoutLines };
 
-        const validateResponse = await fetch('/api/v1/checkout/validate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Guest-Id': guestId },
-          body: JSON.stringify({
-            ...sourceInput,
-            address,
-            paymentMethod,
-          }),
+        const validateResult = await quoteCheckout({
+          ...sourceInput,
+          address,
+          paymentMethod,
         });
-        const validateJson = await validateResponse.json();
-        if (!validateResponse.ok || !validateJson?.success) {
-          throw new Error(validateJson?.error?.message || t('Pages.Checkout.ValidationFailed'));
+        if (!validateResult.ok) {
+          const message =
+            typeof validateResult.error.details?.message === 'string'
+              ? validateResult.error.details.message
+              : t('Pages.Checkout.ValidationFailed');
+          throw new Error(message);
         }
-        const quote = validateJson.data;
-        const totals = toCheckoutTotals(quote);
+        activeQuote = validateResult.data;
+        const totals = toCheckoutTotals(activeQuote);
         setValidatedTotals(totals);
 
-        idempotencyKey = crypto.randomUUID();
+        checkoutKey = crypto.randomUUID();
         orderPayload = {
           ...sourceInput,
-          confirmation: quote.confirmation,
+          confirmation: activeQuote.confirmation,
+          quoteToken: activeQuote.quoteToken,
           address,
           paymentMethod,
           guestEmail: formValues.guestEmail.trim() || undefined,
@@ -290,75 +294,128 @@ export function CheckoutClient({
 
         pendingAttemptsRef.current.set(sourceKey, {
           signature: inputsSignature,
-          idempotencyKey,
+          checkoutKey,
           totals,
-          quote,
+          quote: activeQuote,
           payload: orderPayload,
         });
       }
 
-      const orderResponse = await fetch('/api/v1/checkout/order', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Guest-Id': guestId,
-          'Idempotency-Key': idempotencyKey,
-        },
-        body: JSON.stringify(orderPayload),
-      });
-      const orderJson: {
-        success?: boolean;
-        data?: CheckoutReceipt;
-        error?: CheckoutAcceptFailure['error'];
-      } = await orderResponse.json();
-      const receipt = orderJson.data;
-      if (!orderResponse.ok || !orderJson?.success) {
-        if (
-          orderJson.error?.code === 'reconfirmation-required' &&
-          orderJson.error.quote &&
-          pendingAttemptsRef.current.get(sourceKey)
-        ) {
-          const previousQuote = pendingAttemptsRef.current.get(sourceKey)!.quote;
-          const quote = orderJson.error.quote;
+      const submitWithAttempt = (key: string, payload: PendingOrderPayload) =>
+        placeOrder({
+          ...payload,
+          checkoutKey: key,
+          guestId,
+        });
+
+      let orderResponse = await submitWithAttempt(checkoutKey, orderPayload);
+      let expiryRetried = false;
+
+      // On ORDERS_QUOTE_EXPIRED, auto-resubmit ONCE with a fresh key if the digest is unchanged.
+      while (!orderResponse.ok && orderResponse.error.code === 'ORDERS_QUOTE_EXPIRED') {
+        const freshQuote = orderResponse.error.details?.quote as SignedCheckoutQuote | undefined;
+        if (!freshQuote?.quoteToken) {
+          discardAttempt();
+          const message =
+            typeof orderResponse.error.details?.message === 'string'
+              ? orderResponse.error.details.message
+              : t('Pages.Checkout.OrderCreationFailed');
+          throw new Error(message);
+        }
+        const freshTotals = toCheckoutTotals(freshQuote);
+        const freshKey = crypto.randomUUID();
+        const freshPayload: PendingOrderPayload = {
+          ...orderPayload,
+          confirmation: freshQuote.confirmation,
+          quoteToken: freshQuote.quoteToken,
+        };
+        pendingAttemptsRef.current.set(sourceKey, {
+          signature: inputsSignature,
+          checkoutKey: freshKey,
+          totals: freshTotals,
+          quote: freshQuote,
+          payload: freshPayload,
+        });
+        setValidatedTotals(freshTotals);
+
+        if (freshQuote.confirmation !== activeQuote.confirmation) {
+          setAcceptanceFailure({
+            kind: 'reconfirmation-required',
+            previousQuote: activeQuote,
+            quote: freshQuote,
+          });
+          return;
+        }
+        if (expiryRetried) {
+          const message =
+            typeof orderResponse.error.details?.message === 'string'
+              ? orderResponse.error.details.message
+              : t('Pages.Checkout.OrderCreationFailed');
+          throw new Error(message);
+        }
+        expiryRetried = true;
+        checkoutKey = freshKey;
+        orderPayload = freshPayload;
+        activeQuote = freshQuote;
+        orderResponse = await submitWithAttempt(checkoutKey, orderPayload);
+      }
+
+      if (!orderResponse.ok) {
+        const errorCode = orderResponse.error.code;
+        const details = orderResponse.error.details ?? {};
+        const message =
+          typeof details.message === 'string'
+            ? details.message
+            : t('Pages.Checkout.OrderCreationFailed');
+
+        if (errorCode === 'reconfirmation-required' && details.quote) {
+          const quote = details.quote as SignedCheckoutQuote;
           const totals = toCheckoutTotals(quote);
           pendingAttemptsRef.current.set(sourceKey, {
             signature: inputsSignature,
-            idempotencyKey: crypto.randomUUID(),
+            checkoutKey: crypto.randomUUID(),
             totals,
             quote,
-            payload: { ...orderPayload, confirmation: quote.confirmation },
+            payload: {
+              ...orderPayload,
+              confirmation: quote.confirmation,
+              quoteToken: quote.quoteToken,
+            },
           });
           setValidatedTotals(totals);
-          setAcceptanceFailure({ kind: 'reconfirmation-required', previousQuote, quote });
-          return;
-        }
-        if (
-          orderJson.error?.code === 'ORDERS_INSUFFICIENT_STOCK' &&
-          orderJson.error.shortfalls?.length
-        ) {
-          pendingAttemptsRef.current.delete(sourceKey);
-          setValidatedTotals(null);
           setAcceptanceFailure({
-            kind: 'insufficient-stock',
-            shortfalls: orderJson.error.shortfalls,
+            kind: 'reconfirmation-required',
+            previousQuote: activeQuote,
+            quote,
           });
           return;
         }
-        // A definitive 4xx (conflict, stock, reconfirmation, validation) means nothing was committed,
-        // so drop the attempt and re-validate with a fresh key on the next submit. 5xx, 408 and 429
-        // leave the outcome unknown (or retryable), so keep the key and payload for a safe replay.
-        const { status } = orderResponse;
-        if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
+
+        const shortfalls = details.shortfalls as CheckoutAcceptFailure['error']['shortfalls'];
+        if (errorCode === 'ORDERS_INSUFFICIENT_STOCK' && shortfalls?.length) {
+          discardAttempt();
+          setAcceptanceFailure({
+            kind: 'insufficient-stock',
+            shortfalls,
+          });
+          return;
+        }
+
+        // Keep key and payload on ORDERS_CHECKOUT_IN_PROGRESS (and thrown network errors);
+        // drop them on definite business/validation rejections.
+        if (errorCode !== 'ORDERS_CHECKOUT_IN_PROGRESS') {
           discardAttempt();
         }
-        throw new Error(orderJson?.error?.message || t('Pages.Checkout.OrderCreationFailed'));
+        throw new Error(message);
       }
+
+      const receipt = orderResponse.data;
       pendingAttemptsRef.current.delete(sourceKey);
       setOrderResult({
         success: true,
-        orderId: receipt?.order.id,
-        orderReference: receipt?.order.orderReference,
-        message: receipt?.message || t('Pages.Checkout.OrderCreatedSuccessfully'),
+        orderId: receipt.order.id,
+        orderReference: receipt.order.orderReference,
+        message: receipt.message || t('Pages.Checkout.OrderCreatedSuccessfully'),
       });
       if (list) {
         resetSelection(list.publicCode, window.localStorage);
