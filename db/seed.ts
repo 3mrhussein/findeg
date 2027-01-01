@@ -1,7 +1,11 @@
 import env from '@findeg/env/database';
 import { db, connection } from './src/connection.ts';
 import * as seeds from './seeds/index.ts';
-import { synchronizeSeedSequences, truncateTables } from './seeds/helpers/index.ts';
+import {
+  synchronizeSeedSequences,
+  truncateTables,
+  writeSyntheticDataMarker,
+} from './seeds/helpers/index.ts';
 import process from 'process';
 
 if (!env.DB_SEEDING) {
@@ -28,6 +32,7 @@ async function main() {
     await seeds.seedInventory(db);
     await seeds.seedSystem(db);
     await synchronizeSeedSequences(db);
+    await writeSyntheticDataMarker(db, env.APP_ENV);
 
     const duration = Date.now() - startedAt;
     console.log(`🎉 Seeding completed successfully in ${duration}ms!`);

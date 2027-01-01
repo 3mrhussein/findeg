@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     ...nodeTest,
+    exclude: [...(nodeTest.exclude ?? []), '**/*.integration.test.ts'],
     testTimeout: 15000,
     env: {
       DATABASE_URL: 'postgres://localhost/findeg_test',

@@ -3,10 +3,13 @@ import { z } from 'zod';
 
 import { sql, type Table, type InferInsertModel } from 'drizzle-orm';
 import type { Db } from '../../src/connection';
+import { SYNTHETIC_DATA_MARKER_ID, syntheticDataMarker } from '../../src/schema/platform';
 
 type SeedDatabase = Pick<Db, 'execute'>;
 
-const managedSchemas = [
+export const SEED_VERSION = 'phase-3';
+
+export const managedSchemas = [
   'platform',
   'identity',
   'catalog',
@@ -16,7 +19,38 @@ const managedSchemas = [
   'orders',
   'inventory',
   'payments',
-];
+] as const;
+
+/**
+ * Writes or updates the singleton `platform.synthetic_data_marker` row for `local` or `staging`.
+ * Never writes the marker when `appEnv` is `production` or any other value.
+ */
+export async function writeSyntheticDataMarker(
+  db: Pick<Db, 'insert'>,
+  appEnv: string | undefined,
+  seedVersion: string = SEED_VERSION,
+): Promise<void> {
+  if (appEnv !== 'local' && appEnv !== 'staging') {
+    return;
+  }
+  const seededAt = new Date();
+  await db
+    .insert(syntheticDataMarker)
+    .values({
+      id: SYNTHETIC_DATA_MARKER_ID,
+      appEnv,
+      seedVersion,
+      seededAt,
+    })
+    .onConflictDoUpdate({
+      target: syntheticDataMarker.id,
+      set: {
+        appEnv,
+        seedVersion,
+        seededAt,
+      },
+    });
+}
 
 /**
  * Repair sequences in the managed seed schemas after inserting explicit fixture IDs.

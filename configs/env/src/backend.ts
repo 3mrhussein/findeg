@@ -20,16 +20,31 @@ const backendSchema = z
     GUEST_ACCESS_SECRET: z.string().min(32).optional(),
     /** Signs stateless 15-minute checkout quote tokens; required when APP_ENV is staging or production. */
     CHECKOUT_QUOTE_SECRET: z.string().min(32).optional(),
+    /** Shared HTTP Basic Auth password protecting staging; required when APP_ENV is staging. */
+    STAGING_BASIC_AUTH_PASSWORD: z.string().min(1).optional(),
+    /** Password assigned to seeded accounts when APP_ENV is staging (validated by seed scripts with no fallback). */
+    STAGING_SEED_STAFF_PASSWORD: z.string().min(1).optional(),
+    /** Consistent Next.js Server Actions encryption key across staging/production instances. */
+    NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: z.string().min(1).optional(),
+    /** Optional comma-separated host allowlist for Server Actions behind a reverse proxy. */
+    SERVER_ACTIONS_ALLOWED_ORIGINS: z.string().optional(),
     NEXT_PUBLIC_APP_URL: z.url(),
     NEXT_PUBLIC_SITE_URL: z.url(),
   })
   .superRefine((values, ctx) => {
-    const isDeployed = process.env.APP_ENV === 'staging' || process.env.APP_ENV === 'production';
+    const isDeployed = values.APP_ENV === 'staging' || values.APP_ENV === 'production';
     if (isDeployed && !values.CHECKOUT_QUOTE_SECRET) {
       ctx.addIssue({
         code: 'custom',
         path: ['CHECKOUT_QUOTE_SECRET'],
         message: 'CHECKOUT_QUOTE_SECRET is required when APP_ENV is staging or production',
+      });
+    }
+    if (values.APP_ENV === 'staging' && !values.STAGING_BASIC_AUTH_PASSWORD) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STAGING_BASIC_AUTH_PASSWORD'],
+        message: 'STAGING_BASIC_AUTH_PASSWORD is required when APP_ENV is staging',
       });
     }
   });

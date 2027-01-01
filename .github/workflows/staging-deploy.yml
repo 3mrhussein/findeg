@@ -1,0 +1,267 @@
+name: Staging Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-deploy
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/findeg
+
+jobs:
+  build-and-push:
+    name: Build and push linux/amd64 images
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      commit_sha: ${{ steps.meta.outputs.commit_sha }}
+      storefront_digest: ${{ steps.push-storefront.outputs.digest }}
+      dashboard_digest: ${{ steps.push-dashboard.outputs.digest }}
+      worker_digest: ${{ steps.push-worker.outputs.digest }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: findeg_staging_build
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d findeg_staging_build"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Resolve target commit SHA
+        id: meta
+        env:
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          FALLBACK_SHA: ${{ github.sha }}
+        run: |
+          sha="${RUN_SHA:-$FALLBACK_SHA}"
+          echo "commit_sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Check out target commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.meta.outputs.commit_sha }}
+          persist-credentials: false
+
+      - name: Set up pnpm and Node
+        uses: ./.github/actions/setup
+        with:
+          restore-deps: 'true'
+          restore-build: 'false'
+
+      - name: Migrate and seed ephemeral synthetic database
+        run: |
+          cat > .env <<'EOF'
+          APP_ENV=local
+          NODE_ENV=test
+          DATABASE_URL=postgresql://ci:ci@127.0.0.1:5432/findeg_staging_build
+          NEXT_PUBLIC_APP_URL=http://localhost:3000
+          NEXT_PUBLIC_SITE_URL=http://localhost:3000
+          EOF
+          pnpm --filter @findeg/db run db:migrate
+          pnpm --filter @findeg/db run db:seed
+
+      - name: Set up Docker Buildx with host networking
+        uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker-container
+          driver-opts: network=host
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push storefront image
+        id: push-storefront
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/storefront.Dockerfile
+          platforms: linux/amd64
+          push: true
+          network: host
+          tags: ${{ env.IMAGE_PREFIX }}-storefront:${{ steps.meta.outputs.commit_sha }}
+          build-args: |
+            DATABASE_URL=postgresql://ci:ci@127.0.0.1:5432/findeg_staging_build
+            NEXT_PUBLIC_APP_URL=http://localhost:3000
+            NEXT_PUBLIC_SITE_URL=http://localhost:3000
+            NEXT_DEPLOYMENT_ID=${{ steps.meta.outputs.commit_sha }}
+            GIT_SHA=${{ steps.meta.outputs.commit_sha }}
+            NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+            SERVER_ACTIONS_ALLOWED_ORIGINS=${{ secrets.SERVER_ACTIONS_ALLOWED_ORIGINS }}
+
+      - name: Build and push dashboard image
+        id: push-dashboard
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/dashboard.Dockerfile
+          platforms: linux/amd64
+          push: true
+          network: host
+          tags: ${{ env.IMAGE_PREFIX }}-dashboard:${{ steps.meta.outputs.commit_sha }}
+          build-args: |
+            DATABASE_URL=postgresql://ci:ci@127.0.0.1:5432/findeg_staging_build
+            NEXT_PUBLIC_APP_URL=http://localhost:3001
+            NEXT_PUBLIC_SITE_URL=http://localhost:3000
+            NEXT_DEPLOYMENT_ID=${{ steps.meta.outputs.commit_sha }}
+            GIT_SHA=${{ steps.meta.outputs.commit_sha }}
+            NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+            SERVER_ACTIONS_ALLOWED_ORIGINS=${{ secrets.SERVER_ACTIONS_ALLOWED_ORIGINS }}
+
+      - name: Build and push worker image
+        id: push-worker
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/worker.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE_PREFIX }}-worker:${{ steps.meta.outputs.commit_sha }}
+
+      - name: Retain SHA tags for rollback (>= 10 recent releases)
+        run: |
+          echo "Pushed images for ${{ steps.meta.outputs.commit_sha }}:"
+          echo "  storefront: ${{ env.IMAGE_PREFIX }}-storefront@${{ steps.push-storefront.outputs.digest }}"
+          echo "  dashboard:  ${{ env.IMAGE_PREFIX }}-dashboard@${{ steps.push-dashboard.outputs.digest }}"
+          echo "  worker:     ${{ env.IMAGE_PREFIX }}-worker@${{ steps.push-worker.outputs.digest }}"
+
+  deploy-render:
+    name: Deploy digests to Render Frankfurt
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    permissions:
+      contents: read
+      packages: read
+    env:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      RENDER_STOREFRONT_SERVICE_ID: ${{ secrets.RENDER_STOREFRONT_SERVICE_ID }}
+      RENDER_DASHBOARD_SERVICE_ID: ${{ secrets.RENDER_DASHBOARD_SERVICE_ID }}
+      RENDER_WORKER_SERVICE_ID: ${{ secrets.RENDER_WORKER_SERVICE_ID }}
+      STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+      STAGING_READONLY_DATABASE_URL: ${{ secrets.STAGING_READONLY_DATABASE_URL }}
+      STAGING_BASIC_AUTH_PASSWORD: ${{ secrets.STAGING_BASIC_AUTH_PASSWORD }}
+      STAGING_SEED_STAFF_PASSWORD: ${{ secrets.STAGING_SEED_STAFF_PASSWORD }}
+      STAGING_STOREFRONT_URL: ${{ secrets.STAGING_STOREFRONT_URL }}
+      STAGING_DASHBOARD_URL: ${{ secrets.STAGING_DASHBOARD_URL }}
+      STOREFRONT_IMAGE: ${{ env.IMAGE_PREFIX }}-storefront@${{ needs.build-and-push.outputs.storefront_digest }}
+      DASHBOARD_IMAGE: ${{ env.IMAGE_PREFIX }}-dashboard@${{ needs.build-and-push.outputs.dashboard_digest }}
+      WORKER_IMAGE: ${{ env.IMAGE_PREFIX }}-worker@${{ needs.build-and-push.outputs.worker_digest }}
+    steps:
+      - name: Check Render staging secrets
+        id: gate
+        run: |
+          if [ -z "$RENDER_API_KEY" ] \
+            || [ -z "$RENDER_STOREFRONT_SERVICE_ID" ] \
+            || [ -z "$RENDER_DASHBOARD_SERVICE_ID" ] \
+            || [ -z "$RENDER_WORKER_SERVICE_ID" ] \
+            || [ -z "$STAGING_DATABASE_URL" ] \
+            || [ -z "$STAGING_SEED_STAFF_PASSWORD" ]; then
+            echo "::notice::Render staging secrets are not yet provisioned; skipping live Render deploy until scripts/staging-setup-wizard.sh has been completed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to GHCR
+        if: steps.gate.outputs.ready == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run synthetic database reset once from worker image
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          docker run --rm \
+            -e APP_ENV=staging \
+            -e DATABASE_URL="$STAGING_DATABASE_URL" \
+            -e STAGING_SEED_STAFF_PASSWORD="$STAGING_SEED_STAFF_PASSWORD" \
+            "$WORKER_IMAGE" \
+            pnpm --filter @findeg/db db:reset-synthetic
+
+      - name: Deploy worker, storefront, and dashboard by immutable digest
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          deploy_service() {
+            local service_id="$1"
+            local image_url="$2"
+            local label="$3"
+            # Verify exact digest field against Render API docs during human gate #704.
+            response=$(curl -fsSL -X POST "https://api.render.com/v1/services/${service_id}/deploys" \
+              -H "Authorization: Bearer ${RENDER_API_KEY}" \
+              -H "Content-Type: application/json" \
+              -d "{\"imageUrl\":\"${image_url}\"}")
+            echo "Triggered Render deploy for ${label}: ${image_url}"
+            echo "$response"
+          }
+          deploy_service "$RENDER_WORKER_SERVICE_ID" "$WORKER_IMAGE" "worker"
+          deploy_service "$RENDER_STOREFRONT_SERVICE_ID" "$STOREFRONT_IMAGE" "storefront"
+          deploy_service "$RENDER_DASHBOARD_SERVICE_ID" "$DASHBOARD_IMAGE" "dashboard"
+
+      - name: Wait for storefront and dashboard health checks
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          wait_for_health() {
+            local url="$1/api/health"
+            for attempt in $(seq 1 30); do
+              if curl -fsSL "$url" | grep -q '"status":"ok"'; then
+                echo "Healthy: $url"
+                return 0
+              fi
+              echo "Waiting for $url (attempt $attempt/30)..."
+              sleep 10
+            done
+            echo "Health check timed out: $url" >&2
+            return 1
+          }
+          wait_for_health "${STAGING_STOREFRONT_URL%/}"
+          wait_for_health "${STAGING_DASHBOARD_URL%/}"
+
+      - name: Check out repo for Playwright staging E2E
+        if: steps.gate.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.build-and-push.outputs.commit_sha }}
+          persist-credentials: false
+
+      - name: Run Playwright staging E2E suite when present
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          if [ -f "playwright.staging.config.ts" ]; then
+            corepack enable && corepack prepare pnpm@11.24.0 --activate
+            pnpm install --frozen-lockfile --prefer-offline
+            pnpm exec playwright test --config playwright.staging.config.ts
+          else
+            echo "::notice::playwright.staging.config.ts not yet added (tracked in #703); skipping Playwright E2E."
+          fi
+
+      - name: Notify failure without auto-rollback
+        if: failure() && steps.gate.outputs.ready == 'true'
+        run: |
+          echo "::error::Staging deploy or verification failed for ${{ needs.build-and-push.outputs.commit_sha }}. Auto-rollback is disabled; run Staging Rollback workflow manually if needed."
