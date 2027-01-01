@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import type { Locale } from '@findeg/domain';
 import HomePage from './HomePage';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { buildPageMetadata } from './_lib/metadata';
+import { buildLocaleAlternates, buildPageMetadata } from './_lib/metadata';
 import { use } from 'react';
 
 type Props = {
@@ -21,6 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     keywords: t('Keywords')
       .split(',')
       .map((keyword) => keyword.trim()),
+    alternates: buildLocaleAlternates(locale, '/'),
   });
 }
 

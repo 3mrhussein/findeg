@@ -1,13 +1,33 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { Locale } from '@findeg/domain';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { PageShell } from '../../_components/PageShell';
+import { buildLocaleAlternates } from '../../_lib/metadata';
 import { getShopPlpViewModel } from '@/data/catalog/queries';
 import { ShopPlpClient } from '../_components/ShopPlpClient';
 
 interface ShopCatchAllPageProps {
   params: Promise<{ locale: string; slug?: string[] }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}
+
+/**
+ * Localized SEO metadata and `hreflang` alternates for `/shop` catch-all routes.
+ */
+export async function generateMetadata({
+  params,
+}: Pick<ShopCatchAllPageProps, 'params'>): Promise<Metadata> {
+  const { locale, slug = [] } = await params;
+  const typedLocale = locale as Locale;
+  const t = await getTranslations({ locale: typedLocale, namespace: 'Pages.Shop' });
+  const routePath = slug.length > 0 ? `/shop/${slug.join('/')}` : '/shop';
+
+  return {
+    title: t('Title'),
+    description: t('Description'),
+    alternates: buildLocaleAlternates(typedLocale, routePath),
+  };
 }
 
 /**

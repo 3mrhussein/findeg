@@ -1,9 +1,30 @@
+import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Locale } from '@findeg/domain';
 import Image from 'next/image';
 import { Link } from '@i18n/navigation';
 import { getCategoriesPageData } from '@/data/categories/queries';
 import { PageShell } from '../_components/PageShell';
+import { buildLocaleAlternates } from '../_lib/metadata';
+
+/**
+ * Localized SEO metadata and `hreflang` alternates for `/categories`.
+ */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  const typedLocale = locale as Locale;
+  const t = await getTranslations({ locale: typedLocale, namespace: 'Pages.Home.Categories' });
+
+  return {
+    title: t('Title'),
+    description: t('Subtitle'),
+    alternates: buildLocaleAlternates(typedLocale, '/categories'),
+  };
+}
 
 /**
  * Categories page — data is served from the cached `getAll()` queries in

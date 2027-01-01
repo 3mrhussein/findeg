@@ -11,6 +11,7 @@ import {
   getTopProductSlugsForStaticParams,
 } from '@data/catalog/queries';
 import { PageShell } from '../../../_components/PageShell';
+import { buildLocaleAlternates } from '../../../_lib/metadata';
 import { ProductDetailClient } from './_components/ProductDetailClient';
 
 interface ProductDetailPageProps {
@@ -49,9 +50,7 @@ export async function generateMetadata({ params }: ProductDetailPageProps): Prom
   return {
     title: product.name,
     description,
-    alternates: {
-      canonical: `/${locale}/shop/products/${canonicalSlug}`,
-    },
+    alternates: buildLocaleAlternates(locale as Locale, `/shop/products/${canonicalSlug}`),
   };
 }
 
