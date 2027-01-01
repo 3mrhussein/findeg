@@ -6,7 +6,7 @@ payloads, and account administration. Every business value comes from `@findeg/d
 ## Entries
 
 - `@findeg/identity`: services factory (`createIdentityServices`), facades (`login`, `logout`,
-  `updateProfile`, `updateMyProfile`, `getMyAccountData`) and the public types.
+  `updateProfile`, `updateMyProfile`) and the public types.
 - `@findeg/identity/types`: pure contract entry (types, Zod schemas, `PERMISSION_CODES`,
   authorization predicates, auth messages and error definitions). Client code uses this entry.
 
@@ -19,7 +19,7 @@ payloads, and account administration. Every business value comes from `@findeg/d
 | `features/current-session` | Builds the Current Session payload and resolves identities for the session provider. |
 | `features/admin-users` | Staff user administration and permission overrides. |
 | `features/admin-roles` | Role administration. |
-| `features/accounts` | Customer profiles and the "My Account" read model (Orders come from `@findeg/orders`). |
+| `features/accounts` | Customer profiles and account updates. |
 | `features/contracts` | Identity value objects and authorization predicates derived from `@findeg/db/types`. |
 
 ## Boundaries
@@ -27,4 +27,4 @@ payloads, and account administration. Every business value comes from `@findeg/d
 - Token and cookie infrastructure (JWT signing, cookie sessions) stays in `backend/src/features/core`
   behind the session ports. `JwtTokenService` lives there.
 - `ResourceNotFoundError` and the other shared errors come from `@findeg/domain-errors`.
-- Dependencies: `@findeg/db`, `@findeg/domain`, `@findeg/domain-errors`, `@findeg/orders`.
+- Dependencies: `@findeg/db`, `@findeg/domain`, `@findeg/domain-errors`.
