@@ -19,6 +19,8 @@ export const completeScopes = [
   'packages/inventory',
   'packages/orders',
   'packages/partners',
+  'packages/payments',
+  'packages/pricing',
   'packages/school-lists',
 ];
 
