@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { sku, type VariantId } from '@findeg/domain';
 import type { CustomerId } from '@findeg/domain/types';
 import { DomainError, moneyFromDecimal } from '@findeg/domain';
-import type { StockBalance, Warehouse, WarehouseId } from '@findeg/domain/types';
 import {
   acceptOrder,
   acceptedPaymentMethod,
@@ -34,12 +33,6 @@ const egp = moneyFromDecimal;
 const AT = new Date('2026-10-15T12:00:00.000Z');
 const pen = 1 as VariantId;
 const ruler = 2 as VariantId;
-const main = 10 as WarehouseId;
-const annex = 20 as WarehouseId;
-const warehouses: Warehouse[] = [
-  { id: main, name: 'Main', status: 'active' },
-  { id: annex, name: 'Annex', status: 'active' },
-];
 
 function line(variantId: VariantId, price: string, quantity: number): QuoteLineRequest {
   return {
@@ -58,7 +51,6 @@ const digest = (terms: ConfirmationTerms) =>
 
 function request(
   quote: Quote,
-  balances: StockBalance[],
   overrides: Partial<OrderAcceptanceRequest> = {},
 ): OrderAcceptanceRequest {
   return {
@@ -76,24 +68,18 @@ function request(
     quote,
     confirmation: digest(confirmationTerms(quote)),
     digestTerms: digest,
-    stock: { balances, warehouses },
     ...overrides,
   };
 }
 
-const plenty: StockBalance[] = [
-  { variantId: pen, warehouseId: main, onHand: 3, reserved: 0 },
-  { variantId: pen, warehouseId: annex, onHand: 10, reserved: 0 },
-  { variantId: ruler, warehouseId: main, onHand: 10, reserved: 2 },
-];
-
-// Ported from checkout's acceptance tests (CO-4, CO-10, ADR-0005).
+// Ported from checkout's acceptance tests (CO-4, CO-10, ADR-0024).
 describe('Order Acceptance', () => {
   const quote = priceQuote({ kind: 'cart' }, [line(pen, '40.00', 5), line(ruler, '15.00', 1)], AT);
 
-  it('accepts a confirmed Quote as a pending, unpaid cash-on-delivery Order', () => {
-    const { order } = acceptOrder(request(quote, plenty));
-    expect(order).toMatchObject({
+  it('accepts a confirmed Quote as a pending, unpaid cash-on-delivery Order with no stock allocation', () => {
+    const acceptance = acceptOrder(request(quote));
+    expect(Object.keys(acceptance)).toEqual(['order']);
+    expect(acceptance.order).toMatchObject({
       reference: 'FE-7K3Q9M',
       buyer: { kind: 'guest', email: 'mona@example.com' },
       contactPhone: '+201012345678',
@@ -107,7 +93,7 @@ describe('Order Acceptance', () => {
   });
 
   it('snapshots each line and the totals from the Quote', () => {
-    const { order } = acceptOrder(request(quote, plenty));
+    const { order } = acceptOrder(request(quote));
     expect(order.lines).toEqual([
       {
         variantId: pen,
@@ -142,7 +128,7 @@ describe('Order Acceptance', () => {
   });
 
   it('freezes the accepted Order, so its prices never change', () => {
-    const { order } = acceptOrder(request(quote, plenty));
+    const { order } = acceptOrder(request(quote));
     expect(Object.isFrozen(order)).toBe(true);
     expect(Object.isFrozen(order.totals)).toBe(true);
     expect(Object.isFrozen(order.lines)).toBe(true);
@@ -152,50 +138,34 @@ describe('Order Acceptance', () => {
     expect(order.lines[0].unitPrice).toBe(egp('40.00'));
   });
 
-  it('holds stock for every line, greedily across active warehouses', () => {
-    expect(acceptOrder(request(quote, plenty)).stock).toEqual([
-      { variantId: pen, warehouseId: main, quantity: 3 },
-      { variantId: pen, warehouseId: annex, quantity: 2 },
-      { variantId: ruler, warehouseId: main, quantity: 1 },
-    ]);
-  });
-
-  it('is all-or-nothing on stock: one short line refuses the whole Order', () => {
-    const short: StockBalance[] = [
-      { variantId: pen, warehouseId: main, onHand: 10, reserved: 0 },
-      { variantId: ruler, warehouseId: main, onHand: 1, reserved: 1 },
-    ];
-    expect(codeOf(() => acceptOrder(request(quote, short)))).toBe('INSUFFICIENT_STOCK');
-  });
-
-  it('asks for reconfirmation when the terms changed, before holding any stock', () => {
+  it('asks for reconfirmation when the terms changed', () => {
     const repriced = priceQuote(
       { kind: 'cart' },
       [line(pen, '41.00', 5), line(ruler, '15.00', 1)],
       AT,
     );
     const stale = digest(confirmationTerms(quote));
-    expect(codeOf(() => acceptOrder(request(repriced, [], { confirmation: stale })))).toBe(
+    expect(codeOf(() => acceptOrder(request(repriced, { confirmation: stale })))).toBe(
       'RECONFIRMATION_REQUIRED',
     );
   });
 
   it('accepts only cash on delivery', () => {
-    expect(codeOf(() => acceptOrder(request(quote, plenty, { paymentMethod: 'card' })))).toBe(
+    expect(codeOf(() => acceptOrder(request(quote, { paymentMethod: 'card' })))).toBe(
       'UNSUPPORTED_PAYMENT_METHOD',
     );
   });
 
   it('accepts a Customer account as the buyer', () => {
     const buyer = { kind: 'customer', customerId: 42 as CustomerId } as const;
-    expect(acceptOrder(request(quote, plenty, { buyer })).order.buyer).toEqual(buyer);
+    expect(acceptOrder(request(quote, { buyer })).order.buyer).toEqual(buyer);
   });
 
   it('change: an Order always has a guest email, or a Customer, and a contact phone', () => {
-    expect(
-      codeOf(() => acceptOrder(request(quote, plenty, { buyer: { kind: 'guest', email: '' } }))),
-    ).toBe('INVALID_GUEST_EMAIL');
-    expect(codeOf(() => acceptOrder(request(quote, plenty, { contactPhone: '' as never })))).toBe(
+    expect(codeOf(() => acceptOrder(request(quote, { buyer: { kind: 'guest', email: '' } })))).toBe(
+      'INVALID_GUEST_EMAIL',
+    );
+    expect(codeOf(() => acceptOrder(request(quote, { contactPhone: '' as never })))).toBe(
       'INVALID_PHONE',
     );
   });
@@ -221,7 +191,7 @@ describe('Order Acceptance', () => {
       ],
       AT,
     );
-    const { order } = acceptOrder(request(listQuote, plenty));
+    const { order } = acceptOrder(request(listQuote));
     expect(order.source).toEqual({
       kind: 'list',
       supplyListId: 7,

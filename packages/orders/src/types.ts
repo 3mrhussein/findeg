@@ -1,4 +1,5 @@
 import { DEFAULT_CURRENCY, BUSINESS_TIME_ZONE } from '@findeg/domain';
+import type { Result } from '@findeg/domain-errors';
 import type { OrderStatus, PaymentStatus, PaymentMethod } from '@findeg/domain/types';
 import type {
   OrderDatabase,
@@ -6,6 +7,7 @@ import type {
   OrderReadExecutor,
   OrderTransaction,
 } from './helpers/database';
+import type { ConfirmOrderErrorCode } from './features/order-confirmation';
 import type {
   OrderStatusTransitionResult,
   PaymentStatusTransitionResult,
@@ -132,6 +134,10 @@ export interface Orders {
   detail(id: number | string): Promise<OrderDetail | null>;
   latestShippingAddress(userId: number): Promise<ShippingAddress | null>;
   getStats(options?: OrderStatsOptions): Promise<OrderStats>;
+  confirmOrder(
+    actor: OrderStaffActor,
+    orderId: number,
+  ): Promise<Result<OrderStatusTransitionResult, ConfirmOrderErrorCode>>;
   changeStatus(
     actor: OrderStaffActor,
     id: number,
@@ -194,4 +200,9 @@ export type {
   ShippingAddress,
   VariantSnapshot,
 } from './features/input-schemas';
-export type { NotifiedOrderStatus, OrderStatusPayload } from './features/order-events';
+export type { ConfirmOrderErrorCode } from './features/order-confirmation';
+export type {
+  NotifiedOrderStatus,
+  OrderConfirmedPayload,
+  OrderStatusPayload,
+} from './features/order-events';

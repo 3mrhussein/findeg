@@ -1,6 +1,7 @@
 import { createOrderReads } from './features/order-reads';
 import { createOrderStatistics } from './features/order-statistics';
 import { createOrderNotes } from './features/order-notes';
+import { createOrderConfirmation } from './features/order-confirmation';
 import { createOrderStatusChanges } from './features/order-status-changes';
 import { resolveOrderDatabase } from './helpers/database';
 import type { OrderDatabase, Orders, OrdersDependencies } from './types';
@@ -19,6 +20,7 @@ export function createOrders({
   return {
     ...createOrderReads(context),
     ...createOrderStatistics(context),
+    ...createOrderConfirmation(context),
     ...createOrderStatusChanges(context),
     ...createOrderNotes(context),
   };

@@ -375,7 +375,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
         .select()
         .from(inventoryBalances)
         .where(eq(inventoryBalances.variantId, item.variantId));
-      expect(balance.reserved).toBe(1);
+      expect(balance.reserved).toBe(0);
     });
 
     it.each([
@@ -479,22 +479,20 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(itemRows[0].productSkuSnapshot).toMatch(/^VAR-SKU-/);
       expect(itemRows[0].variantSkuSnapshot).toMatch(/^VAR-SKU-/);
 
-      // Verify stock reservation in database
+      // Verify zero stock reservation rows written at acceptance (ADR-0024)
       const reservations = await testDb.db
         .select()
         .from(stockReservations)
         .where(eq(stockReservations.orderId, orderData.id));
-      expect(reservations).toHaveLength(1);
-      expect(reservations[0].quantity).toBe(2);
-      expect(reservations[0].variantId).toBe(item.variantId);
+      expect(reservations).toHaveLength(0);
 
-      // Verify inventory balance: reserved incremented
+      // Verify inventory balance: reserved stays 0 until staff confirmation
       const [bal] = await testDb.db
         .select()
         .from(inventoryBalances)
         .where(eq(inventoryBalances.variantId, item.variantId));
       expect(bal.onHand).toBe(10);
-      expect(bal.reserved).toBe(2);
+      expect(bal.reserved).toBe(0);
     });
 
     it('supports signed-in customers with userId', async () => {
@@ -646,7 +644,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(acceptResult.error.quote?.total).toBe('125.00'); // 75 + 50
     });
 
-    it('returns 409 insufficient-stock and rolls back whole transaction when stock runs out', async () => {
+    it('returns 409 ORDERS_INSUFFICIENT_STOCK and rolls back whole transaction when stock is short', async () => {
       const item = await createVariantWithStock({ price: '30.00', onHand: 1 });
 
       const quote = await checkoutService.validate({
@@ -670,7 +668,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(acceptResult.success).toBe(false);
       if (acceptResult.success) return;
       expect(acceptResult.status).toBe(409);
-      expect(acceptResult.error.code).toBe('insufficient-stock');
+      expect(acceptResult.error.code).toBe('ORDERS_INSUFFICIENT_STOCK');
       expect(acceptResult.error.shortfalls).toEqual([
         { variantId: item.variantId, requested: 2, available: 1 },
       ]);
@@ -1232,7 +1230,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(failedAttempt.success).toBe(false);
       if (failedAttempt.success) return;
       expect(failedAttempt.status).toBe(409);
-      expect(failedAttempt.error.code).toBe('insufficient-stock');
+      expect(failedAttempt.error.code).toBe('ORDERS_INSUFFICIENT_STOCK');
 
       // Verify no row persisted in orders.checkout_idempotency
       const rows = await testDb.db
@@ -1379,20 +1377,19 @@ describe('Checkout feature integration tests on real Postgres', () => {
         .where(eq(orders.guestEmail, 'concurrent@example.com'));
       expect(createdOrders).toHaveLength(1);
 
-      // Exactly ONE stock reservation exists
+      // Zero stock reservations exist at acceptance (ADR-0024)
       const reservations = await testDb.db
         .select()
         .from(stockReservations)
         .where(eq(stockReservations.orderId, result1.data.order.id));
-      expect(reservations).toHaveLength(1);
-      expect(reservations[0].quantity).toBe(1);
+      expect(reservations).toHaveLength(0);
 
-      // Stock was only reserved once
+      // Stock is not reserved until staff confirmation
       const [balance] = await testDb.db
         .select()
         .from(inventoryBalances)
         .where(eq(inventoryBalances.variantId, item.variantId));
-      expect(balance.reserved).toBe(1);
+      expect(balance.reserved).toBe(0);
 
       // Exactly ONE row in checkout_idempotency
       const rows = await testDb.db

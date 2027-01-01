@@ -3,10 +3,10 @@ import type { ReservationState } from './types';
 
 export const RESERVATION_SETTLEMENTS = ['consume', 'release'] as const;
 
-export const RESERVATION_STATES = ['held', 'consumed', 'released'] as const;
+export const RESERVATION_STATES = ['none', 'held', 'consumed', 'released'] as const;
 
 export const STATE_BY_ORDER_STATUS: Readonly<Record<OrderStatus, ReservationState>> = {
-  pending: 'held',
+  pending: 'none',
   confirmed: 'held',
   processing: 'held',
   shipped: 'held',

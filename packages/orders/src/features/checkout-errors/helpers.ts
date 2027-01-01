@@ -42,7 +42,7 @@ export function mapDomainError(error: unknown): CheckoutAcceptFailure | undefine
       success: false,
       status: 409,
       error: {
-        code: 'insufficient-stock',
+        code: 'ORDERS_INSUFFICIENT_STOCK',
         message: 'Insufficient stock for requested items',
         shortfalls: [...error.shortfalls],
       },

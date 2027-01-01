@@ -18,8 +18,7 @@ const storage = vi.hoisted(() => ({
         ...args: Parameters<typeof import('../../order-queries').orderQueries.create>
       ) => Promise<unknown>
     >(),
-  lock: vi.fn(),
-  persist: vi.fn(),
+  available: vi.fn<(variantIds: number[], tx?: unknown) => Promise<Map<number, number>>>(),
   record:
     vi.fn<
       (
@@ -108,10 +107,7 @@ vi.mock('../../order-queries', () => ({
 }));
 
 vi.mock('@findeg/inventory', () => ({
-  lockOrderStock: storage.lock,
-  persistOrderStock: storage.persist,
-  reserveOrderStock: vi.fn(),
-  InsufficientStockError: class extends Error {},
+  getAvailableQuantitiesByVariantIds: storage.available,
 }));
 
 import { db } from '@findeg/db/connection';
@@ -125,7 +121,7 @@ const address = {
   street: 'Street',
 };
 
-describe('Checkout acceptance uses Domain against locked stock', () => {
+describe('Checkout acceptance checks unlocked availability without reserving stock', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     storage.transaction.mockImplementation((action) => action(db));
@@ -141,10 +137,7 @@ describe('Checkout acceptance uses Domain against locked stock', () => {
     ]);
     storage.find.mockResolvedValue(null);
     storage.claim.mockResolvedValue({ id: 1 });
-    storage.lock.mockResolvedValue([
-      { variantId: 1, warehouseId: 2, onHand: 5, reserved: 1 },
-      { variantId: 1, warehouseId: 1, onHand: 2, reserved: 1 },
-    ]);
+    storage.available.mockResolvedValue(new Map([[1, 5]]));
     storage.create.mockImplementation((data) =>
       Promise.resolve({
         order: {
@@ -198,7 +191,7 @@ describe('Checkout acceptance uses Domain against locked stock', () => {
     expect(storage.find).not.toHaveBeenCalled();
   });
 
-  it('persists Domain pricing, merged lines and deterministic warehouse allocation, then replays', async () => {
+  it('persists Domain pricing and merged lines with unlocked availability check, then replays', async () => {
     const service = new CheckoutService({ enqueue: storage.enqueue });
     const lines = [
       { variantId: 1, quantity: 2 },
@@ -221,6 +214,7 @@ describe('Checkout acceptance uses Domain against locked stock', () => {
       status: 201,
       data: { order: { totalAmount: '50.30' } },
     });
+    expect(storage.available).toHaveBeenCalledWith([1], db);
     expect(storage.create).toHaveBeenCalledWith(
       expect.objectContaining({
         subtotal: '0.30',
@@ -229,14 +223,6 @@ describe('Checkout acceptance uses Domain against locked stock', () => {
         guestEmail: 'guest@example.com',
         items: [expect.objectContaining({ quantity: 3, unitPrice: '0.10', lineTotal: '0.30' })],
       }),
-      db,
-    );
-    expect(storage.persist).toHaveBeenCalledWith(
-      1,
-      [
-        { variantId: 1, warehouseId: 1, quantity: 1 },
-        { variantId: 1, warehouseId: 2, quantity: 2 },
-      ],
       db,
     );
     const saved = storage.record.mock.calls[0][1];
@@ -249,11 +235,10 @@ describe('Checkout acceptance uses Domain against locked stock', () => {
     });
     expect(await service.accept(input, context)).toEqual(accepted);
     expect(storage.create).toHaveBeenCalledTimes(1);
-    expect(storage.persist).toHaveBeenCalledTimes(1);
     expect(storage.enqueue).toHaveBeenCalledTimes(1);
   });
 
-  it('returns the new domain Quote on changed terms before creating or reserving', async () => {
+  it('returns the new domain Quote on changed terms before creating or checking stock', async () => {
     const service = new CheckoutService({ enqueue: storage.enqueue });
     const lines = [{ variantId: 1, quantity: 1 }];
     const quote = await service.validate({ source: 'cart', lines });
@@ -278,11 +263,11 @@ describe('Checkout acceptance uses Domain against locked stock', () => {
       error: { code: 'reconfirmation-required', quote: { subtotal: '0.20', total: '50.20' } },
     });
     expect(storage.create).not.toHaveBeenCalled();
-    expect(storage.persist).not.toHaveBeenCalled();
+    expect(storage.available).not.toHaveBeenCalled();
     expect(storage.record).not.toHaveBeenCalled();
   });
 
-  it('returns domain shortfalls before writing any order, allocation or outbox event', async () => {
+  it('returns ORDERS_INSUFFICIENT_STOCK shortfalls before writing any order or outbox event', async () => {
     const service = new CheckoutService({ enqueue: storage.enqueue });
     const lines = [{ variantId: 1, quantity: 6 }];
     const quote = await service.validate({ source: 'cart', lines });
@@ -302,12 +287,11 @@ describe('Checkout acceptance uses Domain against locked stock', () => {
     ).toMatchObject({
       status: 409,
       error: {
-        code: 'insufficient-stock',
+        code: 'ORDERS_INSUFFICIENT_STOCK',
         shortfalls: [{ variantId: 1, requested: 6, available: 5 }],
       },
     });
     expect(storage.create).not.toHaveBeenCalled();
-    expect(storage.persist).not.toHaveBeenCalled();
     expect(storage.enqueue).not.toHaveBeenCalled();
     expect(storage.record).not.toHaveBeenCalled();
   });

@@ -11,9 +11,8 @@ import {
 import { orders } from '@findeg/db/schema/orders';
 import {
   consumeOrderStock,
-  InsufficientStockError,
   releaseOrderStock,
-  reserveOrderStock,
+  reserve,
   StockReservationStateError,
 } from '@findeg/inventory';
 import {
@@ -112,13 +111,16 @@ describe('Stock Reservation primitives on real Postgres', () => {
     const orderId = await order();
 
     const reserved = await testDb.db.transaction((tx) =>
-      reserveOrderStock(orderId, [{ variantId, quantity: 6 }], tx),
+      reserve(tx, orderId, [{ variantId, quantity: 6 }]),
     );
 
-    expect(reserved).toEqual([
-      { variantId, warehouseId: first, quantity: 3 },
-      { variantId, warehouseId: second, quantity: 3 },
-    ]);
+    expect(reserved).toEqual({
+      ok: true,
+      data: [
+        { variantId, warehouseId: first, quantity: 3 },
+        { variantId, warehouseId: second, quantity: 3 },
+      ],
+    });
     expect(await balance(variantId, first)).toMatchObject({ onHand: 3, reserved: 3 });
     expect(await balance(variantId, second)).toMatchObject({ onHand: 5, reserved: 3 });
     expect(
@@ -136,9 +138,15 @@ describe('Stock Reservation primitives on real Postgres', () => {
     await stock(variantId, inactive, 9);
     await stock(variantId, active, 2);
 
-    const reserved = await reserveOrderStock(await order(), [{ variantId, quantity: 2 }]);
+    const orderId = await order();
+    const reserved = await testDb.db.transaction((tx) =>
+      reserve(tx, orderId, [{ variantId, quantity: 2 }]),
+    );
 
-    expect(reserved).toEqual([{ variantId, warehouseId: active, quantity: 2 }]);
+    expect(reserved).toEqual({
+      ok: true,
+      data: [{ variantId, warehouseId: active, quantity: 2 }],
+    });
   });
 
   it('aggregates duplicate variants before reserving', async () => {
@@ -147,36 +155,38 @@ describe('Stock Reservation primitives on real Postgres', () => {
     await stock(variantId, warehouseId, 5);
     const orderId = await order();
 
-    await reserveOrderStock(orderId, [
-      { variantId, quantity: 2 },
-      { variantId, quantity: 3 },
-    ]);
+    const reserved = await testDb.db.transaction((tx) =>
+      reserve(tx, orderId, [
+        { variantId, quantity: 2 },
+        { variantId, quantity: 3 },
+      ]),
+    );
+    expect(reserved.ok).toBe(true);
 
     expect(await balance(variantId, warehouseId)).toMatchObject({ reserved: 5 });
     expect(await movementTypes(orderId)).toEqual(['reserve']);
   });
 
-  it('throws on a shortfall, naming each short variant, and rolls the whole transaction back', async () => {
+  it('returns INVENTORY_INSUFFICIENT_STOCK naming each short variant and writes nothing', async () => {
     const [a, b] = [await variant(), await variant()];
     const warehouseId = await warehouse();
     await stock(a.variantId, warehouseId, 10);
     await stock(b.variantId, warehouseId, 1);
     const orderId = await order();
 
-    const attempt = testDb.db.transaction((tx) =>
-      reserveOrderStock(
-        orderId,
-        [
-          { variantId: a.variantId, quantity: 4 },
-          { variantId: b.variantId, quantity: 3 },
-        ],
-        tx,
-      ),
+    const attempt = await testDb.db.transaction((tx) =>
+      reserve(tx, orderId, [
+        { variantId: a.variantId, quantity: 4 },
+        { variantId: b.variantId, quantity: 3 },
+      ]),
     );
 
-    await expect(attempt).rejects.toBeInstanceOf(InsufficientStockError);
-    await expect(attempt).rejects.toMatchObject({
-      shortfalls: [{ variantId: b.variantId, requested: 3, available: 1 }],
+    expect(attempt).toEqual({
+      ok: false,
+      error: {
+        code: 'INVENTORY_INSUFFICIENT_STOCK',
+        details: { shortfalls: [{ variantId: b.variantId, requested: 3, available: 1 }] },
+      },
     });
     expect(await balance(a.variantId, warehouseId)).toMatchObject({ reserved: 0 });
     expect(await balance(b.variantId, warehouseId)).toMatchObject({ reserved: 0 });
@@ -188,7 +198,7 @@ describe('Stock Reservation primitives on real Postgres', () => {
     const warehouseId = await warehouse();
     await stock(variantId, warehouseId, 5);
     const orderId = await order();
-    await reserveOrderStock(orderId, [{ variantId, quantity: 2 }]);
+    await testDb.db.transaction((tx) => reserve(tx, orderId, [{ variantId, quantity: 2 }]));
 
     expect(await consumeOrderStock(orderId)).toBe(true);
     expect(await consumeOrderStock(orderId)).toBe(false);
@@ -202,7 +212,7 @@ describe('Stock Reservation primitives on real Postgres', () => {
     const warehouseId = await warehouse();
     await stock(variantId, warehouseId, 5);
     const orderId = await order();
-    await reserveOrderStock(orderId, [{ variantId, quantity: 2 }]);
+    await testDb.db.transaction((tx) => reserve(tx, orderId, [{ variantId, quantity: 2 }]));
 
     expect(await releaseOrderStock(orderId)).toBe(true);
     expect(await releaseOrderStock(orderId)).toBe(false);
@@ -216,7 +226,7 @@ describe('Stock Reservation primitives on real Postgres', () => {
     const warehouseId = await warehouse();
     await stock(variantId, warehouseId, 5);
     const orderId = await order();
-    await reserveOrderStock(orderId, [{ variantId, quantity: 2 }]);
+    await testDb.db.transaction((tx) => reserve(tx, orderId, [{ variantId, quantity: 2 }]));
     await releaseOrderStock(orderId);
 
     await expect(consumeOrderStock(orderId)).rejects.toBeInstanceOf(StockReservationStateError);
@@ -228,7 +238,7 @@ describe('Stock Reservation primitives on real Postgres', () => {
     const warehouseId = await warehouse();
     await stock(variantId, warehouseId, 5);
     const orderId = await order();
-    await reserveOrderStock(orderId, [{ variantId, quantity: 2 }]);
+    await testDb.db.transaction((tx) => reserve(tx, orderId, [{ variantId, quantity: 2 }]));
 
     await expect(
       testDb.db
@@ -254,7 +264,7 @@ describe('Stock Reservation primitives on real Postgres', () => {
       async (sql, peer) => {
         const db = drizzle(sql);
         return db.transaction(async (tx) => {
-          const result = await reserveOrderStock(first, [{ variantId, quantity: 1 }], tx);
+          const result = await reserve(tx, first, [{ variantId, quantity: 1 }]);
           firstHasReserved();
           // Hold the lock until the other order is provably queued behind it.
           await waitUntilBlocked(testDb.sql, peer.pid);
@@ -264,14 +274,21 @@ describe('Stock Reservation primitives on real Postgres', () => {
       async (sql) => {
         await reserved;
         const db = drizzle(sql);
-        return db
-          .transaction((tx) => reserveOrderStock(second, [{ variantId, quantity: 1 }], tx))
-          .catch((error: unknown) => error);
+        return db.transaction((tx) => reserve(tx, second, [{ variantId, quantity: 1 }]));
       },
     );
 
-    expect(winner).toEqual([{ variantId, warehouseId, quantity: 1 }]);
-    expect(loser).toBeInstanceOf(InsufficientStockError);
+    expect(winner).toEqual({
+      ok: true,
+      data: [{ variantId, warehouseId, quantity: 1 }],
+    });
+    expect(loser).toEqual({
+      ok: false,
+      error: {
+        code: 'INVENTORY_INSUFFICIENT_STOCK',
+        details: { shortfalls: [{ variantId, requested: 1, available: 0 }] },
+      },
+    });
     expect(await balance(variantId, warehouseId)).toMatchObject({ onHand: 1, reserved: 1 });
   });
 

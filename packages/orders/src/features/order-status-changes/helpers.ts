@@ -5,12 +5,18 @@ import {
   changePaymentStatus,
   isNotifiedOrderStatus,
   moneyFromDecimal,
+  ORDER_STATUS_TRANSITIONS,
   refundOrder,
 } from '@findeg/domain';
+import { assertInvariant } from '@findeg/domain-errors';
 import { getOrderPaymentStatus } from '@findeg/payments';
 import { audit, outbox } from '@findeg/platform';
 import { ORDER_STATUS_KIND, orderStatusId } from '../order-events';
-import { mapOrderRuleError, OrderNotFoundError } from '../order-errors';
+import {
+  InvalidOrderStatusTransitionError,
+  mapOrderRuleError,
+  OrderNotFoundError,
+} from '../order-errors';
 import { assertCanWriteOrders, type OrderStaffActor } from '../write-permission';
 import { orderStatusUpdateSchema, paymentStatusSchema } from '../input-schemas/helpers';
 import type { OrderStatusUpdate } from '../input-schemas';
@@ -51,13 +57,26 @@ export function createOrderStatusChanges({
           : order.paymentStatus;
       const effectiveOrder = { ...order, paymentStatus: mappedPaymentStatus };
       let progress;
-      try {
-        progress = isRefund
-          ? refundOrder(effectiveOrder)
-          : changeOrderStatus(effectiveOrder, update.status, update);
-      } catch (error) {
-        throw mapOrderRuleError(error, effectiveOrder, update.status);
+      let transitionError: Error | undefined;
+      if (!isRefund && update.status === 'confirmed') {
+        transitionError = new InvalidOrderStatusTransitionError(
+          order.status,
+          'confirmed',
+          [...ORDER_STATUS_TRANSITIONS[order.status]].filter((target) => target !== 'confirmed'),
+          'Order confirmation must use confirmOrder',
+        );
+      } else {
+        try {
+          progress = isRefund
+            ? refundOrder(effectiveOrder)
+            : changeOrderStatus(effectiveOrder, update.status, update);
+        } catch (error) {
+          const mapped = mapOrderRuleError(error, effectiveOrder, update.status);
+          transitionError = mapped instanceof Error ? mapped : new Error(String(mapped));
+        }
       }
+      if (transitionError) throw transitionError;
+      assertInvariant(progress, 'Expected order progress transition result');
       if (!progress.changed)
         return { changed: false, previousStatus: order.status, status: order.status };
       if (progress.stockSettlement === 'consume') {

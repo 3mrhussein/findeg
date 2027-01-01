@@ -154,7 +154,7 @@ describe('Staff authorization for Dashboard order writes', () => {
     const after = await orderFootprint(orderId, orderReference, variantId);
     expect(after).toEqual(before);
     expect(after.order).toEqual({ status: 'pending', paymentStatus: 'unpaid' });
-    expect(after.balance).toEqual({ onHand: 10, reserved: 2 });
+    expect(after.balance).toEqual({ onHand: 10, reserved: 0 });
   });
 
   it('refuses delivering a paid Order for Staff without order-write permission', async () => {
@@ -240,7 +240,7 @@ describe('Staff authorization for Dashboard order writes', () => {
     const { orderId } = await acceptOrder();
     const ordersApi = createOrders({ db: testDb.db });
 
-    await ordersApi.changeStatus(writer, orderId, { status: 'confirmed' });
+    await ordersApi.confirmOrder(writer, orderId);
 
     expect((await ordersApi.detail(orderId))!.activity).toEqual([
       expect.objectContaining({ action: 'update_status', adminId: writer.userId }),
