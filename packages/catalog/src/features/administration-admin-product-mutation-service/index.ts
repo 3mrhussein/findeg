@@ -11,7 +11,10 @@ import {
   createProductWithVariantsInDb,
   duplicateProductWithVariants,
   updateProductWithVariantsInDb,
+  type BeforeVariantsDelete,
 } from '@findeg/db/queries';
+
+export type { BeforeVariantsDelete };
 import {
   assertCatalogueWriteRules,
   rethrowCatalogueWriteError,
@@ -38,6 +41,7 @@ function priceRowsOf(input: {
 
 interface AdminProductMutationDependencies {
   auditLogService?: IAuditLogService;
+  beforeVariantsDelete?: BeforeVariantsDelete;
 }
 
 /**
@@ -86,7 +90,12 @@ export class AdminProductMutationService {
     assertCatalogueWriteRules(priceRowsOf(input));
     await ensureCategoryExists(input.categoryId);
 
-    await updateProductWithVariantsInDb(id, input).catch(rethrowCatalogueWriteError);
+    const updatePromise = this.dependencies.beforeVariantsDelete
+      ? updateProductWithVariantsInDb(id, input, {
+          beforeVariantsDelete: this.dependencies.beforeVariantsDelete,
+        })
+      : updateProductWithVariantsInDb(id, input);
+    await updatePromise.catch(rethrowCatalogueWriteError);
 
     await this.dependencies.auditLogService?.logAction({
       entityType: 'product',
@@ -142,7 +151,13 @@ export class AdminProductMutationService {
   async bulkDelete(ids: number[], adminUserId?: number): Promise<void> {
     if (!ids.length) return;
 
-    await bulkDeleteProducts(ids);
+    if (this.dependencies.beforeVariantsDelete) {
+      await bulkDeleteProducts(ids, {
+        beforeVariantsDelete: this.dependencies.beforeVariantsDelete,
+      });
+    } else {
+      await bulkDeleteProducts(ids);
+    }
 
     await this.dependencies.auditLogService?.logAction({
       entityType: 'product',
@@ -156,7 +171,13 @@ export class AdminProductMutationService {
   async deleteProduct(id: ID, adminUserId?: number): Promise<void> {
     await getExistingProductOrThrow(id);
 
-    await bulkDeleteProducts([id]);
+    if (this.dependencies.beforeVariantsDelete) {
+      await bulkDeleteProducts([id], {
+        beforeVariantsDelete: this.dependencies.beforeVariantsDelete,
+      });
+    } else {
+      await bulkDeleteProducts([id]);
+    }
 
     await this.dependencies.auditLogService?.logAction({
       entityType: 'product',

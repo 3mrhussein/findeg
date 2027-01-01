@@ -6,3 +6,4 @@ export * from './features/reader';
 export * from './features/lifecycle';
 export * from './features/factory';
 export * from './features/administration';
+export * from './features/variant-cleanup';
