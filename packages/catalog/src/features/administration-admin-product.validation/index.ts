@@ -1,7 +1,7 @@
 import { checkCompareAtPrice, sku as domainSku } from '@findeg/domain';
 import { DomainError, moneyFromDecimal } from '@findeg/domain';
 import { ValidationError } from '@findeg/domain-errors';
-import { getCategoryById, getBrandById, getProductById } from '@findeg/db/queries';
+import { getCategoryById, getBrandById, getProductById } from '../catalog-queries';
 import type { ID } from '@findeg/db/types';
 
 export async function ensureCategoryExists(categoryId?: number | null): Promise<void> {

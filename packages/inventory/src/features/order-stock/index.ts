@@ -1,4 +1,4 @@
-import type { DbTransaction } from '@findeg/db/queries';
+import type { InventoryQueryTransaction } from '../../helpers/database';
 import {
   consumeOrderStock as dbConsumeOrderStock,
   InsufficientStockError,
@@ -10,13 +10,13 @@ import {
   type ReservationLine,
   type ReservedStock,
   type StockShortfall,
-} from '@findeg/db/queries/stock-reservations';
+} from '../inventory-queries/helpers/stock-reservations';
 
 export { InsufficientStockError, StockReservationStateError };
 export type { ReservationLine, ReservedStock, StockShortfall };
 
 /** Locks authoritative Stock Balances in variant → warehouse order within the caller's transaction. */
-export function lockOrderStock(variantIds: number[], tx: DbTransaction) {
+export function lockOrderStock(variantIds: number[], tx: InventoryQueryTransaction) {
   return dbLockOrderStock(variantIds, tx);
 }
 
@@ -24,22 +24,26 @@ export function lockOrderStock(variantIds: number[], tx: DbTransaction) {
 export function persistOrderStock(
   orderId: number,
   reservedLines: ReservedStock[],
-  tx: DbTransaction,
+  tx: InventoryQueryTransaction,
 ) {
   return dbPersistOrderStock(orderId, reservedLines, tx);
 }
 
 /** Reserves stock across active warehouses within the caller's transaction (or its own). */
-export function reserveOrderStock(orderId: number, lines: ReservationLine[], tx?: DbTransaction) {
+export function reserveOrderStock(
+  orderId: number,
+  lines: ReservationLine[],
+  tx?: InventoryQueryTransaction,
+) {
   return dbReserveOrderStock(orderId, lines, tx);
 }
 
 /** Consumes an order's reserved stock on delivery within the caller's transaction (or its own). */
-export function consumeOrderStock(orderId: number, tx?: DbTransaction) {
+export function consumeOrderStock(orderId: number, tx?: InventoryQueryTransaction) {
   return dbConsumeOrderStock(orderId, tx);
 }
 
 /** Releases an order's reserved stock on cancellation within the caller's transaction (or its own). */
-export function releaseOrderStock(orderId: number, tx?: DbTransaction) {
+export function releaseOrderStock(orderId: number, tx?: InventoryQueryTransaction) {
   return dbReleaseOrderStock(orderId, tx);
 }

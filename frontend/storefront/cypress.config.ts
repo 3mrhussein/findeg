@@ -30,14 +30,14 @@ export default defineConfig({
          */
         async createPlpCatalog() {
           const { randomUUID } = await import('node:crypto');
-          const [{ db }, schema] = await Promise.all([
+          const [{ db }, catalogSchema] = await Promise.all([
             import('../../db/src/connection'),
-            import('../../db/src/schema/index'),
+            import('../../db/src/schema/catalog/index'),
           ]);
           const suffix = randomUUID().slice(0, 8);
           const brand = async (key: string) => {
             const [row] = await db
-              .insert(schema.brands)
+              .insert(catalogSchema.brands)
               .values({
                 slug: `cypress-plp-${key}-${suffix}`,
                 localizedName: {
@@ -50,7 +50,7 @@ export default defineConfig({
           };
           const category = async (key: string) => {
             const [row] = await db
-              .insert(schema.categories)
+              .insert(catalogSchema.categories)
               .values({
                 slug: `cypress-plp-${key}-${suffix}`,
                 localizedName: {
@@ -69,7 +69,7 @@ export default defineConfig({
             isActive?: boolean;
           }) => {
             const [row] = await db
-              .insert(schema.products)
+              .insert(catalogSchema.products)
               .values({
                 slug: `cypress-plp-${input.name.toLowerCase()}-${suffix}`,
                 localizedName: { en: input.name, ar: input.name } satisfies Record<
@@ -83,7 +83,7 @@ export default defineConfig({
                 isActive: input.isActive ?? true,
               })
               .returning();
-            await db.insert(schema.productVariants).values({
+            await db.insert(catalogSchema.productVariants).values({
               productId: row.id,
               variantKey: 'default',
               sku: `CY-PLP-${input.name}-${suffix}`,
@@ -124,14 +124,32 @@ export default defineConfig({
         },
         async createSupplyLists() {
           const { randomUUID } = await import('node:crypto');
-          const [{ db }, schema, { createSchoolSupplyListService }] = await Promise.all([
+          const [
+            { db },
+            catalogSchema,
+            identitySchema,
+            inventorySchema,
+            partnersSchema,
+            schoolListsSchema,
+            { createSchoolSupplyListService },
+            { getBusinessPartnerByCode, getBusinessPartnersByIds, lockBusinessPartnerForUpdate },
+            { getAvailableQuantitiesByVariantIds, getStockFactsByVariantIds },
+            { deleteListOffer, getListOffer, upsertListOffer },
+          ] = await Promise.all([
             import('../../db/src/connection'),
-            import('../../db/src/schema/index'),
+            import('../../db/src/schema/catalog/index'),
+            import('../../db/src/schema/identity/index'),
+            import('../../db/src/schema/inventory/index'),
+            import('../../db/src/schema/partners/index'),
+            import('../../db/src/schema/school-lists/index'),
             import('@findeg/school-lists'),
+            import('@findeg/partners'),
+            import('@findeg/inventory'),
+            import('@findeg/pricing'),
           ]);
           const suffix = randomUUID().slice(0, 8);
           const [staffUser] = await db
-            .insert(schema.users)
+            .insert(identitySchema.users)
             .values({ email: `cypress-lists-${suffix}@findeg.test`, portalRole: 'staff' })
             .returning();
           const staff = {
@@ -139,21 +157,39 @@ export default defineConfig({
             userId: staffUser.id,
             activeRoleIds: ['system_admin'],
           };
-          const service = createSchoolSupplyListService({ db });
+          const service = createSchoolSupplyListService({
+            db,
+            partnersPort: {
+              getByIds: (executor, ids) => getBusinessPartnersByIds(executor, ids),
+              getByCode: (executor, code) => getBusinessPartnerByCode(executor, code),
+              lockForUpdate: (tx, id) => lockBusinessPartnerForUpdate(tx, id),
+            },
+            inventoryPort: {
+              getAvailableQuantitiesByVariantIds: (variantIds, executor) =>
+                getAvailableQuantitiesByVariantIds(variantIds, executor),
+              getStockFactsByVariantIds: (variantIds, executor) =>
+                getStockFactsByVariantIds(variantIds, executor),
+            },
+            pricingPort: {
+              getListOffer: (executor, listId, options) => getListOffer(executor, listId, options),
+              upsertListOffer: (tx, listId, terms, now) => upsertListOffer(tx, listId, terms, now),
+              deleteListOffer: (tx, listId) => deleteListOffer(tx, listId),
+            },
+          });
           const must = <T>(result: { success: boolean; data?: T; error?: string }): T => {
             if (!result.success) throw new Error(result.error);
             return result.data as T;
           };
 
           const [partner] = await db
-            .insert(schema.businessPartners)
+            .insert(partnersSchema.businessPartners)
             .values({
               code: `cypress-list-school-${suffix}`,
               nameEn: 'Cypress School',
               nameAr: 'مدرسة',
             })
             .returning();
-          await db.insert(schema.partnerSchoolProfiles).values({
+          await db.insert(schoolListsSchema.partnerSchoolProfiles).values({
             businessPartnerId: partner.id,
             governorate: 'Cairo',
             area: 'Maadi',
@@ -162,15 +198,15 @@ export default defineConfig({
             logoUrl: '/school.png',
           });
           const [category] = await db
-            .insert(schema.categories)
+            .insert(catalogSchema.categories)
             .values({ slug: `cypress-list-category-${suffix}` })
             .returning();
           const [warehouse] = await db
-            .insert(schema.warehouses)
+            .insert(inventorySchema.warehouses)
             .values({ code: `cypress-list-wh-${suffix}`, name: 'Main' })
             .returning();
           const [product] = await db
-            .insert(schema.products)
+            .insert(catalogSchema.products)
             .values({
               slug: `cypress-list-product-${suffix}`,
               localizedName: { en: 'Cypress pen', ar: 'قلم' } satisfies Record<
@@ -184,7 +220,7 @@ export default defineConfig({
             .returning();
           const makeVariant = async (key: string, price: string) => {
             const [variant] = await db
-              .insert(schema.productVariants)
+              .insert(catalogSchema.productVariants)
               .values({
                 productId: product.id,
                 variantKey: key,
@@ -192,7 +228,7 @@ export default defineConfig({
                 basePrice: price,
               })
               .returning();
-            await db.insert(schema.inventoryBalances).values({
+            await db.insert(inventorySchema.inventoryBalances).values({
               variantId: variant.id,
               warehouseId: warehouse.id,
               onHand: 100,
@@ -262,18 +298,37 @@ export default defineConfig({
           partnerStatus?: 'onboarding' | 'active' | 'suspended' | 'closed';
         }) {
           const { randomUUID } = await import('node:crypto');
-          const [{ db }, schema, { createPartnerMembershipServices }] = await Promise.all([
+          const [
+            { db },
+            identitySchema,
+            partnersSchema,
+            { createPartnerMembershipServices },
+            { getPartnerSchoolProfile, upsertPartnerSchoolProfile },
+          ] = await Promise.all([
             import('../../db/src/connection'),
-            import('../../db/src/schema/index'),
+            import('../../db/src/schema/identity/index'),
+            import('../../db/src/schema/partners/index'),
             import('@findeg/partners'),
+            import('@findeg/school-lists'),
           ]);
           const { eq } = await import('drizzle-orm');
           const suffix = randomUUID().slice(0, 8);
           const [staffUser] = await db
-            .insert(schema.users)
+            .insert(identitySchema.users)
             .values({ email: `cypress-staff-${suffix}@findeg.test`, portalRole: 'staff' })
             .returning();
-          const services = createPartnerMembershipServices({ db });
+          const services = createPartnerMembershipServices({
+            db,
+            schoolProfilePort: {
+              getByPartnerId: (executor, businessPartnerId) =>
+                getPartnerSchoolProfile(executor, businessPartnerId),
+              upsert: (tx, values) =>
+                upsertPartnerSchoolProfile(
+                  tx as Parameters<typeof upsertPartnerSchoolProfile>[0],
+                  values,
+                ),
+            },
+          });
           const actor = {
             kind: 'staff' as const,
             userId: staffUser.id,
@@ -287,9 +342,9 @@ export default defineConfig({
           if (!partner.success) throw new Error(partner.error);
           if (options?.partnerStatus) {
             await db
-              .update(schema.businessPartners)
+              .update(partnersSchema.businessPartners)
               .set({ status: options.partnerStatus })
-              .where(eq(schema.businessPartners.id, partner.data.id));
+              .where(eq(partnersSchema.businessPartners.id, partner.data.id));
           }
           const email = `cypress-invitee-${suffix}@findeg.test`;
           const invitation = await services.invitations.invite(actor, partner.data.id, {
@@ -299,9 +354,9 @@ export default defineConfig({
           if (!invitation.success) throw new Error(invitation.error);
           if (options?.expired) {
             await db
-              .update(schema.partnerInvitations)
+              .update(partnersSchema.partnerInvitations)
               .set({ expiresAt: new Date(Date.now() - 3600000) })
-              .where(eq(schema.partnerInvitations.id, invitation.data.invitation.id));
+              .where(eq(partnersSchema.partnerInvitations.id, invitation.data.invitation.id));
           }
           return {
             email,
@@ -310,103 +365,103 @@ export default defineConfig({
           };
         },
         async getVariantByProductSlug(slug: string) {
-          const [{ db }, schema] = await Promise.all([
+          const [{ db }, catalogSchema] = await Promise.all([
             import('../../db/src/connection'),
-            import('../../db/src/schema/index'),
+            import('../../db/src/schema/catalog/index'),
           ]);
           const { eq } = await import('drizzle-orm');
           const [product] = await db
             .select()
-            .from(schema.products)
-            .where(eq(schema.products.slug, slug));
+            .from(catalogSchema.products)
+            .where(eq(catalogSchema.products.slug, slug));
           if (!product) return null;
           const [variant] = await db
             .select()
-            .from(schema.productVariants)
-            .where(eq(schema.productVariants.productId, product.id));
+            .from(catalogSchema.productVariants)
+            .where(eq(catalogSchema.productVariants.productId, product.id));
           return variant ?? null;
         },
         async setVariantPrice({ variantId, price }: { variantId: number; price: string }) {
-          const [{ db }, schema] = await Promise.all([
+          const [{ db }, catalogSchema] = await Promise.all([
             import('../../db/src/connection'),
-            import('../../db/src/schema/index'),
+            import('../../db/src/schema/catalog/index'),
           ]);
           const { eq } = await import('drizzle-orm');
           await db
-            .update(schema.productVariants)
+            .update(catalogSchema.productVariants)
             .set({ basePrice: price })
-            .where(eq(schema.productVariants.id, variantId));
+            .where(eq(catalogSchema.productVariants.id, variantId));
           return null;
         },
         async setVariantStock({ variantId, onHand }: { variantId: number; onHand: number }) {
-          const [{ db }, schema] = await Promise.all([
+          const [{ db }, inventorySchema] = await Promise.all([
             import('../../db/src/connection'),
-            import('../../db/src/schema/index'),
+            import('../../db/src/schema/inventory/index'),
           ]);
           const { eq } = await import('drizzle-orm');
           await db
-            .update(schema.inventoryBalances)
+            .update(inventorySchema.inventoryBalances)
             .set({ onHand, reserved: 0 })
-            .where(eq(schema.inventoryBalances.variantId, variantId));
+            .where(eq(inventorySchema.inventoryBalances.variantId, variantId));
           return null;
         },
         async getVariantInventory(variantId: number) {
-          const [{ db }, schema] = await Promise.all([
+          const [{ db }, inventorySchema] = await Promise.all([
             import('../../db/src/connection'),
-            import('../../db/src/schema/index'),
+            import('../../db/src/schema/inventory/index'),
           ]);
           const { eq } = await import('drizzle-orm');
           const balances = await db
             .select({
-              id: schema.inventoryBalances.id,
-              onHand: schema.inventoryBalances.onHand,
-              reserved: schema.inventoryBalances.reserved,
+              id: inventorySchema.inventoryBalances.id,
+              onHand: inventorySchema.inventoryBalances.onHand,
+              reserved: inventorySchema.inventoryBalances.reserved,
             })
-            .from(schema.inventoryBalances)
-            .where(eq(schema.inventoryBalances.variantId, variantId));
+            .from(inventorySchema.inventoryBalances)
+            .where(eq(inventorySchema.inventoryBalances.variantId, variantId));
           return balances;
         },
         async restoreVariantInventory(
           balances: Array<{ id: number; onHand: number; reserved: number }>,
         ) {
-          const [{ db }, schema] = await Promise.all([
+          const [{ db }, inventorySchema] = await Promise.all([
             import('../../db/src/connection'),
-            import('../../db/src/schema/index'),
+            import('../../db/src/schema/inventory/index'),
           ]);
           const { eq } = await import('drizzle-orm');
           for (const b of balances) {
             await db
-              .update(schema.inventoryBalances)
+              .update(inventorySchema.inventoryBalances)
               .set({ onHand: b.onHand, reserved: b.reserved })
-              .where(eq(schema.inventoryBalances.id, b.id));
+              .where(eq(inventorySchema.inventoryBalances.id, b.id));
           }
           return null;
         },
         async getGuestAccessCode(orderReference: string) {
-          const [{ db }, schema, { hashCode, mintCode }] = await Promise.all([
+          const [{ db }, ordersSchema, { hashCode, mintCode }] = await Promise.all([
             import('../../db/src/connection'),
-            import('../../db/src/schema/index'),
+            import('../../db/src/schema/orders/index'),
             import('@findeg/orders'),
           ]);
           const { eq, desc } = await import('drizzle-orm');
           const [order] = await db
-            .select({ id: schema.orders.id })
-            .from(schema.orders)
-            .where(eq(schema.orders.orderReference, orderReference))
+            .select({ id: ordersSchema.orders.id })
+            .from(ordersSchema.orders)
+            .where(eq(ordersSchema.orders.orderReference, orderReference))
             .limit(1);
           if (!order) return null;
           const [request] = await db
             .select()
-            .from(schema.guestAccessRequests)
-            .where(eq(schema.guestAccessRequests.orderId, order.id))
-            .orderBy(desc(schema.guestAccessRequests.createdAt))
+            .from(ordersSchema.guestAccessRequests)
+            .where(eq(ordersSchema.guestAccessRequests.orderId, order.id))
+            .orderBy(desc(ordersSchema.guestAccessRequests.createdAt))
             .limit(1);
           if (!request) return null;
           const code = mintCode();
           const secret = process.env.GUEST_ACCESS_SECRET || '01234567890123456789012345678901';
           const hash = hashCode(request.id, code, secret);
           await db
-            .insert(schema.guestAccessCodes)
+            .insert(ordersSchema.guestAccessCodes)
             .values({ requestId: request.id, codeHash: hash })
             .onConflictDoNothing();
           return code;

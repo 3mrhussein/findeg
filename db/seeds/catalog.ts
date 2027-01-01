@@ -1,5 +1,20 @@
-import * as schema from '../src/schema/index.ts';
-import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import {
+  attributes,
+  brands,
+  categories,
+  collections,
+  collectionTags,
+  productAttributes,
+  products,
+  productTags,
+  productVariants,
+  reviewHelpfulVotes,
+  reviews,
+  tags,
+  variantAttributes,
+  variantImages,
+} from '../src/schema/catalog';
+import type { Db } from '../src/connection';
 import { prepareSeedData, ensureParents } from './helpers';
 
 import brandsData from './data/brands.json';
@@ -17,117 +32,105 @@ import productAttributesData from './data/product_attributes.json';
 import reviewsData from './data/reviews.json';
 import reviewHelpfulVotesData from './data/review_helpful_votes.json';
 
-export async function seedCatalog(db: PostgresJsDatabase<typeof schema>) {
+export async function seedCatalog(db: Db) {
   console.log('🌱 Seeding Catalog Domain...');
 
   // Level 1: Independent Tables
   if (brandsData.length > 0) {
     console.log('  - Seeding Brands...');
-    await db.insert(schema.brands).values(prepareSeedData(schema.brands, brandsData));
+    await db.insert(brands).values(prepareSeedData(brands, brandsData));
   }
   if (categoriesData.length > 0) {
     console.log('  - Seeding Categories...');
-    await db.insert(schema.categories).values(prepareSeedData(schema.categories, categoriesData));
+    await db.insert(categories).values(prepareSeedData(categories, categoriesData));
   }
   if (tagsData.length > 0) {
     console.log('  - Seeding Tags...');
-    await db.insert(schema.tags).values(prepareSeedData(schema.tags, tagsData));
+    await db.insert(tags).values(prepareSeedData(tags, tagsData));
   }
   if (collectionsData.length > 0) {
     console.log('  - Seeding Collections...');
-    await db
-      .insert(schema.collections)
-      .values(prepareSeedData(schema.collections, collectionsData));
+    await db.insert(collections).values(prepareSeedData(collections, collectionsData));
   }
   if (attributesData.length > 0) {
     console.log('  - Seeding Attributes...');
-    await db.insert(schema.attributes).values(prepareSeedData(schema.attributes, attributesData));
+    await db.insert(attributes).values(prepareSeedData(attributes, attributesData));
   }
 
   // Level 2: Products (depends on brands, categories)
   if (productsData.length > 0) {
     console.log('  - Seeding Products...');
     await ensureParents(db, [
-      { table: schema.brands, name: '"catalog"."brands"' },
-      { table: schema.categories, name: '"catalog"."categories"' },
+      { table: brands, name: '"catalog"."brands"' },
+      { table: categories, name: '"catalog"."categories"' },
     ]);
-    await db.insert(schema.products).values(prepareSeedData(schema.products, productsData));
+    await db.insert(products).values(prepareSeedData(products, productsData));
   }
 
   // Level 3: Variants & Associations
   if (productVariantsData.length > 0) {
     console.log('  - Seeding Product Variants...');
-    await ensureParents(db, [{ table: schema.products, name: '"catalog"."products"' }]);
-    await db
-      .insert(schema.productVariants)
-      .values(prepareSeedData(schema.productVariants, productVariantsData));
+    await ensureParents(db, [{ table: products, name: '"catalog"."products"' }]);
+    await db.insert(productVariants).values(prepareSeedData(productVariants, productVariantsData));
   }
 
   if (variantImagesData.length > 0) {
     console.log('  - Seeding Variant Images...');
-    await ensureParents(db, [
-      { table: schema.productVariants, name: '"catalog"."product_variants"' },
-    ]);
-    await db
-      .insert(schema.variantImages)
-      .values(prepareSeedData(schema.variantImages, variantImagesData));
+    await ensureParents(db, [{ table: productVariants, name: '"catalog"."product_variants"' }]);
+    await db.insert(variantImages).values(prepareSeedData(variantImages, variantImagesData));
   }
 
   if (variantAttributesData.length > 0) {
     console.log('  - Seeding Variant Attributes...');
     await ensureParents(db, [
-      { table: schema.productVariants, name: '"catalog"."product_variants"' },
-      { table: schema.attributes, name: '"catalog"."attributes"' },
+      { table: productVariants, name: '"catalog"."product_variants"' },
+      { table: attributes, name: '"catalog"."attributes"' },
     ]);
     await db
-      .insert(schema.variantAttributes)
-      .values(prepareSeedData(schema.variantAttributes, variantAttributesData));
+      .insert(variantAttributes)
+      .values(prepareSeedData(variantAttributes, variantAttributesData));
   }
 
   if (productTagsData.length > 0) {
     console.log('  - Seeding Product Tags...');
     await ensureParents(db, [
-      { table: schema.products, name: '"catalog"."products"' },
-      { table: schema.tags, name: '"catalog"."tags"' },
+      { table: products, name: '"catalog"."products"' },
+      { table: tags, name: '"catalog"."tags"' },
     ]);
-    await db
-      .insert(schema.productTags)
-      .values(prepareSeedData(schema.productTags, productTagsData));
+    await db.insert(productTags).values(prepareSeedData(productTags, productTagsData));
   }
 
   if (collectionTagsData.length > 0) {
     console.log('  - Seeding Collection Tags...');
     await ensureParents(db, [
-      { table: schema.collections, name: '"catalog"."collections"' },
-      { table: schema.tags, name: '"catalog"."tags"' },
+      { table: collections, name: '"catalog"."collections"' },
+      { table: tags, name: '"catalog"."tags"' },
     ]);
-    await db
-      .insert(schema.collectionTags)
-      .values(prepareSeedData(schema.collectionTags, collectionTagsData));
+    await db.insert(collectionTags).values(prepareSeedData(collectionTags, collectionTagsData));
   }
 
   if (productAttributesData.length > 0) {
     console.log('  - Seeding Product Attributes...');
     await ensureParents(db, [
-      { table: schema.products, name: '"catalog"."products"' },
-      { table: schema.attributes, name: '"catalog"."attributes"' },
+      { table: products, name: '"catalog"."products"' },
+      { table: attributes, name: '"catalog"."attributes"' },
     ]);
     await db
-      .insert(schema.productAttributes)
-      .values(prepareSeedData(schema.productAttributes, productAttributesData));
+      .insert(productAttributes)
+      .values(prepareSeedData(productAttributes, productAttributesData));
   }
 
   if (reviewsData.length > 0) {
     console.log('  - Seeding Reviews...');
-    await ensureParents(db, [{ table: schema.products, name: '"catalog"."products"' }]);
-    await db.insert(schema.reviews).values(prepareSeedData(schema.reviews, reviewsData));
+    await ensureParents(db, [{ table: products, name: '"catalog"."products"' }]);
+    await db.insert(reviews).values(prepareSeedData(reviews, reviewsData));
   }
 
   if (reviewHelpfulVotesData.length > 0) {
     console.log('  - Seeding Review Helpful Votes...');
-    await ensureParents(db, [{ table: schema.reviews, name: '"catalog"."reviews"' }]);
+    await ensureParents(db, [{ table: reviews, name: '"catalog"."reviews"' }]);
     await db
-      .insert(schema.reviewHelpfulVotes)
-      .values(prepareSeedData(schema.reviewHelpfulVotes, reviewHelpfulVotesData));
+      .insert(reviewHelpfulVotes)
+      .values(prepareSeedData(reviewHelpfulVotes, reviewHelpfulVotesData));
   }
 }

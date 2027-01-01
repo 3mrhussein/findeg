@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { brands } from '../../../../db/src/schema';
+import { brands } from '../../../../db/src/schema/catalog';
 import { connectToTestDatabase, runConcurrently, waitUntilBlocked, type TestDatabase } from '..';
 
 describe('Postgres integration harness', () => {

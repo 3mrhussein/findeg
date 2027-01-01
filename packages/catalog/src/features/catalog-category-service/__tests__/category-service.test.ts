@@ -18,7 +18,7 @@ const { categoryQueries } = vi.hoisted(() => ({
     getProductCount: vi.fn(),
   },
 }));
-vi.mock('@findeg/db/queries', () => ({ categoryQueries }));
+vi.mock('../../catalog-queries', () => ({ categoryQueries }));
 
 const row = (overrides: Record<string, unknown> = {}) => ({
   id: 1,

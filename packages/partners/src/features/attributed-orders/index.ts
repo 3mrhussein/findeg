@@ -1,11 +1,10 @@
-import { getBusinessPartnerById } from '@findeg/db/queries/partners';
-import {
-  getAttributedOrderTotals,
-  listAttributedOrders,
-  type AttributedOrderRow,
-  type AttributedOrderTotalsRow,
-  type PartnerSalesDatabase,
-} from '@findeg/db/queries/partner-sales';
+import { getBusinessPartnerById, type PartnerDatabase } from '../partner-queries';
+import { defaultPartnerSalesReadPort } from '../sales/helpers';
+import type {
+  AttributedOrderRow,
+  AttributedOrderTotalsRow,
+  PartnerSalesReadPort,
+} from '../sales/types';
 import {
   ORDER_STATUSES,
   PAYMENT_STATUSES,
@@ -77,7 +76,10 @@ export function isValidAttributedOrdersFilter(filter: AttributedOrdersFilter): b
 }
 
 export class AttributedOrderService implements IAttributedOrderService {
-  constructor(private readonly getDb: () => Promise<PartnerSalesDatabase>) {}
+  constructor(
+    private readonly getDb: () => Promise<PartnerDatabase>,
+    private readonly salesReadPort: PartnerSalesReadPort = defaultPartnerSalesReadPort,
+  ) {}
 
   async getAttributedOrders(
     actor: PartnerSalesStaffActor,
@@ -101,8 +103,8 @@ export class AttributedOrderService implements IAttributedOrderService {
     // One snapshot, so the totals always add up to the listed orders.
     return db.transaction(async (tx) => {
       const [orders, totals] = await Promise.all([
-        listAttributedOrders(tx, query),
-        getAttributedOrderTotals(tx, query),
+        this.salesReadPort.listAttributedOrders(tx, query),
+        this.salesReadPort.getAttributedOrderTotals(tx, query),
       ]);
       return ok({ orders, totals });
     }, READ_SNAPSHOT);

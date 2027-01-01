@@ -7,9 +7,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { PermissionService } from '../helpers';
 import { PermissionCode, RoleId } from '@findeg/db/types';
-import { userQueries } from '@findeg/db/queries';
+import { userQueries } from '../../user-queries';
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../user-queries', () => ({
   userQueries: {
     getAuthorizationContext: vi.fn(),
   },

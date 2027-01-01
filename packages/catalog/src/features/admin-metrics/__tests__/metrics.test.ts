@@ -5,11 +5,11 @@ import {
   getProductCountRaw,
   getCategoryCountRaw,
   getBrandCountRaw,
-} from '@findeg/db/queries';
+} from '../../catalog-queries';
 import { AdminCatalogMetrics } from '../index';
 import { QueryError } from '../helpers';
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../catalog-queries', () => ({
   getCatalogHealthRaw: vi.fn(),
   getCategoryDistributionRaw: vi.fn(),
   getProductCountRaw: vi.fn(),

@@ -16,7 +16,7 @@ import {
   updateProductWithVariantsInDb,
   updateProductVariantKey,
   upsertProductVariantImages,
-} from '@findeg/db/queries';
+} from '../../catalog-queries';
 import type { IAuditLogService } from '../../administration-i-audit-log-service/types';
 import { AdminProductService } from '../index';
 
@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => {
   };
 });
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../catalog-queries', () => ({
   bulkActivateProducts: vi.fn(),
   bulkDeactivateProducts: vi.fn(),
   bulkDeleteProducts: vi.fn(),
@@ -49,7 +49,7 @@ vi.mock('@findeg/db/connection', () => ({
   db: mocks.db,
 }));
 
-vi.mock('@findeg/db/schema', () => ({
+vi.mock('@findeg/db/schema/catalog', () => ({
   products: {},
   productTags: {},
   productVariants: {},

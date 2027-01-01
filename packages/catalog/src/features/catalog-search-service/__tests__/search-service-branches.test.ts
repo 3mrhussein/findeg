@@ -5,18 +5,20 @@ import { ProductService } from '../../catalog-product-service/index';
 const {
   executeCatalogScoredSearchRaw,
   getCatalogSuggestionsRaw,
-  logCatalogSearchRaw,
+  searchLogsRecord,
   getFilteredProducts,
 } = vi.hoisted(() => ({
   executeCatalogScoredSearchRaw: vi.fn(),
   getCatalogSuggestionsRaw: vi.fn(),
-  logCatalogSearchRaw: vi.fn(),
+  searchLogsRecord: vi.fn(),
   getFilteredProducts: vi.fn(),
 }));
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('@findeg/platform', () => ({
+  searchLogs: { record: searchLogsRecord },
+}));
+vi.mock('../../catalog-queries', () => ({
   executeCatalogScoredSearchRaw,
   getCatalogSuggestionsRaw,
-  logCatalogSearchRaw,
   getFilteredProducts,
 }));
 
@@ -30,7 +32,7 @@ describe('SearchService logging and edge cases', () => {
 
   it('keeps searching when logging fails', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    logCatalogSearchRaw.mockRejectedValue(new Error('log down'));
+    searchLogsRecord.mockRejectedValue(new Error('log down'));
     executeCatalogScoredSearchRaw.mockResolvedValue([]);
     const result = await service.search({ query: 'pen', locale: 'en' } as never);
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -41,7 +43,7 @@ describe('SearchService logging and edge cases', () => {
   it('does not log a whitespace-only query and skips scoring for empty terms', async () => {
     getFilteredProducts.mockResolvedValue({ products: [], total: 0 });
     await service.search({ query: '   ', locale: 'en' } as never);
-    expect(logCatalogSearchRaw).not.toHaveBeenCalled();
+    expect(searchLogsRecord).not.toHaveBeenCalled();
     expect(executeCatalogScoredSearchRaw).not.toHaveBeenCalled();
   });
 

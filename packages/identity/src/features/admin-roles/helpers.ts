@@ -13,7 +13,7 @@ import {
   listPermissionItemsRaw,
   listRoleIdsRaw,
   updateRolePermissionsRaw,
-} from '@findeg/db/queries';
+} from '../admin-role-queries';
 
 import type { RoleWithPermissions, PermissionItem, IAdminRoleService } from './types';
 

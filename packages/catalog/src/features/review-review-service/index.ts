@@ -7,12 +7,28 @@ import type {
   ReviewEligibility,
 } from '../review-i-review-service/types';
 import type { Review } from '../review-review/index';
-import { reviewQueries, hasPurchasedProduct } from '@findeg/db/queries';
+import { reviewQueries } from '../catalog-queries';
+
+/**
+ * Port supplied by L5/app composition so Catalog never depends on `@findeg/orders`.
+ */
+export type HasPurchasedProductPort = (userId: ID, productId: ID) => Promise<boolean>;
+
+export interface ReviewServicePorts {
+  hasPurchasedProduct?: HasPurchasedProductPort;
+}
+
+const defaultHasPurchasedProduct: HasPurchasedProductPort = () => Promise.resolve(false);
 
 /**
  * ReviewService handles storefront review queries and mutations.
  */
 export class ReviewService implements IReviewService {
+  private readonly hasPurchasedProduct: HasPurchasedProductPort;
+
+  constructor(ports: ReviewServicePorts = {}) {
+    this.hasPurchasedProduct = ports.hasPurchasedProduct ?? defaultHasPurchasedProduct;
+  }
   /**
    * Returns paginated product reviews with aggregate summary.
    */
@@ -59,7 +75,7 @@ export class ReviewService implements IReviewService {
     }
 
     const [hasPurchased, alreadyReviewed] = await Promise.all([
-      hasPurchasedProduct(userId, productId),
+      this.hasPurchasedProduct(userId, productId),
       reviewQueries.hasUserReviewed(productId, userId),
     ]);
 

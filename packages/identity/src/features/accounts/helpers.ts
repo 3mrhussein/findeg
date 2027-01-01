@@ -9,8 +9,8 @@ import {
   listAdminUserIdsRaw,
   setAdminPermissionOverridesRaw,
   updateAdminUserRaw,
-  userQueries,
-} from '@findeg/db/queries';
+} from '../admin-user-queries';
+import { userQueries } from '../user-queries';
 import { ResourceNotFoundError } from '@findeg/domain-errors';
 import type {
   AdminUser,

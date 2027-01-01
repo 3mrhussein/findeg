@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const getLowStockCountRaw = vi.fn();
+const { getLowStockCountRaw } = vi.hoisted(() => ({ getLowStockCountRaw: vi.fn() }));
 
-vi.mock('@findeg/db/queries', () => ({ getLowStockCountRaw }));
+vi.mock('../../inventory-queries', () => ({ getLowStockCountRaw }));
 
 import { getInventoryLowStockCount } from '../index';
 

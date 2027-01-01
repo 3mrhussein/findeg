@@ -1,21 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import {
-  categories,
-  businessPartners,
-  inventoryBalances,
-  orders,
-  orderItems,
-  schoolSupplyListItems,
-  schoolSupplyLists,
-  products,
-  productVariants,
-  stockReservations,
-  users,
-  warehouses,
-  checkoutIdempotency,
-  listOffers,
-} from '@findeg/db/schema';
+import { categories, products, productVariants } from '@findeg/db/schema/catalog';
+import { users } from '@findeg/db/schema/identity';
+import { inventoryBalances, stockReservations, warehouses } from '@findeg/db/schema/inventory';
+import { orders, orderItems, checkoutIdempotency } from '@findeg/db/schema/orders';
+import { businessPartners } from '@findeg/db/schema/partners';
+import { listOffers } from '@findeg/db/schema/pricing';
+import { schoolSupplyListItems, schoolSupplyLists } from '@findeg/db/schema/school-lists';
 import {
   computeOrderFingerprint,
   createCheckoutService as createOrderCheckoutService,
@@ -27,7 +18,7 @@ import { enqueue } from '../index';
 const createCheckoutService = (options: Partial<CheckoutServiceOptions> = {}) =>
   createOrderCheckoutService({ enqueue, ...options });
 import { ORDER_REFERENCE_PATTERN } from '@findeg/domain';
-import { checkoutIdempotencyQueries, orderQueries } from '@findeg/db/queries';
+import { checkoutIdempotencyQueries, orderQueries } from '@findeg/orders';
 import { connectToTestDatabase, type TestDatabase } from '../../../../../configs/vitest/postgres';
 
 describe('Checkout feature integration tests on real Postgres', () => {

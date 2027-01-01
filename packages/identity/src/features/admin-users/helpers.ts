@@ -13,7 +13,7 @@ import {
   listAdminUserIdsRaw,
   setAdminPermissionOverridesRaw,
   updateAdminUserRaw,
-} from '@findeg/db/queries';
+} from '../admin-user-queries';
 
 import type {
   AdminUser,

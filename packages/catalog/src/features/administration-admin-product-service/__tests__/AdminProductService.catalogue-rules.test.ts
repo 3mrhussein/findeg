@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createProductWithVariantsInDb } from '@findeg/db/queries';
+import { createProductWithVariantsInDb } from '../../catalog-queries';
 import { AdminProductService } from '../index';
 import { ValidationError } from '@findeg/domain-errors';
 import type { CreateProductWithVariantsInput } from '../../catalog-variant-input/index';
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../catalog-queries', () => ({
   createProductWithVariantsInDb: vi.fn(),
   getBrandById: vi.fn(),
   getCategoryById: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock('@findeg/db/connection', () => ({
   Db: vi.fn(),
 }));
 
-vi.mock('@findeg/db/schema', () => ({
+vi.mock('@findeg/db/schema/catalog', () => ({
   products: {},
   productTags: {},
   productVariants: {},

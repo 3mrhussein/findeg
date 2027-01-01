@@ -8,7 +8,7 @@ const queries = vi.hoisted(() => ({
   getProductById: vi.fn(),
   countProducts: vi.fn(),
 }));
-vi.mock('@findeg/db/queries', () => queries);
+vi.mock('../../catalog-queries', () => queries);
 
 describe('AdminProductReadService', () => {
   let service: AdminProductReadService;

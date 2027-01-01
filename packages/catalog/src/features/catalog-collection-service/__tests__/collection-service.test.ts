@@ -4,7 +4,7 @@ import { CollectionService } from '../index';
 const { collectionQueries } = vi.hoisted(() => ({
   collectionQueries: { getAllCollections: vi.fn(), getCollectionBySlugWithTags: vi.fn() },
 }));
-vi.mock('@findeg/db/queries', () => ({ collectionQueries }));
+vi.mock('../../catalog-queries', () => ({ collectionQueries }));
 
 describe('CollectionService', () => {
   beforeEach(() => vi.clearAllMocks());

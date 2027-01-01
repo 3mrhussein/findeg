@@ -10,7 +10,7 @@ const queries = vi.hoisted(() => ({
   updateProductVariantKey: vi.fn(),
   upsertProductVariantImages: vi.fn(),
 }));
-vi.mock('@findeg/db/queries', () => queries);
+vi.mock('../../catalog-queries', () => queries);
 
 describe('AdminProductVariantService', () => {
   let audit: { logAction: ReturnType<typeof vi.fn> };

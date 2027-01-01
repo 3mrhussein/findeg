@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/db';
-import { getActiveMembershipRoles, getBusinessPartnerById } from '@findeg/db/queries/partners';
-import {
-  getFirstAttributedOrderMonth,
-  listAttributedSalesRows,
-} from '@findeg/db/queries/partner-sales';
+import { PERMISSION_CODES } from '@findeg/db/types';
+import { getActiveMembershipRoles, getBusinessPartnerById } from '../../partner-queries';
 import {
   MIN_DISTINCT_ORDERS_PER_SALES_ROW,
   PartnerReportService,
@@ -15,14 +11,17 @@ import {
   type SalesRowView,
 } from '../index';
 
-vi.mock('@findeg/db/queries/partners', () => ({
+vi.mock('../../partner-queries', () => ({
   getActiveMembershipRoles: vi.fn(),
   getBusinessPartnerById: vi.fn(),
 }));
-vi.mock('@findeg/db/queries/partner-sales', () => ({
+const salesReadPort = {
+  listAttributedOrders: vi.fn(),
+  getAttributedOrderTotals: vi.fn(),
   getFirstAttributedOrderMonth: vi.fn(),
   listAttributedSalesRows: vi.fn(),
-}));
+};
+const { getFirstAttributedOrderMonth, listAttributedSalesRows } = salesReadPort;
 
 const executor = { transaction: (run: (tx: unknown) => unknown) => run(executor) };
 const now = () => new Date('2026-10-14T10:00:00Z');
@@ -48,7 +47,11 @@ function row(overrides: Record<string, unknown> = {}) {
 }
 
 function service() {
-  return new PartnerReportService(() => Promise.resolve().then(() => executor as never), now);
+  return new PartnerReportService(
+    () => Promise.resolve().then(() => executor as never),
+    now,
+    salesReadPort,
+  );
 }
 
 beforeEach(() => {

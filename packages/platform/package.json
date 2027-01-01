@@ -1,0 +1,39 @@
+{
+  "name": "@findeg/platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts",
+    "./contracts": "./src/features/contracts/index.ts",
+    "./ports": "./src/features/ports/index.ts",
+    "./worker": "./src/features/worker/index.ts"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest --run",
+    "test:integration": "vitest --run --config vitest.integration.config.ts",
+    "clean": "rm -rf node_modules dist .turbo"
+  },
+  "dependencies": {
+    "@findeg/db": "workspace:*",
+    "@findeg/domain": "workspace:*",
+    "@findeg/domain-errors": "workspace:*",
+    "@findeg/env": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@findeg/config": "workspace:*",
+    "@types/node": "^26.6.5",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "@vitest/coverage-v8": "^5.0.5",
+    "eslint": "^10.12.0",
+    "postgres": "^3.4.5",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^5.0.5"
+  }
+}

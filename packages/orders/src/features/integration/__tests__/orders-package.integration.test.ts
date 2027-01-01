@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { orders, orderItems, orderNotes, auditLog, users, outbox } from '@findeg/db/schema';
+import { users } from '@findeg/db/schema/identity';
+import { orders, orderItems, orderNotes } from '@findeg/db/schema/orders';
+import { auditLog, outbox } from '@findeg/db/schema/platform';
 import {
   createOrders,
   InvalidOrderStatusTransitionError,

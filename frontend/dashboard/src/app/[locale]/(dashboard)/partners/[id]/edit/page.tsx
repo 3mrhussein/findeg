@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Locale } from '@findeg/domain';
 import { requirePermission } from '@lib/auth-guard';
 import { PERMISSION_CODES } from '@findeg/identity/types';
-import { createPartnerMembershipServices } from '@findeg/partners';
+import { createDashboardPartnerServices } from '@lib/partner-services';
 import { PartnerForm } from '../../_components/PartnerForm';
 import { toStaffActor } from '../../_lib/toStaffActor';
 
@@ -23,7 +23,7 @@ export default async function EditPartnerPage({
   if (!/^\d+$/.test(id)) notFound();
   const partnerId = Number(id);
 
-  const { partners } = createPartnerMembershipServices();
+  const { partners } = createDashboardPartnerServices();
   const [partnerResult, profileResult] = await Promise.all([
     partners.getPartner(toStaffActor(session), partnerId),
     partners.getPartnerSchoolProfile(toStaffActor(session), partnerId),

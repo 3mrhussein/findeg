@@ -1,12 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import {
-  businessPartners,
-  categories,
-  partnerSchoolProfiles,
-  products,
-  productVariants,
-} from '@findeg/db';
+import { categories, products, productVariants } from '@findeg/db/schema/catalog';
+import { businessPartners } from '@findeg/db/schema/partners';
+import { partnerSchoolProfiles } from '@findeg/db/schema/school-lists';
 import {
   connectToTestDatabase,
   type TestDatabase,
@@ -19,6 +15,7 @@ import {
   type SupplyListResult,
   type SupplyListStaffActor,
 } from '../../../index';
+import { createTestSchoolListPorts } from '../../factory/__tests__/helpers';
 
 const staff: SupplyListStaffActor = { kind: 'staff', userId: 1, activeRoleIds: ['system_admin'] };
 
@@ -38,8 +35,9 @@ describe('Partner School directory on real Postgres', () => {
 
   beforeAll(() => {
     testDb = connectToTestDatabase();
-    directory = createSchoolDirectory({ db: testDb.db });
-    lists = createSchoolSupplyListService({ db: testDb.db });
+    const ports = createTestSchoolListPorts(testDb.db);
+    directory = createSchoolDirectory({ db: testDb.db, partnersPort: ports.partnersPort });
+    lists = createSchoolSupplyListService({ db: testDb.db, ...ports });
   });
   afterAll(async () => testDb.close());
 

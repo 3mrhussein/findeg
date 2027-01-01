@@ -4,7 +4,41 @@ import type {
   Governorate,
   SchoolType,
 } from '@findeg/domain';
-import type { PartnerSchoolProfileRow } from '@findeg/db/queries/partners';
+import type { PartnerExecutor, PartnerTransaction } from '../../features/partner-queries';
+
+/** Structural shape of `school_lists.partner_school_profiles` without importing its schema. */
+export interface PartnerSchoolProfileRow {
+  businessPartnerId: number;
+  governorate: string | null;
+  area: string | null;
+  schoolType: string | null;
+  academicSystem: string | null;
+  logoUrl: string | null;
+}
+
+export interface UpsertPartnerSchoolProfileInput {
+  businessPartnerId: number;
+  governorate?: string | null;
+  area?: string | null;
+  schoolType?: string | null;
+  academicSystem?: string | null;
+  logoUrl?: string | null;
+}
+
+/**
+ * Narrow port for `school_lists.partner_school_profiles` owned by `@findeg/school-lists`,
+ * wired at L7 composition roots.
+ */
+export interface PartnerSchoolProfilePort {
+  getByPartnerId(
+    executor: PartnerExecutor,
+    businessPartnerId: number,
+  ): Promise<PartnerSchoolProfileRow | undefined>;
+  upsert(
+    executor: PartnerTransaction,
+    values: UpsertPartnerSchoolProfileInput,
+  ): Promise<PartnerSchoolProfileRow>;
+}
 
 /**
  * A Staff session acting on Business Partners. A `SessionPayload` satisfies this

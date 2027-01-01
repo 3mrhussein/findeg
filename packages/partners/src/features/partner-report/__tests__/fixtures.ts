@@ -1,16 +1,12 @@
+import { categories, productVariants, products } from '@findeg/db/schema/catalog';
+import { users } from '@findeg/db/schema/identity';
+import { orderItems, orders } from '@findeg/db/schema/orders';
 import {
   businessPartners,
-  categories,
-  orderItems,
-  orders,
   partnerInvitations,
   partnerMemberships,
-  productVariants,
-  products,
-  schoolSupplyListItems,
-  schoolSupplyLists,
-  users,
-} from '@findeg/db/schema';
+} from '@findeg/db/schema/partners';
+import { schoolSupplyListItems, schoolSupplyLists } from '@findeg/db/schema/school-lists';
 import { type PartnerRole } from '@findeg/domain';
 import type { TestDatabase } from '../../../../../../configs/vitest/postgres';
 

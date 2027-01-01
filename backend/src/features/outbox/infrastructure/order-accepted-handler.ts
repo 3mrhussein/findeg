@@ -1,5 +1,5 @@
 import React from 'react';
-import { orderQueries } from '@findeg/db/queries';
+import { orderQueries } from '@findeg/orders';
 import { moneyFromDecimal, moneyToDecimal } from '@findeg/domain';
 import { DEFAULT_LOCALE } from '@findeg/catalog';
 import { OrderConfirmationEmail } from '../../notifications';

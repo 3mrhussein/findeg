@@ -3,15 +3,14 @@ import { eq } from 'drizzle-orm';
 import {
   attributes,
   brands,
-  businessPartners,
   categories,
-  inventoryBalances,
-  partnerSchoolProfiles,
   products,
   productVariants,
   variantAttributes,
-  warehouses,
-} from '@findeg/db';
+} from '@findeg/db/schema/catalog';
+import { inventoryBalances, warehouses } from '@findeg/db/schema/inventory';
+import { businessPartners } from '@findeg/db/schema/partners';
+import { partnerSchoolProfiles } from '@findeg/db/schema/school-lists';
 import {
   connectToTestDatabase,
   type TestDatabase,
@@ -24,6 +23,7 @@ import {
   type SupplyListItemInput,
   type SupplyListStaffActor,
 } from '../../../index';
+import { createTestSchoolListPorts } from '../../factory/__tests__/helpers';
 
 const staff: SupplyListStaffActor = { kind: 'staff', userId: 1, activeRoleIds: ['system_admin'] };
 
@@ -35,8 +35,9 @@ describe('public School Supply List read on real Postgres', () => {
 
   beforeAll(() => {
     testDb = connectToTestDatabase();
-    service = createSchoolSupplyListService({ db: testDb.db });
-    reader = createSchoolSupplyListReader({ db: testDb.db });
+    const ports = createTestSchoolListPorts(testDb.db);
+    service = createSchoolSupplyListService({ db: testDb.db, ...ports });
+    reader = createSchoolSupplyListReader({ db: testDb.db, ...ports });
   });
   afterAll(async () => testDb.close());
 

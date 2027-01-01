@@ -1,4 +1,11 @@
-# @findeg/backend
+# @findeg/backend (Legacy)
+
+> **Deprecated / Legacy:** `@findeg/backend` is frozen for incremental retirement across
+> Phases 3–5 ([ADR-0022](../docs/adr/0022-bounded-contexts-data-ownership-and-platform-spine.md)).
+> Do **not** add new platform infrastructure or business logic here. Put shared platform
+> mechanisms (`withTransaction`, outbox, audit, timers, feature flags, contracts, ports,
+> worker entrypoint) in `@findeg/platform`, and business logic in the owning bounded context
+> package under `packages/*`.
 
 Backend contains infrastructure and composition: session/token transport, logging,
 storage/media, notification delivery, audit persistence and the Outbox worker.

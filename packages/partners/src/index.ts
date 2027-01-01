@@ -1,6 +1,12 @@
-import type { PartnerDatabase } from '@findeg/db/queries/partners';
+/**
+ * Public entry point for `@findeg/partners`.
+ *
+ * Uses explicit named exports only (no wildcard re-exports) and stays connection-free on import:
+ * `@findeg/db/connection` is loaded lazily only when callers omit an explicit database executor.
+ */
+import type { PartnerDatabase } from './features/partner-queries';
 import type { EnqueueInvitation, IInvitationService } from './helpers/invitation/types';
-import type { IPartnerService } from './helpers/partner/types';
+import type { IPartnerService, PartnerSchoolProfilePort } from './helpers/partner/types';
 import { InvitationService } from './features/invitations/index';
 import type { IMembershipService } from './helpers/membership/types';
 import { MembershipService } from './features/memberships/index';
@@ -23,27 +29,45 @@ export interface PartnerMembershipDependencies {
    * `invite` / `resendInvitation` return.
    */
   enqueue?: EnqueueInvitation;
+  /**
+   * Port for `school_lists.partner_school_profiles` owned by `@findeg/school-lists`,
+   * wired at the L7 composition root.
+   */
+  schoolProfilePort?: PartnerSchoolProfilePort;
 }
 
 export function createPartnerMembershipServices(
   dependencies: PartnerMembershipDependencies = {},
 ): PartnerServices {
-  const { db, clock = () => new Date(), enqueue = () => {} } = dependencies;
+  const { db, clock = () => new Date(), enqueue = () => {}, schoolProfilePort } = dependencies;
   // `@findeg/db/connection` opens the pool and validates env on import, so it is
   // only loaded on first use when no database is injected.
   const getDb = db
     ? () => Promise.resolve(db)
-    : async () => (await import('@findeg/db/connection')).db as PartnerDatabase;
+    : async () => (await import('@findeg/db/connection')).db;
   return {
-    partners: new PartnerService(getDb),
+    partners: new PartnerService(getDb, schoolProfilePort),
     invitations: new InvitationService(getDb, clock, enqueue),
     memberships: new MembershipService(getDb, clock),
   };
 }
 
-// Public barrel for the Partner Membership feature (ADR-0001, ADR-0003). Only the
-// factory and its consumed DTOs/types/interfaces are exported; PartnerService is
-// an implementation class and stays internal to the backend package.
+export {
+  getBusinessPartnerByCode,
+  getBusinessPartnerById,
+  getBusinessPartnersByIds,
+  listActiveSchoolPartners,
+  lockBusinessPartnerForUpdate,
+} from './features/partner-queries';
+export type {
+  BusinessPartnerRow,
+  PartnerDatabase,
+  PartnerExecutor,
+  PartnerLockExecutor,
+  PartnerReadExecutor,
+  PartnerTransaction,
+} from './features/partner-queries';
+
 export type {
   EnqueueInvitation,
   IInvitationService,
@@ -67,14 +91,16 @@ export type {
   IPartnerService,
   PartnerActor,
   PartnerResult,
+  PartnerSchoolProfilePort,
+  PartnerSchoolProfileRow,
   ReadPartnerError,
   SavePartnerSchoolProfileError,
   SavePartnerSchoolProfileInput,
   StaffActor,
   UpdatePartnerError,
   UpdatePartnerInput,
+  UpsertPartnerSchoolProfileInput,
 } from './helpers/partner/types';
-export type { PartnerSchoolProfileRow } from '@findeg/db/queries/partners';
 export type {
   AcceptInvitationError,
   IMembershipService,
@@ -91,7 +117,16 @@ export type {
 } from './helpers/membership/types';
 export { PARTNER_ADMINISTRATOR } from '@findeg/domain';
 
-export * from './features/sales';
+export { createPartnerSalesServices } from './features/sales';
+export type {
+  AttributedOrderQueryFilter,
+  AttributedOrderRow,
+  AttributedOrderTotalsRow,
+  AttributedSalesRow,
+  PartnerSalesDependencies,
+  PartnerSalesReadPort,
+  PartnerSalesServices,
+} from './features/sales';
 export {
   canViewPartnerReports,
   type PartnerSalesResult,

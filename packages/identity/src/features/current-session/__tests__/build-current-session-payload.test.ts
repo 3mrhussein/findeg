@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('@findeg/db/queries', () => ({ userQueries: {} }));
+vi.mock('../../user-queries', () => ({ userQueries: {} }));
 import { PERMISSION_CODES } from '../../contracts';
 import { buildCurrentSessionPayload } from '../helpers';
 import type { CurrentSessionUser } from '../types';

@@ -1,63 +1,60 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { canReadSupplyLists, canWriteSupplyLists } from '../permissions/index';
+import { findVariantCandidatesForCategory, lockVariantsForShare } from '@findeg/catalog';
 import {
   CreateSupplyListDraftSchema as createSupplyListDraftSchema,
-  UpdateSupplyListDraftSchema as updateSupplyListDraftSchema,
-  SupplyListItemSchema as supplyListItemSchema,
-  SupplyListIdSchema as supplyListIdSchema,
   ListOfferSchema as listOfferSchema,
-} from '@findeg/db';
+  SupplyListIdSchema as supplyListIdSchema,
+  SupplyListItemSchema as supplyListItemSchema,
+  UpdateSupplyListDraftSchema as updateSupplyListDraftSchema,
+} from '@findeg/db/types';
+import type { SchoolSupplyListRow } from '@findeg/db/schema/school-lists';
+import {
+  archiveSupplyList as archiveDomainSupplyList,
+  assertDraftEditable,
+  assertStaffListAuthoring,
+  cloneSupplyList,
+  generatePublicCode,
+  publishSupplyList as publishDomainSupplyList,
+  type StaffListAuthoringAction,
+} from '@findeg/domain';
+import { domainId, mapSupplyList, mapSupplyListItem } from '../../helpers/mapping';
+import { toCandidateVariant } from '../eligibility/index';
+import { schoolListFailure } from '../errors/index';
+import { canReadSupplyLists, canWriteSupplyLists } from '../permissions/index';
 import {
   archiveSupplyList,
-  deleteListOffer,
   deleteSupplyListItem,
-  findVariantCandidates,
-  getListOffer,
+  getPartnerSchoolProfile,
   getPublishedSupplyListInSlot,
   getSupplyList,
-  getSupplyListStockFacts,
-  getSupplyListDefaults,
   getSupplyListItems,
   insertSupplyListDraft,
   insertSupplyListItem,
   isSupplyListSlotTakenError,
   listSupplyListsForPartner,
   lockSupplyList,
-  lockSupplyListPartner,
   publishSupplyList,
   snapshotSupplyListItem,
   updateSupplyListDraft,
   updateSupplyListItem,
-  upsertListOffer,
-  type SchoolSupplyListDatabase,
-  type SchoolSupplyListTransaction,
-} from '@findeg/db';
-import type { SchoolSupplyListRow } from '@findeg/db';
-import { toCandidateVariant } from '../eligibility/index';
-import { schoolListFailure } from '../errors/index';
-import { domainId, mapSupplyList, mapSupplyListItem } from '@findeg/db';
-import {
-  assertStaffListAuthoring,
-  assertDraftEditable,
-  cloneSupplyList,
-  archiveSupplyList as archiveDomainSupplyList,
-  publishSupplyList as publishDomainSupplyList,
-  generatePublicCode,
-  type StaffListAuthoringAction,
-} from '@findeg/domain';
-
+} from '../school-list-queries';
 import type {
   CreateSupplyListDraftInput,
   ISchoolSupplyListService,
+  ListOfferInput,
   PublishedSupplyList,
+  SchoolListInventoryPort,
+  SchoolListPartnersPort,
+  SchoolListPricingPort,
   SchoolSupplyList,
+  SchoolSupplyListDatabase,
+  SchoolSupplyListTransaction,
   SupplyListError,
   SupplyListItemInput,
   SupplyListResult,
   SupplyListStaffActor,
   UpdateSupplyListDraftInput,
-  ListOfferInput,
 } from '../../types';
 
 function ok<T>(data: T): SupplyListResult<T> {
@@ -87,7 +84,17 @@ export class SchoolSupplyListService implements ISchoolSupplyListService {
   constructor(
     private readonly getDb: () => Promise<SchoolSupplyListDatabase>,
     private readonly clock: () => Date,
+    private readonly partnersPort: SchoolListPartnersPort,
+    private readonly inventoryPort: SchoolListInventoryPort,
+    private readonly pricingPort: SchoolListPricingPort,
   ) {}
+
+  private async lockSchoolPartner(tx: SchoolSupplyListTransaction, partnerId: number) {
+    const partner = await this.partnersPort.lockForUpdate(tx, partnerId);
+    if (!partner) return undefined;
+    const profile = await getPartnerSchoolProfile(tx, partnerId);
+    return profile ? partner : undefined;
+  }
 
   async createDraft(actor: SupplyListStaffActor, input: CreateSupplyListDraftInput) {
     if (!canWrite(actor)) return fail('forbidden');
@@ -96,7 +103,7 @@ export class SchoolSupplyListService implements ISchoolSupplyListService {
     const db = await this.getDb();
     return db
       .transaction(async (tx): Promise<SupplyListResult<SchoolSupplyList>> => {
-        const partner = await lockSupplyListPartner(tx, parsed.data.businessPartnerId);
+        const partner = await this.lockSchoolPartner(tx, parsed.data.businessPartnerId);
         if (!partner) return fail('partner-school-not-found');
         assertStaffListAuthoring(partner.status, 'draft');
         return ok(await aggregate(tx, await insertSupplyListDraft(tx, parsed.data)));
@@ -125,13 +132,14 @@ export class SchoolSupplyListService implements ISchoolSupplyListService {
         clone.list.sourceListId,
       );
       for (const [index, item] of sourceItems.entries()) {
-        // Project only authoring fields; never copy identities, snapshots or timestamps.
+        const clonedItem = clone.items.at(index);
+        if (!clonedItem) throw new Error('Expected cloned supply list item');
         await insertSupplyListItem(tx, draft.id, {
           ...supplyListItemSchema.strip().parse(item),
-          variantId: clone.items[index].defaultVariantId,
-          specification: clone.items[index].specification,
-          required: clone.items[index].required,
-          quantity: clone.items[index].quantity,
+          variantId: clonedItem.defaultVariantId,
+          specification: clonedItem.specification,
+          required: clonedItem.required,
+          quantity: clonedItem.quantity,
         });
       }
       return ok(await aggregate(tx, draft));
@@ -224,16 +232,18 @@ export class SchoolSupplyListService implements ISchoolSupplyListService {
         const variantIds = [
           ...new Set(items.flatMap((item) => (item.variantId === null ? [] : [item.variantId]))),
         ];
-        const defaults = await getSupplyListDefaults(tx, variantIds);
-        const candidates = await findVariantCandidates(tx, { variantIds });
+        const defaults = await lockVariantsForShare(tx, variantIds);
+        const candidates = await findVariantCandidatesForCategory({ variantIds }, tx);
         const incumbent = await getPublishedSupplyListInSlot(tx, list);
-        const incumbentOffer = incumbent ? await getListOffer(tx, incumbent.id) : null;
+        const incumbentOffer = incumbent
+          ? await this.pricingPort.getListOffer(tx, incumbent.id)
+          : null;
         const decision = publishDomainSupplyList({
           list: mapSupplyList(list),
           items: items.map(mapSupplyListItem),
           partnerStatus,
           defaultVariants: candidates.map(toCandidateVariant),
-          stock: await getSupplyListStockFacts(tx, variantIds),
+          stock: await this.inventoryPort.getStockFactsByVariantIds(variantIds, tx),
           incumbent: incumbent ? mapSupplyList(incumbent) : null,
           incumbentOffer: incumbentOffer
             ? {
@@ -252,14 +262,11 @@ export class SchoolSupplyListService implements ISchoolSupplyListService {
           variantId: warning.variantId,
         }));
 
-        // All business rejections happen before writes. Technical failure rolls
-        // back snapshots, archival and publication together.
         for (const item of items) {
-          const variant =
-            defaults.find((variant) => variant.variantId === item.variantId) ??
-            (() => {
-              throw new Error('Expected a value');
-            })();
+          const variant = defaults.find((entry) => entry.variantId === item.variantId);
+          if (!variant) {
+            throw new Error(`Missing catalog variant snapshot for item ${String(item.id)}`);
+          }
           await snapshotSupplyListItem(tx, item.id, {
             productNameEnSnapshot: variant.localizedName.en,
             productNameArSnapshot: variant.localizedName.ar ?? null,
@@ -267,20 +274,22 @@ export class SchoolSupplyListService implements ISchoolSupplyListService {
           });
         }
         const now = this.clock();
-        if (decision.replaced)
+        if (decision.replaced) {
           await archiveSupplyList(tx, decision.replaced.id, now, decision.replaced.replacedById);
+        }
+        const nextPublicCode = decision.list.publicCode;
+        if (!nextPublicCode) {
+          throw new Error('Expected generated public code when publishing supply list');
+        }
         const published = await publishSupplyList(
           tx,
           list.id,
-          decision.list.publicCode ??
-            (() => {
-              throw new Error('Expected a value');
-            })(),
+          nextPublicCode,
           now,
           decision.list.replacesListId,
         );
-        if (decision.offer)
-          await upsertListOffer(
+        if (decision.offer) {
+          await this.pricingPort.upsertListOffer(
             tx,
             published.id,
             {
@@ -290,6 +299,7 @@ export class SchoolSupplyListService implements ISchoolSupplyListService {
             },
             now,
           );
+        }
         return ok({ list: await aggregate(tx, published), warnings });
       });
     } catch (error) {
@@ -321,7 +331,7 @@ export class SchoolSupplyListService implements ISchoolSupplyListService {
   async getOffer(actor: SupplyListStaffActor, listId: number) {
     if (!canRead(actor)) return fail('forbidden');
     return this.withList(listId, null, async (tx, list) =>
-      ok((await getListOffer(tx, list.id)) ?? null),
+      ok((await this.pricingPort.getListOffer(tx, list.id)) ?? null),
     );
   }
 
@@ -330,14 +340,14 @@ export class SchoolSupplyListService implements ISchoolSupplyListService {
     const parsed = listOfferSchema.safeParse(input);
     if (!parsed.success) return fail('invalid-input');
     return this.withList(listId, null, async (tx, list) =>
-      ok(await upsertListOffer(tx, list.id, parsed.data, this.clock())),
+      ok(await this.pricingPort.upsertListOffer(tx, list.id, parsed.data, this.clock())),
     );
   }
 
   async clearOffer(actor: SupplyListStaffActor, listId: number) {
     if (!canWrite(actor)) return fail('forbidden');
     return this.withList(listId, null, async (tx, list) => {
-      await deleteListOffer(tx, list.id);
+      await this.pricingPort.deleteListOffer(tx, list.id);
       return ok(undefined);
     });
   }
@@ -357,7 +367,6 @@ export class SchoolSupplyListService implements ISchoolSupplyListService {
     });
   }
 
-  /** Locks the Partner School, then the list. A non-null `action` must be allowed by its status. */
   private async withList<T>(
     listId: number,
     action: StaffListAuthoringAction | null,
@@ -373,7 +382,7 @@ export class SchoolSupplyListService implements ISchoolSupplyListService {
       .transaction(async (tx) => {
         const initial = await getSupplyList(tx, listId);
         if (!initial) return fail('not-found');
-        const partner = await lockSupplyListPartner(tx, initial.businessPartnerId);
+        const partner = await this.lockSchoolPartner(tx, initial.businessPartnerId);
         if (!partner) return fail('partner-school-not-found');
         if (action) assertStaffListAuthoring(partner.status, action);
         const list = await lockSupplyList(tx, listId);

@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SchoolSupplyListService } from '../index';
-import { PERMISSION_CODES } from '@findeg/db';
-import type { SupplyListStaffActor } from '../../../types';
+import { PERMISSION_CODES } from '@findeg/db/types';
+import type {
+  SchoolListInventoryPort,
+  SchoolListPartnersPort,
+  SchoolListPricingPort,
+  SupplyListStaffActor,
+} from '../../../types';
 
 const mocks = vi.hoisted(() => ({
   getSupplyList: vi.fn(),
   lockSupplyList: vi.fn(),
   lockSupplyListPartner: vi.fn(),
+  getPartnerSchoolProfile: vi.fn(),
   getSupplyListItems: vi.fn(),
   insertSupplyListDraft: vi.fn(),
   insertSupplyListItem: vi.fn(),
@@ -27,10 +33,43 @@ const mocks = vi.hoisted(() => ({
   isSupplyListSlotTakenError: vi.fn(() => false),
 }));
 
-vi.mock('@findeg/db', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@findeg/db')>()),
-  ...mocks,
+vi.mock('../../school-list-queries', () => ({
+  getSupplyList: mocks.getSupplyList,
+  lockSupplyList: mocks.lockSupplyList,
+  getPartnerSchoolProfile: mocks.getPartnerSchoolProfile,
+  getSupplyListItems: mocks.getSupplyListItems,
+  insertSupplyListDraft: mocks.insertSupplyListDraft,
+  insertSupplyListItem: mocks.insertSupplyListItem,
+  updateSupplyListDraft: mocks.updateSupplyListDraft,
+  updateSupplyListItem: mocks.updateSupplyListItem,
+  deleteSupplyListItem: mocks.deleteSupplyListItem,
+  getPublishedSupplyListInSlot: mocks.getPublishedSupplyListInSlot,
+  snapshotSupplyListItem: mocks.snapshotSupplyListItem,
+  archiveSupplyList: mocks.archiveSupplyList,
+  publishSupplyList: mocks.publishSupplyList,
+  listSupplyListsForPartner: mocks.listSupplyListsForPartner,
+  isSupplyListSlotTakenError: mocks.isSupplyListSlotTakenError,
 }));
+
+vi.mock('@findeg/catalog', () => ({
+  lockVariantsForShare: mocks.getSupplyListDefaults,
+  findVariantCandidatesForCategory: mocks.findVariantCandidates,
+}));
+
+const partnersPort: SchoolListPartnersPort = {
+  getByIds: vi.fn(),
+  getByCode: vi.fn(),
+  lockForUpdate: mocks.lockSupplyListPartner,
+};
+const inventoryPort: SchoolListInventoryPort = {
+  getAvailableQuantitiesByVariantIds: vi.fn(),
+  getStockFactsByVariantIds: mocks.getSupplyListStockFacts,
+};
+const pricingPort: SchoolListPricingPort = {
+  getListOffer: mocks.getListOffer,
+  upsertListOffer: mocks.upsertListOffer,
+  deleteListOffer: mocks.deleteListOffer,
+};
 
 const staff = (
   permissionCodes: string[] = [PERMISSION_CODES.ADMIN_SCHOOL_LISTS_WRITE],
@@ -84,6 +123,9 @@ const service = () =>
   new SchoolSupplyListService(
     () => Promise.resolve().then(() => fakeDb as never),
     () => new Date('2026-10-14T00:00:00Z'),
+    partnersPort,
+    inventoryPort,
+    pricingPort,
   );
 
 beforeEach(() => {
@@ -92,6 +134,7 @@ beforeEach(() => {
   mocks.getSupplyList.mockResolvedValue(list());
   mocks.lockSupplyList.mockResolvedValue(list());
   mocks.lockSupplyListPartner.mockResolvedValue({ id: 3, status: 'active' });
+  mocks.getPartnerSchoolProfile.mockResolvedValue({ businessPartnerId: 3 });
   mocks.getSupplyListItems.mockResolvedValue([item()]);
   mocks.insertSupplyListDraft.mockResolvedValue(list());
   mocks.insertSupplyListItem.mockResolvedValue(item());

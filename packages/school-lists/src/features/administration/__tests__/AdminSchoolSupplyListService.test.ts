@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/db';
+import { PERMISSION_CODES } from '@findeg/db/types';
 import type {
   ISchoolSupplyListService,
   SupplyListItemInput,
@@ -17,21 +17,11 @@ const createAdministrationServices = () => ({
 });
 
 const mocks = vi.hoisted(() => ({
-  db: {},
   lifecycle: {} as ISchoolSupplyListService,
   listSpecificationOptions: vi.fn(),
   listVariantCandidates: vi.fn(),
   listPartnerOptions: vi.fn(),
 }));
-
-vi.mock('@findeg/db', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@findeg/db')>()),
-  findVariantCandidates: mocks.listVariantCandidates,
-  listAttributeValuesForCategory: mocks.listSpecificationOptions,
-  listSchoolListPartners: mocks.listPartnerOptions,
-}));
-
-vi.mock('@findeg/db/connection', () => ({ db: mocks.db }));
 
 const writer: SupplyListStaffActor = {
   kind: 'staff',

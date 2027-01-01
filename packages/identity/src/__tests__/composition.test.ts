@@ -1,17 +1,25 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { userQueries } from '@findeg/db/queries';
+import { userQueries } from '../features/user-queries';
 import { createIdentityServices, login, logout, updateMyProfile, updateProfile } from '../helpers';
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../features/user-queries', () => ({
+  getUserById: vi.fn(),
+  getUsersByIds: vi.fn(),
   userQueries: {
     getByEmailWithPassword: vi.fn(),
     getAuthorizationContext: vi.fn(),
     getById: vi.fn(),
     update: vi.fn(),
   },
+}));
+
+vi.mock('../features/admin-user-queries', () => ({
   getAdminUsersSnapshotRaw: vi.fn(),
   listAdminUserIdsRaw: vi.fn(),
   updateAdminUserRaw: vi.fn(),
+  createAdminUserRaw: vi.fn(),
+  deactivateAdminUserRaw: vi.fn(),
+  setAdminPermissionOverridesRaw: vi.fn(),
 }));
 
 describe('identity composition', () => {
@@ -57,7 +65,8 @@ describe('identity composition', () => {
   });
 
   it('delegates admin self-updates to the admin user service', async () => {
-    const { getAdminUsersSnapshotRaw, updateAdminUserRaw } = await import('@findeg/db/queries');
+    const { getAdminUsersSnapshotRaw, updateAdminUserRaw } =
+      await import('../features/admin-user-queries');
     vi.mocked(updateAdminUserRaw).mockResolvedValue(undefined);
     vi.mocked(getAdminUsersSnapshotRaw).mockResolvedValue({
       users: [],

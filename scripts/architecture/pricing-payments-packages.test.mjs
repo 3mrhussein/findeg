@@ -12,22 +12,62 @@ const require = createRequire(new URL('../../packages/domain/package.json', impo
 const ts = require('typescript');
 
 const PACKAGES = [
-  { dir: 'packages/pricing', name: '@findeg/pricing', glossaryLabel: 'Pricing' },
-  { dir: 'packages/payments', name: '@findeg/payments', glossaryLabel: 'Payments' },
+  {
+    dir: 'packages/pricing',
+    name: '@findeg/pricing',
+    glossaryLabel: 'Pricing',
+    allowedDeps: new Set([
+      '@findeg/domain',
+      '@findeg/domain-errors',
+      '@findeg/platform',
+      '@findeg/db',
+      'drizzle-orm',
+    ]),
+    forbiddenDeps: new Set([
+      '@findeg/backend',
+      '@findeg/orders',
+      '@findeg/partners',
+      '@findeg/payments',
+      '@findeg/dashboard',
+      '@findeg/storefront',
+      'next',
+    ]),
+  },
+  {
+    dir: 'packages/payments',
+    name: '@findeg/payments',
+    glossaryLabel: 'Payments',
+    allowedDeps: new Set([
+      '@findeg/domain',
+      '@findeg/domain-errors',
+      '@findeg/platform',
+      '@findeg/db',
+      'drizzle-orm',
+    ]),
+    forbiddenDeps: new Set([
+      '@findeg/backend',
+      '@findeg/orders',
+      '@findeg/partners',
+      '@findeg/pricing',
+      '@findeg/catalog',
+      '@findeg/inventory',
+      '@findeg/school-lists',
+      '@findeg/dashboard',
+      '@findeg/storefront',
+      'next',
+    ]),
+  },
 ];
 
-const ALLOWED_RUNTIME_DEPS = new Set(['@findeg/domain', '@findeg/domain-errors']);
-const FORBIDDEN_DEPS = new Set([
-  '@findeg/backend',
-  '@findeg/orders',
+const REQUIRED_WORKSPACE_DEPS = new Set([
+  '@findeg/domain',
+  '@findeg/domain-errors',
+  '@findeg/platform',
   '@findeg/db',
-  '@findeg/dashboard',
-  '@findeg/storefront',
-  'next',
 ]);
 
 for (const pkg of PACKAGES) {
-  test(`${pkg.name} publishes root/types with allowed L0/L1 dependencies only`, () => {
+  test(`${pkg.name} publishes root/types with allowed L0–L4 dependencies only`, () => {
     const manifestPath = new URL(`${pkg.dir}/package.json`, root);
     assert.equal(existsSync(manifestPath), true, `${pkg.dir}/package.json must exist`);
 
@@ -41,7 +81,7 @@ for (const pkg of PACKAGES) {
       './types': './src/types.ts',
     });
 
-    for (const script of ['lint', 'type-check', 'test', 'clean']) {
+    for (const script of ['lint', 'type-check', 'test', 'test:integration', 'clean']) {
       assert.equal(
         typeof manifest.scripts?.[script],
         'string',
@@ -52,12 +92,18 @@ for (const pkg of PACKAGES) {
     const runtimeDeps = Object.entries(manifest.dependencies ?? {});
     for (const [dep, version] of runtimeDeps) {
       assert.ok(
-        ALLOWED_RUNTIME_DEPS.has(dep),
-        `${pkg.name} runtime dependency "${dep}" is not an allowed L0/L1 package`,
+        pkg.allowedDeps.has(dep),
+        `${pkg.name} runtime dependency "${dep}" is not an allowed dependency`,
       );
-      assert.equal(version, 'workspace:*', `${pkg.name} dependency "${dep}" must use workspace:*`);
+      if (dep.startsWith('@findeg/')) {
+        assert.equal(
+          version,
+          'workspace:*',
+          `${pkg.name} dependency "${dep}" must use workspace:*`,
+        );
+      }
     }
-    for (const requiredDep of ALLOWED_RUNTIME_DEPS) {
+    for (const requiredDep of REQUIRED_WORKSPACE_DEPS) {
       assert.equal(
         manifest.dependencies?.[requiredDep],
         'workspace:*',
@@ -73,7 +119,7 @@ for (const pkg of PACKAGES) {
     ].flatMap((kind) => Object.keys(manifest[kind] ?? {}));
     for (const dep of allDeps) {
       assert.equal(
-        FORBIDDEN_DEPS.has(dep),
+        pkg.forbiddenDeps.has(dep),
         false,
         `${pkg.name} must not depend on forbidden package "${dep}"`,
       );

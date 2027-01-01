@@ -11,7 +11,12 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const { ESLint } = createRequire(new URL('../../backend/package.json', import.meta.url))('eslint');
 const env = { ...process.env, pnpm_config_verify_deps_before_run: 'false' };
 function run(args) {
-  const result = spawnSync('pnpm', args, { cwd: root, encoding: 'utf8', env });
+  const result = spawnSync('pnpm', args, {
+    cwd: root,
+    encoding: 'utf8',
+    env,
+    maxBuffer: 16 * 1024 * 1024,
+  });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   return result.stdout;
 }

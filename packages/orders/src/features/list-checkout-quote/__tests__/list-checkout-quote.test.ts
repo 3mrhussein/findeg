@@ -1,16 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DbTransaction } from '@findeg/db/queries';
-import { fakeDatabase } from '../../../__tests__/fixture';
+import type { OrderTransaction } from '../../../helpers/database';
 import { ListUnavailableError, SelectionInvalidError } from '../../checkout-errors/helpers';
 
-const offers = vi.hoisted((): { current: unknown } => ({ current: undefined }));
-vi.mock('@findeg/db/queries/school-supply-lists', () => ({
-  getListOffer: vi.fn(() => Promise.resolve().then(() => offers.current)),
+const mocks = vi.hoisted(() => ({
+  getSupplyListByPublicCode: vi.fn(),
+  getSupplyListItems: vi.fn(),
+  lockVariantsForShare: vi.fn(),
+  findVariantCandidatesForCategory: vi.fn(),
+  getVariantDisplayDetails: vi.fn(),
+  getListOffer: vi.fn(),
+}));
+
+vi.mock('@findeg/school-lists', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@findeg/school-lists')>()),
+  getSupplyListByPublicCode: mocks.getSupplyListByPublicCode,
+  getSupplyListItems: mocks.getSupplyListItems,
+}));
+vi.mock('@findeg/catalog', () => ({
+  lockVariantsForShare: mocks.lockVariantsForShare,
+  findVariantCandidatesForCategory: mocks.findVariantCandidatesForCategory,
+  getVariantDisplayDetails: mocks.getVariantDisplayDetails,
+}));
+vi.mock('@findeg/pricing', () => ({
+  getListOffer: mocks.getListOffer,
 }));
 
 import { calculateListQuote } from '../index';
 
 const PUBLIC_CODE = '0123456789abcdef0123456789abcdef';
+const tx = {} as OrderTransaction;
 
 const publishedList = {
   id: 1,
@@ -22,63 +40,68 @@ const publishedList = {
 
 const item = { id: 10, listId: 1, variantId: 2, exactItem: true, specification: null };
 
-const variant = {
-  id: 2,
+const displayDetail = {
+  variantId: 2,
   productId: 4,
   sku: 'PEN-BLUE',
-  localizedLabel: { en: 'Blue' },
+  variantLabel: { en: 'Blue' },
   productName: { en: 'Pen' },
-  basePrice: '0.10',
-  categoryId: 8,
+  brandName: null,
+  price: '0.10',
 };
+
+const candidate = { variantId: 2, categoryId: 8, attributes: {} };
 
 describe('list checkout quote', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    offers.current = undefined;
+    mocks.getSupplyListByPublicCode.mockResolvedValue(publishedList);
+    mocks.getSupplyListItems.mockResolvedValue([item]);
+    mocks.lockVariantsForShare.mockResolvedValue([
+      { variantId: 2, variantActive: true, productActive: true },
+    ]);
+    mocks.findVariantCandidatesForCategory.mockResolvedValue([candidate]);
+    mocks.getVariantDisplayDetails.mockResolvedValue([displayDetail]);
+    mocks.getListOffer.mockResolvedValue(undefined);
   });
 
   it('refuses a list that is not published', async () => {
-    const fake = fakeDatabase([{ ...publishedList, status: 'draft' }]);
+    mocks.getSupplyListByPublicCode.mockResolvedValueOnce({ ...publishedList, status: 'draft' });
     await expect(
       calculateListQuote(
         { publicCode: PUBLIC_CODE, lines: [{ listItemId: 10, variantId: 2, quantity: 1 }] },
-        fake.db as unknown as DbTransaction,
+        tx,
       ),
     ).rejects.toBeInstanceOf(ListUnavailableError);
   });
 
   it('reports an empty selection and unknown items by list item id', async () => {
-    const empty = fakeDatabase([publishedList], [item]);
     await expect(
-      calculateListQuote(
-        { publicCode: PUBLIC_CODE, lines: [] },
-        empty.db as unknown as DbTransaction,
-      ),
-    ).rejects.toMatchObject({ listItemIds: [] });
+      calculateListQuote({ publicCode: PUBLIC_CODE, lines: [] }, tx),
+    ).rejects.toMatchObject({
+      listItemIds: [],
+    });
 
-    const unknown = fakeDatabase([publishedList], [item]);
     await expect(
       calculateListQuote(
         { publicCode: PUBLIC_CODE, lines: [{ listItemId: 99, variantId: 2, quantity: 1 }] },
-        unknown.db as unknown as DbTransaction,
+        tx,
       ),
     ).rejects.toMatchObject({ listItemIds: [99] });
     expect(SelectionInvalidError).toBeDefined();
   });
 
   it('applies the List Offer active at acceptance and attributes the list', async () => {
-    offers.current = {
-      id: 1,
-      supplyListId: 1,
+    mocks.getListOffer.mockResolvedValueOnce({
+      listId: 1,
       basisPoints: 1000,
       startsAt: new Date('2026-09-01T00:00:00Z'),
       endsAt: null,
-    };
-    const fake = fakeDatabase([publishedList], [item], [variant], []);
+      updatedAt: new Date('2026-09-01T00:00:00Z'),
+    });
     const calculation = await calculateListQuote(
       { publicCode: PUBLIC_CODE, lines: [{ listItemId: 10, variantId: 2, quantity: 2 }] },
-      fake.db as unknown as DbTransaction,
+      tx,
       new Date('2026-10-14T10:00:00Z'),
     );
     expect(calculation.attribution.listOfferBasisPoints).toBe(1000);
@@ -86,22 +109,22 @@ describe('list checkout quote', () => {
   });
 
   it('flags a selection whose variant is not eligible for the item', async () => {
-    const specified = {
-      ...item,
-      exactItem: false,
-      specification: { categoryId: 99, attributes: {} },
-    };
-    const fake = fakeDatabase([publishedList], [specified], [variant], []);
+    mocks.getSupplyListItems.mockResolvedValueOnce([
+      {
+        ...item,
+        exactItem: false,
+        specification: { categoryId: 99, attributes: {} },
+      },
+    ]);
     await expect(
       calculateListQuote(
         { publicCode: PUBLIC_CODE, lines: [{ listItemId: 10, variantId: 2, quantity: 1 }] },
-        fake.db as unknown as DbTransaction,
+        tx,
       ),
     ).rejects.toMatchObject({ listItemIds: [10] });
   });
 
   it('flags duplicate, out-of-range and unknown selections by list item id', async () => {
-    const fake = fakeDatabase([publishedList], [item]);
     await expect(
       calculateListQuote(
         {
@@ -112,33 +135,31 @@ describe('list checkout quote', () => {
             { listItemId: 11, variantId: 0, quantity: 1 },
           ],
         },
-        fake.db as unknown as DbTransaction,
+        tx,
       ),
     ).rejects.toMatchObject({ listItemIds: [10, 11] });
-    const badQuantity = fakeDatabase([publishedList], [item]);
     await expect(
       calculateListQuote(
         { publicCode: PUBLIC_CODE, lines: [{ listItemId: 10, variantId: 2, quantity: 1000 }] },
-        badQuantity.db as unknown as DbTransaction,
+        tx,
       ),
     ).rejects.toMatchObject({ listItemIds: [10] });
   });
 
   it('flags a selection whose variant is not in the active catalogue', async () => {
-    const fake = fakeDatabase([publishedList], [item], [], []);
+    mocks.lockVariantsForShare.mockResolvedValueOnce([]);
     await expect(
       calculateListQuote(
         { publicCode: PUBLIC_CODE, lines: [{ listItemId: 10, variantId: 2, quantity: 1 }] },
-        fake.db as unknown as DbTransaction,
+        tx,
       ),
     ).rejects.toMatchObject({ listItemIds: [10] });
   });
 
   it('prices an eligible selection with its list attribution', async () => {
-    const fake = fakeDatabase([publishedList], [item], [variant], []);
     const calculation = await calculateListQuote(
       { publicCode: PUBLIC_CODE, lines: [{ listItemId: 10, variantId: 2, quantity: 2 }] },
-      fake.db as unknown as DbTransaction,
+      tx,
       new Date('2026-10-14T10:00:00Z'),
     );
     expect(calculation.attribution).toMatchObject({

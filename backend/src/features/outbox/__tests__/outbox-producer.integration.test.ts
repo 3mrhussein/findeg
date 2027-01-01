@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { asc, sql } from 'drizzle-orm';
-import { outbox } from '@findeg/db/schema';
-import { enqueue } from '@findeg/db/queries/outbox';
+import { outbox } from '@findeg/db/schema/platform';
+import { enqueue } from '../application/enqueue';
 import { connectToTestDatabase, type TestDatabase } from '../../../../../configs/vitest/postgres';
 
 // The connection-free producer entry that Orders and other producers use: it writes only
 // on the transaction the caller passes in.
-describe('@findeg/db/queries/outbox on real Postgres', () => {
+describe('outbox producer on real Postgres', () => {
   let testDb: TestDatabase;
 
   beforeAll(() => {

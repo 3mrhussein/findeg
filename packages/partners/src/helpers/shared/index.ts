@@ -1,5 +1,5 @@
-import { PERMISSION_CODES, systemAdmin } from '@findeg/db';
-import { getCurrentPartnerMembership, type PartnerExecutor } from '@findeg/db/queries/partners';
+import { PERMISSION_CODES, systemAdmin } from '@findeg/db/types';
+import { getCurrentPartnerMembership, type PartnerExecutor } from '../../features/partner-queries';
 import { canManagePartnerMembers } from '@findeg/domain';
 import { getPartnerUserById } from '@findeg/identity';
 import type { StaffActor } from '../partner/types';

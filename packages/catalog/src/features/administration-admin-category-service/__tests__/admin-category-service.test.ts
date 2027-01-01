@@ -13,7 +13,7 @@ const queries = vi.hoisted(() => ({
   reorderCategories: vi.fn(),
   countCategories: vi.fn(),
 }));
-vi.mock('@findeg/db/queries', () => queries);
+vi.mock('../../catalog-queries', () => queries);
 
 const input = {
   slug: 'pens',

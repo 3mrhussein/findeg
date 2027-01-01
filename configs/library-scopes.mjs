@@ -10,5 +10,6 @@ export const libraryScopes = {
   'packages/inventory': ['src'],
   'packages/pricing': ['src'],
   'packages/payments': ['src'],
+  'packages/platform': ['src'],
   'packages/domain-errors': ['src'],
 };

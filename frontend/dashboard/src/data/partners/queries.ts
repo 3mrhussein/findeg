@@ -4,11 +4,8 @@ import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
 import type { SessionPayload } from '@findeg/identity/types';
 import type { Locale } from '@findeg/domain';
-import {
-  createPartnerMembershipServices,
-  createPartnerSalesServices,
-  MIN_DISTINCT_ORDERS_PER_SALES_ROW,
-} from '@findeg/partners';
+import { createPartnerSalesServices, MIN_DISTINCT_ORDERS_PER_SALES_ROW } from '@findeg/partners';
+import { createDashboardPartnerServices } from '@lib/partner-services';
 
 export { MIN_DISTINCT_ORDERS_PER_SALES_ROW };
 
@@ -25,7 +22,7 @@ export async function listPartners(session: SessionPayload) {
   cacheTag('partners');
   cacheLife('minutes');
 
-  const { partners } = createPartnerMembershipServices();
+  const { partners } = createDashboardPartnerServices();
   return await partners.listPartners(toStaffActor(session));
 }
 
@@ -33,7 +30,7 @@ export async function getPartner(session: SessionPayload, partnerId: number) {
   cacheTag('partners');
   cacheLife('minutes');
 
-  const { partners } = createPartnerMembershipServices();
+  const { partners } = createDashboardPartnerServices();
   return await partners.getPartner(toStaffActor(session), partnerId);
 }
 
@@ -41,7 +38,7 @@ export async function getPartnerSchoolProfile(session: SessionPayload, partnerId
   cacheTag('partners');
   cacheLife('minutes');
 
-  const { partners } = createPartnerMembershipServices();
+  const { partners } = createDashboardPartnerServices();
   return await partners.getPartnerSchoolProfile(toStaffActor(session), partnerId);
 }
 
@@ -49,7 +46,7 @@ export async function listMembers(session: SessionPayload, partnerId: number) {
   cacheTag('partners');
   cacheLife('minutes');
 
-  const { memberships } = createPartnerMembershipServices();
+  const { memberships } = createDashboardPartnerServices();
   return await memberships.listMembers(toStaffActor(session), partnerId);
 }
 
@@ -57,7 +54,7 @@ export async function listPendingInvitations(session: SessionPayload, partnerId:
   cacheTag('partners');
   cacheLife('minutes');
 
-  const { invitations } = createPartnerMembershipServices();
+  const { invitations } = createDashboardPartnerServices();
   return await invitations.listPendingInvitations(toStaffActor(session), partnerId);
 }
 

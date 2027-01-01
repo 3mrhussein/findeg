@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { guestAccessCodes, guestAccessRequests, orders, outbox } from '@findeg/db/schema';
+import { guestAccessCodes, guestAccessRequests, orders } from '@findeg/db/schema/orders';
+import { outbox } from '@findeg/db/schema/platform';
 import { connectToTestDatabase, type TestDatabase } from '../../../../../configs/vitest/postgres';
 import {
   createOutbox,

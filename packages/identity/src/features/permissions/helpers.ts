@@ -2,7 +2,7 @@
  * Permission Service. Implements role-based access control checks against the resolved
  * authorization context so UI and routes never perform role-string checks.
  */
-import { userQueries } from '@findeg/db/queries';
+import { userQueries } from '../user-queries';
 import type { ID, PermissionCode, RoleId } from '@findeg/db/types';
 import type { IPermissionService } from './types';
 

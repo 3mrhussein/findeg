@@ -1,4 +1,4 @@
-import { adminSearchAnalyticsQueries } from '@findeg/db/queries';
+import { searchLogs } from '@findeg/platform';
 import { IAdminSearchAnalyticsService } from '../catalog-i-admin-search-analytics-service/types';
 import {
   SearchAnalyticsMetrics,
@@ -10,15 +10,15 @@ import {
 
 export class AdminSearchAnalyticsService implements IAdminSearchAnalyticsService {
   async getMetrics(days?: number): Promise<SearchAnalyticsMetrics> {
-    return adminSearchAnalyticsQueries.getMetrics(days);
+    return searchLogs.getMetrics(days);
   }
 
   async getTopSearches(days?: number, limit?: number): Promise<TopSearchQuery[]> {
-    return adminSearchAnalyticsQueries.getTopSearches(days, limit);
+    return searchLogs.getTopSearches(days, limit);
   }
 
   async getZeroResultSearches(days?: number, limit?: number): Promise<ZeroResultSearch[]> {
-    return adminSearchAnalyticsQueries.getZeroResultSearches(days, limit);
+    return searchLogs.getZeroResultSearches(days, limit);
   }
 
   async getLowCTRSearches(
@@ -26,10 +26,10 @@ export class AdminSearchAnalyticsService implements IAdminSearchAnalyticsService
     limit?: number,
     minImpressions?: number,
   ): Promise<LowCTRSearch[]> {
-    return adminSearchAnalyticsQueries.getLowCTRSearches(days, limit, minImpressions);
+    return searchLogs.getLowCTRSearches(days, limit, minImpressions);
   }
 
   async getLanguageBreakdown(days?: number): Promise<LanguageBreakdown[]> {
-    return adminSearchAnalyticsQueries.getLanguageBreakdown(days);
+    return searchLogs.getLanguageBreakdown(days);
   }
 }

@@ -1,6 +1,6 @@
 import { ICollectionService } from '../catalog-i-collection-service/types';
 import { Collection } from '../catalog-collection/index';
-import { collectionQueries } from '@findeg/db/queries';
+import { collectionQueries } from '../catalog-queries';
 
 export class CollectionService implements ICollectionService {
   async getAllCollections(): Promise<Collection[]> {

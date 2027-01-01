@@ -1,6 +1,7 @@
 {
   "name": "@findeg/backend",
   "version": "0.1.0",
+  "description": "LEGACY — being retired incrementally in Phases 3–5 (ADR-0022). Add new platform mechanisms to @findeg/platform and business logic to bounded context packages.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -30,6 +31,7 @@
     "@findeg/identity": "workspace:*",
     "@findeg/inventory": "workspace:*",
     "@findeg/orders": "workspace:*",
+    "@findeg/platform": "workspace:*",
     "@findeg/school-lists": "workspace:*",
     "@react-email/components": "^1.0.12",
     "bcryptjs": "^2.4.3",

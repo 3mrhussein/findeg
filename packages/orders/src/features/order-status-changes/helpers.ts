@@ -1,14 +1,14 @@
 import { eq } from 'drizzle-orm';
-import { auditLog, orders } from '@findeg/db/schema';
-import { enqueue } from '@findeg/db/queries/outbox';
-
-const loadInventory = () => import('@findeg/inventory');
+import { orders } from '@findeg/db/schema/orders';
 import {
   changeOrderStatus,
   changePaymentStatus,
   isNotifiedOrderStatus,
+  moneyFromDecimal,
   refundOrder,
 } from '@findeg/domain';
+import { getOrderPaymentStatus } from '@findeg/payments';
+import { audit, outbox } from '@findeg/platform';
 import { ORDER_STATUS_KIND, orderStatusId } from '../order-events';
 import { mapOrderRuleError, OrderNotFoundError } from '../order-errors';
 import { assertCanWriteOrders, type OrderStaffActor } from '../write-permission';
@@ -16,6 +16,8 @@ import { orderStatusUpdateSchema, paymentStatusSchema } from '../input-schemas/h
 import type { OrderStatusUpdate } from '../input-schemas';
 import { positiveId } from '../validation';
 import type { OrderContext, Orders } from '../../types';
+
+const loadInventory = () => import('@findeg/inventory');
 
 /** Staff commands that change an Order's status, refund it, or change its payment status. */
 export function createOrderStatusChanges({
@@ -35,11 +37,26 @@ export function createOrderStatusChanges({
     return db.transaction(async (tx) => {
       const order = (await tx.select().from(orders).where(eq(orders.id, id)).for('update')).at(0);
       if (!order) throw new OrderNotFoundError(id);
+      const currentPaymentStatus = await getOrderPaymentStatus(tx, {
+        orderId: order.id,
+        orderStatus: order.status,
+        orderTotalPiasters: moneyFromDecimal(order.totalAmount),
+        legacyPaymentStatus: order.paymentStatus,
+      });
+      const mappedPaymentStatus =
+        currentPaymentStatus.status === 'unpaid' ||
+        currentPaymentStatus.status === 'paid' ||
+        currentPaymentStatus.status === 'refunded'
+          ? currentPaymentStatus.status
+          : order.paymentStatus;
+      const effectiveOrder = { ...order, paymentStatus: mappedPaymentStatus };
       let progress;
       try {
-        progress = isRefund ? refundOrder(order) : changeOrderStatus(order, update.status, update);
+        progress = isRefund
+          ? refundOrder(effectiveOrder)
+          : changeOrderStatus(effectiveOrder, update.status, update);
       } catch (error) {
-        throw mapOrderRuleError(error, order, update.status);
+        throw mapOrderRuleError(error, effectiveOrder, update.status);
       }
       if (!progress.changed)
         return { changed: false, previousStatus: order.status, status: order.status };
@@ -72,12 +89,17 @@ export function createOrderStatusChanges({
         }
       }
       await tx.update(orders).set(fields).where(eq(orders.id, id));
-      if (isNotifiedOrderStatus(update.status))
-        await enqueue(tx, orderStatusId(order.orderReference, update.status), ORDER_STATUS_KIND, {
-          orderId: id,
-          status: update.status,
+      if (isNotifiedOrderStatus(update.status)) {
+        await outbox.enqueue(tx, {
+          id: orderStatusId(order.orderReference, update.status),
+          kind: ORDER_STATUS_KIND,
+          payload: {
+            orderId: id,
+            status: update.status,
+          },
         });
-      await tx.insert(auditLog).values({
+      }
+      await audit.record(tx, {
         adminUserId: actor.userId,
         entityType: 'order',
         entityId: String(id),
@@ -118,7 +140,7 @@ export function createOrderStatusChanges({
           .update(orders)
           .set({ paymentStatus: status, updatedAt: changedAt })
           .where(eq(orders.id, id));
-        await tx.insert(auditLog).values({
+        await audit.record(tx, {
           adminUserId: actor.userId,
           entityType: 'order',
           entityId: String(id),

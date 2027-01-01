@@ -1,4 +1,4 @@
-import { outboxQueries } from '@findeg/db/queries';
+import { outbox } from '@findeg/platform';
 import { createPartnerMembershipServices, type IInvitationService } from '@findeg/partners';
 import { OutboxService } from './OutboxService';
 import {
@@ -49,14 +49,14 @@ export function sweepOutbox(options?: { limit?: number }) {
 
 /** Exhausted rows (delivery gave up), newest first, for the Dashboard. */
 export function listExhaustedOutbox(limit?: number) {
-  return outboxQueries.listExhausted(limit);
+  return outbox.listExhausted(limit);
 }
 
 /** Staff retry: re-queues one exhausted row. False when it is no longer exhausted. */
 export function retryOutbox(id: string) {
-  return outboxQueries.requeueExhausted(id);
+  return outbox.requeueExhausted(id);
 }
 
 export async function countExhaustedOutbox() {
-  return (await outboxQueries.countByStatus()).exhausted;
+  return (await outbox.countByStatus()).exhausted;
 }

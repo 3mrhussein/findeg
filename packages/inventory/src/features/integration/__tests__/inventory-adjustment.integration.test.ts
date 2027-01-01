@@ -1,19 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import {
-  categories,
-  inventoryBalances,
-  products,
-  productVariants,
-  stockMovements,
-  warehouses,
-} from '@findeg/db/schema';
+import { categories, products, productVariants } from '@findeg/db/schema/catalog';
+import { inventoryBalances, stockMovements, warehouses } from '@findeg/db/schema/inventory';
 import {
   connectToTestDatabase,
   type TestDatabase,
 } from '../../../../../../configs/vitest/postgres';
-import { adjustStock } from '@findeg/db/queries';
-import { createAdminInventoryService } from '@findeg/inventory';
+import { adjustStock, createAdminInventoryService } from '@findeg/inventory';
 import type { IAuditLogService } from '@findeg/catalog';
 
 describe('Admin inventory adjustment integration on real PostgreSQL', () => {

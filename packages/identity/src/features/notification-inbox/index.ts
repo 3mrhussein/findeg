@@ -1,6 +1,5 @@
+import { notifications as notificationQueries } from '@findeg/platform';
 import type { INotificationService, Notification } from './types';
-
-import { notificationQueries } from '@findeg/db/queries';
 
 /**
  * Notification Application Service

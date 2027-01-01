@@ -15,7 +15,7 @@ import {
   deleteCategory,
   reorderCategories,
   countCategories,
-} from '@findeg/db/queries';
+} from '../catalog-queries';
 
 type CategoryTreeRow = Awaited<ReturnType<typeof getAllCategories>>[number] & {
   children?: CategoryTreeRow[];

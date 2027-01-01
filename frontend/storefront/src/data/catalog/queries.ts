@@ -30,6 +30,7 @@ import type {
   ProductDetailPageData,
   CollectionsPageData,
 } from './types';
+import { getInStockVariantIds } from '@findeg/inventory';
 import { mapBrandOptions, mapCategoryOptions } from '../helpers/mappers';
 import { mapProductsWithInventory } from './inventory';
 import { parseShopPlpQuery } from './plp-query';
@@ -134,7 +135,7 @@ export async function getSearchPageViewModel(
   cacheTag('products', 'categories', `search-${resolvedLocale}-${rawQuery}`);
   cacheLife('hours');
 
-  const searchService = createSearchService();
+  const searchService = createSearchService({ getInStockVariantIds });
   const categoryService = createCategoryService();
   const brandService = createBrandService();
   const productService = createProductService();

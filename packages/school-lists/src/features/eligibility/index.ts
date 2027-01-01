@@ -3,7 +3,7 @@ import {
   type CandidateVariant,
   type EligibilityItem as DomainEligibilityItem,
 } from '@findeg/domain';
-import { domainId } from '@findeg/db';
+import { domainId } from '../../helpers/mapping';
 
 export interface ItemSpecification {
   categoryId: number;

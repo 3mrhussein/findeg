@@ -28,6 +28,7 @@
     "@findeg/db": "workspace:*",
     "@findeg/domain": "workspace:*",
     "@findeg/domain-errors": "workspace:*",
+    "@findeg/platform": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "zod": "^4.6.7"
   }

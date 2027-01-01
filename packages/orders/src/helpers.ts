@@ -2,6 +2,7 @@ import { createOrderReads } from './features/order-reads';
 import { createOrderStatistics } from './features/order-statistics';
 import { createOrderNotes } from './features/order-notes';
 import { createOrderStatusChanges } from './features/order-status-changes';
+import { resolveOrderDatabase } from './helpers/database';
 import type { OrderDatabase, Orders, OrdersDependencies } from './types';
 
 /** Construction and injected operations never load the default connection. */
@@ -12,9 +13,7 @@ export function createOrders({
   let pendingDb: Promise<OrderDatabase> | undefined;
   const context = {
     database: () =>
-      suppliedDb
-        ? Promise.resolve(suppliedDb)
-        : (pendingDb ??= import('@findeg/db/connection').then(({ db }) => db)),
+      suppliedDb ? Promise.resolve(suppliedDb) : (pendingDb ??= resolveOrderDatabase()),
     now,
   };
   return {

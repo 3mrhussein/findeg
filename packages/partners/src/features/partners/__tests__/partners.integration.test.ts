@@ -1,16 +1,66 @@
-import { listSchoolListPartners } from '@findeg/db/queries/school-supply-lists';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { partnerAccessHistory, users } from '@findeg/db/schema';
+import { users } from '@findeg/db/schema/identity';
+import { partnerAccessHistory } from '@findeg/db/schema/partners';
 import {
   connectToTestDatabase,
   type TestDatabase,
 } from '../../../../../../configs/vitest/postgres';
 import {
   createPartnerMembershipServices,
+  type PartnerSchoolProfilePort,
+  type PartnerSchoolProfileRow,
   type PartnerServices,
   type StaffActor,
 } from '@findeg/partners';
+
+type SqlExecutor = {
+  execute: (query: ReturnType<typeof sql>) => Promise<Record<string, unknown>[]>;
+};
+
+function nullableString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+function toSchoolProfileRow(row: Record<string, unknown>): PartnerSchoolProfileRow {
+  return {
+    businessPartnerId: Number(row.business_partner_id),
+    governorate: nullableString(row.governorate),
+    area: nullableString(row.area),
+    schoolType: nullableString(row.school_type),
+    academicSystem: nullableString(row.academic_system),
+    logoUrl: nullableString(row.logo_url),
+  };
+}
+
+const testSchoolProfilePort: PartnerSchoolProfilePort = {
+  async getByPartnerId(executor, businessPartnerId) {
+    const rows = await (executor as unknown as SqlExecutor).execute(
+      sql`select business_partner_id, governorate, area, school_type, academic_system, logo_url
+          from school_lists.partner_school_profiles
+          where business_partner_id = ${businessPartnerId}`,
+    );
+    const row = rows.at(0);
+    return row ? toSchoolProfileRow(row) : undefined;
+  },
+  async upsert(executor, values) {
+    const rows = await (executor as unknown as SqlExecutor).execute(
+      sql`insert into school_lists.partner_school_profiles
+            (business_partner_id, governorate, area, school_type, academic_system, logo_url)
+          values (${values.businessPartnerId}, ${values.governorate ?? null}, ${values.area ?? null}, ${values.schoolType ?? null}, ${values.academicSystem ?? null}, ${values.logoUrl ?? null})
+          on conflict (business_partner_id) do update
+          set governorate = excluded.governorate,
+              area = excluded.area,
+              school_type = excluded.school_type,
+              academic_system = excluded.academic_system,
+              logo_url = excluded.logo_url
+          returning business_partner_id, governorate, area, school_type, academic_system, logo_url`,
+    );
+    const row = rows.at(0);
+    if (!row) throw new Error('Failed to upsert test partner school profile');
+    return toSchoolProfileRow(row);
+  },
+};
 
 describe('Business Partners (Staff operations)', () => {
   let testDb: TestDatabase;
@@ -21,7 +71,10 @@ describe('Business Partners (Staff operations)', () => {
 
   beforeAll(async () => {
     testDb = connectToTestDatabase();
-    services = createPartnerMembershipServices({ db: testDb.db });
+    services = createPartnerMembershipServices({
+      db: testDb.db,
+      schoolProfilePort: testSchoolProfilePort,
+    });
     const [user] = await testDb.db
       .insert(users)
       .values({ email: 'partners-staff@findeg.test', portalRole: 'staff' })
@@ -480,7 +533,14 @@ describe('Business Partners (Staff operations)', () => {
       expect((await historyFor(created.data.id))[0]).toMatchObject({
         after: { schoolProfile: { ...profile, logoUrl: null } },
       });
-      const options = await listSchoolListPartners(testDb.db);
+      const options = await testDb.sql<
+        { id: number; nameEn: string; nameAr: string; status: string }[]
+      >`
+        select bp.id, bp.name_en as "nameEn", bp.name_ar as "nameAr", bp.status
+        from partners.business_partners bp
+        inner join school_lists.partner_school_profiles psp on psp.business_partner_id = bp.id
+        order by bp.id asc
+      `;
       expect(options.some((p) => p.id === withoutProfile.id)).toBe(false);
       expect(options.find((p) => p.id === created.data.id)).toEqual({
         id: created.data.id,

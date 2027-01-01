@@ -5,7 +5,6 @@
     "jsx": "react-jsx",
     "paths": {
       "@findeg/backend/*": ["./src/*"],
-      "@findeg/db": ["../db/src"],
       "@findeg/db/*": ["../db/src/*"],
       "@findeg/env": ["../configs/env/src"]
     }

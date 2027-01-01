@@ -1,6 +1,5 @@
 import postgres, { type Sql } from 'postgres';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import * as schema from '../../../db/src/schema';
 import { inject } from 'vitest';
 import { connectionOptions } from './server';
 
@@ -11,7 +10,7 @@ import { connectionOptions } from './server';
 
 export interface TestDatabase {
   sql: Sql;
-  db: PostgresJsDatabase<typeof schema>;
+  db: PostgresJsDatabase;
   close(): Promise<void>;
 }
 
@@ -30,7 +29,7 @@ export function connectToTestDatabase(): TestDatabase {
   const sql = openConnection();
   return {
     sql,
-    db: drizzle(sql, { schema }),
+    db: drizzle(sql),
     close: () => sql.end({ timeout: 5 }),
   };
 }

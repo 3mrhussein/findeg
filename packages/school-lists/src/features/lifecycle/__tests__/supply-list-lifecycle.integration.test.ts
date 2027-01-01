@@ -1,20 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { eq } from 'drizzle-orm';
-import * as schema from '@findeg/db';
 import {
   attributes,
-  businessPartners,
   categories,
-  inventoryBalances,
-  partnerSchoolProfiles,
   products,
   productVariants,
+  variantAttributes,
+} from '@findeg/db/schema/catalog';
+import { inventoryBalances, warehouses } from '@findeg/db/schema/inventory';
+import { businessPartners } from '@findeg/db/schema/partners';
+import {
+  partnerSchoolProfiles,
   schoolSupplyListItems,
   schoolSupplyLists,
-  variantAttributes,
-  warehouses,
-} from '@findeg/db';
+} from '@findeg/db/schema/school-lists';
 import { type BusinessPartnerStatus as PartnerStatus } from '@findeg/domain';
 import {
   connectToTestDatabase,
@@ -29,6 +29,7 @@ import {
   type SupplyListStaffActor,
   type UpdateSupplyListDraftInput,
 } from '../../../index';
+import { createTestSchoolListPorts } from '../../factory/__tests__/helpers';
 
 const staff: SupplyListStaffActor = { kind: 'staff', userId: 1, activeRoleIds: ['system_admin'] };
 const writer: SupplyListStaffActor = {
@@ -56,7 +57,11 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
 
   beforeAll(() => {
     testDb = connectToTestDatabase();
-    service = createSchoolSupplyListService({ db: testDb.db, clock: () => now });
+    service = createSchoolSupplyListService({
+      db: testDb.db,
+      clock: () => now,
+      ...createTestSchoolListPorts(testDb.db),
+    });
   });
   afterAll(async () => testDb.close());
 
@@ -800,16 +805,20 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
     const first = await readyDraft();
     const second = await readyDraft(first.list.businessPartnerId);
     const [a, b] = await runConcurrently(
-      async (sql) =>
-        createSchoolSupplyListService({ db: drizzle(sql, { schema }) }).publish(
+      async (sql) => {
+        const db = drizzle(sql);
+        return createSchoolSupplyListService({ db, ...createTestSchoolListPorts(db) }).publish(
           staff,
           first.list.id,
-        ),
-      async (sql) =>
-        createSchoolSupplyListService({ db: drizzle(sql, { schema }) }).publish(
+        );
+      },
+      async (sql) => {
+        const db = drizzle(sql);
+        return createSchoolSupplyListService({ db, ...createTestSchoolListPorts(db) }).publish(
           staff,
           second.list.id,
-        ),
+        );
+      },
     );
     expect([a, b].filter((result) => result.success)).toHaveLength(1);
     expect([a, b].filter((result) => !result.success)).toEqual([
@@ -842,10 +851,20 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
     const first = data(await service.cloneToDraft(staff, list.id));
     const second = data(await service.cloneToDraft(staff, list.id));
     const [a, b] = await runConcurrently(
-      async (sql) =>
-        createSchoolSupplyListService({ db: drizzle(sql, { schema }) }).publish(staff, first.id),
-      async (sql) =>
-        createSchoolSupplyListService({ db: drizzle(sql, { schema }) }).publish(staff, second.id),
+      async (sql) => {
+        const db = drizzle(sql);
+        return createSchoolSupplyListService({ db, ...createTestSchoolListPorts(db) }).publish(
+          staff,
+          first.id,
+        );
+      },
+      async (sql) => {
+        const db = drizzle(sql);
+        return createSchoolSupplyListService({ db, ...createTestSchoolListPorts(db) }).publish(
+          staff,
+          second.id,
+        );
+      },
     );
     expect([a, b].filter((result) => result.success)).toHaveLength(1);
     expect([a, b].filter((result) => !result.success)).toEqual([

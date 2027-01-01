@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CODE, TYPESCRIPT } from './globs.js';
 import { naming } from './naming.js';
+import { noContextThrow } from '../../scripts/architecture/rules/no-context-throw.js';
 
 export const completeScopes = [
   'configs',
@@ -20,6 +21,7 @@ export const completeScopes = [
   'packages/orders',
   'packages/partners',
   'packages/payments',
+  'packages/platform',
   'packages/pricing',
   'packages/school-lists',
 ];
@@ -83,8 +85,11 @@ export async function standards(role, { root = process.cwd(), complete = true } 
       ? [
           {
             files: CODE,
-            plugins: { findeg: { rules: { naming } } },
-            rules: { 'findeg/naming': 'error' },
+            plugins: { findeg: { rules: { naming, 'no-context-throw': noContextThrow } } },
+            rules: {
+              'findeg/naming': 'error',
+              ...(role === 'node' ? { 'findeg/no-context-throw': 'error' } : {}),
+            },
           },
         ]
       : []),

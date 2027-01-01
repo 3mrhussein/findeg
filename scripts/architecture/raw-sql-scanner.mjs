@@ -4,11 +4,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Static raw-SQL ownership scanner (Architecture v2 Gate 4, Ticket #688).
- *
- * NOTE: Legacy `db/src/queries/**` is intentionally excluded ONLY until Phase 2b
- * (#693) migrates those queries into their owning context packages and deletes
- * `db/src/queries/`.
+ * Static raw-SQL ownership scanner (Architecture v2 Gate 4, Ticket #688 / #693).
  */
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -89,11 +85,10 @@ function listFilesRecursive(dir, results = []) {
 
 /**
  * Enumerates default scan roots:
- * `packages/*\/src/**`, `backend/src/**`, `frontend/*\/src/**`.
- * Legacy `db/src/queries/**` is excluded until Phase 2b (#693).
+ * `db/src/**`, `packages/*\/src/**`, `backend/src/**`, `frontend/*\/src/**`.
  */
 export function defaultScanFiles(root = repoRoot) {
-  const roots = [join(root, 'backend/src')];
+  const roots = [join(root, 'db/src'), join(root, 'backend/src')];
 
   for (const parent of ['packages', 'frontend']) {
     const parentDir = join(root, parent);
@@ -431,7 +426,7 @@ export function scanSourceForRawSql(sourceText, relPath) {
 }
 
 /**
- * Scans the repository source files (excluding legacy `db/src/queries/**` until Phase 2b).
+ * Scans the repository source files for raw-SQL ownership violations.
  */
 export function scanRepositoryRawSql(root = repoRoot) {
   const files = defaultScanFiles(root);

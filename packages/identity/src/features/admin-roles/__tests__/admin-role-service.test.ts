@@ -7,10 +7,10 @@ import {
   listPermissionItemsRaw,
   listRoleIdsRaw,
   updateRolePermissionsRaw,
-} from '@findeg/db/queries';
+} from '../../admin-role-queries';
 import { AdminRoleService } from '../helpers';
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../admin-role-queries', () => ({
   createRoleRaw: vi.fn(),
   deleteRoleRaw: vi.fn(),
   getAdminRolesSnapshotRaw: vi.fn(),
