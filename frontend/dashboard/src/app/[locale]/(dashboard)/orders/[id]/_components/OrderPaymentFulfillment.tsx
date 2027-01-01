@@ -33,20 +33,28 @@ interface StockShortfall {
   available: number;
 }
 
+type OrdersDetailTranslator = ReturnType<typeof useTranslations<'Administration.OrdersDetail'>>;
+
 function formatShortfalls(
+  t: OrdersDetailTranslator,
   shortfalls: readonly StockShortfall[],
   items: import('@findeg/orders').Order['items'] | undefined,
 ): string {
   return shortfalls
     .map((s) => {
       const label = items?.find((item) => item.variantId === s.variantId)?.productNameSnapshot;
-      const name = label || `Variant #${s.variantId}`;
-      return `${name}: requested ${s.requested}, available ${s.available}`;
+      const name = label || t('VariantFallback', { variantId: s.variantId });
+      return t('ShortfallDetailItem', {
+        name,
+        requested: s.requested,
+        available: s.available,
+      });
     })
     .join('; ');
 }
 
 function formatConfirmError(
+  t: OrdersDetailTranslator,
   error: { code: string; details?: Record<string, unknown> },
   items: import('@findeg/orders').Order['items'] | undefined,
 ): { message: string; shortfalls: StockShortfall[] } {
@@ -55,17 +63,17 @@ function formatConfirmError(
     error.code === 'AUTH_UNAUTHENTICATED' ||
     error.code === 'ORDERS_NOT_AUTHORIZED'
   ) {
-    return { message: 'Not authorized to change orders', shortfalls: [] };
+    return { message: t('NotAuthorizedToChangeOrders'), shortfalls: [] };
   }
   if (error.code === 'ORDERS_INVALID_STATUS_TRANSITION') {
     const from = String(error.details?.from ?? '');
     const to = String(error.details?.to ?? '');
-    return { message: `An Order cannot move from ${from} to ${to}`, shortfalls: [] };
+    return { message: t('InvalidStatusTransition', { from, to }), shortfalls: [] };
   }
   if (error.code === 'INVENTORY_INSUFFICIENT_STOCK' && Array.isArray(error.details?.shortfalls)) {
     const shortfalls = error.details.shortfalls as StockShortfall[];
     return {
-      message: `Insufficient stock: ${formatShortfalls(shortfalls, items)}`,
+      message: t('InsufficientStockDetail', { summary: formatShortfalls(t, shortfalls, items) }),
       shortfalls,
     };
   }
@@ -141,7 +149,7 @@ export function OrderPaymentFulfillment({ order }: OrderPaymentFulfillmentProps)
       runUpdate(async () => {
         const result = await confirmOrderAction({ orderId: Number(order.id) });
         if (!result.ok) {
-          const formatted = formatConfirmError(result.error, order.items);
+          const formatted = formatConfirmError(t, result.error, order.items);
           return {
             success: false,
             error: formatted.message,
@@ -186,7 +194,7 @@ export function OrderPaymentFulfillment({ order }: OrderPaymentFulfillmentProps)
         trackingNumber: trimmed,
       });
       if (!result.ok) {
-        return { success: false, error: formatConfirmError(result.error, order.items).message };
+        return { success: false, error: formatConfirmError(t, result.error, order.items).message };
       }
       return { success: true };
     }, t('TrackingUpdated'));
@@ -278,15 +286,20 @@ export function OrderPaymentFulfillment({ order }: OrderPaymentFulfillmentProps)
               data-testid="order-confirm-shortfalls"
               className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive space-y-1"
             >
-              <p className="font-semibold">Insufficient stock to confirm this order</p>
+              <p className="font-semibold">{t('InsufficientStockTitle')}</p>
               <ul className="list-disc pl-4 space-y-0.5">
                 {confirmShortfalls.map((shortfall) => {
                   const name =
                     order.items?.find((item) => item.variantId === shortfall.variantId)
-                      ?.productNameSnapshot || `Variant #${shortfall.variantId}`;
+                      ?.productNameSnapshot ||
+                    t('VariantFallback', { variantId: shortfall.variantId });
                   return (
                     <li key={shortfall.variantId}>
-                      {name}: requested {shortfall.requested}, available {shortfall.available}
+                      {t('ShortfallDetailItem', {
+                        name,
+                        requested: shortfall.requested,
+                        available: shortfall.available,
+                      })}
                     </li>
                   );
                 })}

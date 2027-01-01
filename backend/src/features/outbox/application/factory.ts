@@ -50,11 +50,6 @@ export function createOutbox(options: OutboxOptions = {}): OutboxService {
   return new OutboxService(createOutboxHandlers(options));
 }
 
-/** Drain, purge and report; retained until worker-only callers fully replace legacy tests. */
-export function sweepOutbox(options?: { limit?: number }) {
-  return createOutbox().sweep(options);
-}
-
 /** Exhausted rows (delivery gave up), newest first, for the Dashboard. */
 export function listExhaustedOutbox(limit?: number) {
   return outbox.listExhausted(limit);

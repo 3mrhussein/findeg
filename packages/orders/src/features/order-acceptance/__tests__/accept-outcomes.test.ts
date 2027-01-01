@@ -17,6 +17,7 @@ const storage = vi.hoisted(() => ({
   catalog: vi.fn<() => unknown[]>(),
   available: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   enqueue: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  auditRecord: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 
 const catalogSelect = () => ({
@@ -107,6 +108,10 @@ vi.mock('../../order-queries', () => ({
 
 vi.mock('@findeg/inventory', () => ({
   getAvailableQuantitiesByVariantIds: (...args: unknown[]) => storage.available(...args),
+}));
+
+vi.mock('@findeg/platform', () => ({
+  audit: { record: (...args: unknown[]) => storage.auditRecord(...args) },
 }));
 
 import { CheckoutService } from '../helpers';
@@ -229,7 +234,7 @@ describe('acceptance outcomes', () => {
       confirmation: quote.data.confirmation,
       quoteToken: quote.data.quoteToken,
     };
-    const receipt = { order: { id: 9 }, message: 'Order created successfully' };
+    const receipt = { order: { id: 9 }, message: 'Order received' };
     storage.transaction.mockRejectedValueOnce(new Error('conflict'));
     storage.scopeConflict.value = true;
     storage.find
@@ -262,6 +267,7 @@ describe('acceptance outcomes', () => {
       );
     storage.record.mockResolvedValue(undefined);
     storage.enqueue.mockResolvedValue(undefined);
+    storage.auditRecord.mockResolvedValue(undefined);
     const quote = await service().validate({ source: 'cart', lines: input.lines });
     if (!quote.success) throw new Error('quote failed');
     const result = await service().accept(
@@ -272,7 +278,11 @@ describe('acceptance outcomes', () => {
       },
       { idempotencyKey: 'collision' },
     );
-    expect(result).toMatchObject({ success: true, status: 201 });
+    expect(result).toMatchObject({
+      success: true,
+      status: 201,
+      data: { message: 'Order received' },
+    });
     if (!result.success) throw new Error('accept failed');
     expect(storage.create).toHaveBeenCalledTimes(2);
     expect(storage.enqueue).toHaveBeenCalledWith(
@@ -284,6 +294,25 @@ describe('acceptance outcomes', () => {
         amountDue: result.data.order.totalAmount,
         method: 'cod',
       },
+    );
+    expect(storage.auditRecord).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        adminUserId: null,
+        entityType: 'order',
+        entityId: '2',
+        action: 'order_accepted',
+        newValues: {
+          orderId: 2,
+          reference: 'FE-NEW',
+          itemCount: 1,
+          totalAmount: result.data.order.totalAmount,
+          method: 'cod',
+        },
+      }),
+    );
+    expect(JSON.stringify(storage.auditRecord.mock.calls[0]?.[1])).not.toMatch(
+      /guest@example\.com|Customer Name|01012345678|Nasr City|Street/,
     );
   });
 });

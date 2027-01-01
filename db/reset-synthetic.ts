@@ -196,7 +196,7 @@ function resolveCliDatabaseUrl(): string {
 
 async function main(): Promise<void> {
   const databaseUrl = resolveCliDatabaseUrl();
-  const appEnv = process.env.APP_ENV ?? 'local';
+  const appEnv = process.env.APP_ENV;
   const result = await resetSyntheticDatabase({
     databaseUrl,
     appEnv,

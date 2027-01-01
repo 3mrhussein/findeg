@@ -7,8 +7,19 @@ function writeLog(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function safeErrorMetadata(error: unknown): {
+  errorName: string;
+  errorCode?: string | number;
+} {
+  const errorName = error instanceof Error ? error.name : 'UnknownError';
+  if (typeof error === 'object' && error !== null) {
+    const candidate = error as { code?: unknown; cause?: { code?: unknown } };
+    const code = candidate.code ?? candidate.cause?.code;
+    if (typeof code === 'string' || typeof code === 'number') {
+      return { errorName, errorCode: code };
+    }
+  }
+  return { errorName };
 }
 
 async function main(): Promise<void> {
@@ -39,7 +50,7 @@ async function main(): Promise<void> {
           JSON.stringify({
             event: 'worker.shutdown_error',
             workerId,
-            error: errorMessage(error),
+            ...safeErrorMetadata(error),
           }),
         );
         process.exit(1);
@@ -51,7 +62,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  writeLog(JSON.stringify({ event: 'worker.fatal', error: errorMessage(error) }));
+  writeLog(JSON.stringify({ event: 'worker.fatal', ...safeErrorMetadata(error) }));
   void connection.end({ timeout: 2 }).finally(() => {
     process.exit(1);
   });

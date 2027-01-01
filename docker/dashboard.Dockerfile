@@ -22,7 +22,6 @@ ARG NEXT_PUBLIC_APP_URL
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_DEPLOYMENT_ID
 ARG GIT_SHA
-ARG NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
 ARG SERVER_ACTIONS_ALLOWED_ORIGINS
 
 ENV DATABASE_URL="$DATABASE_URL" \
@@ -30,12 +29,15 @@ ENV DATABASE_URL="$DATABASE_URL" \
     NEXT_PUBLIC_SITE_URL="$NEXT_PUBLIC_SITE_URL" \
     NEXT_DEPLOYMENT_ID="$NEXT_DEPLOYMENT_ID" \
     GIT_SHA="$GIT_SHA" \
-    NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$NEXT_SERVER_ACTIONS_ENCRYPTION_KEY" \
     SERVER_ACTIONS_ALLOWED_ORIGINS="$SERVER_ACTIONS_ALLOWED_ORIGINS" \
     NEXT_TELEMETRY_DISABLED="1" \
     NODE_ENV="production"
 
-RUN mkdir -p /app/frontend/dashboard/public \
+RUN --mount=type=secret,id=next_server_actions_key,required=false \
+  mkdir -p /app/frontend/dashboard/public \
+  && if [ -s /run/secrets/next_server_actions_key ]; then \
+       export NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(cat /run/secrets/next_server_actions_key)"; \
+     fi \
   && pnpm --filter @findeg/dashboard build
 
 FROM node:24-alpine AS runner

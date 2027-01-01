@@ -107,6 +107,24 @@ export async function getById(
 }
 
 /**
+ * Batch-fetches order references by ID in one query without hydrating items or customer identity.
+ */
+export async function getReferencesByIds(
+  ids: readonly number[],
+  executor?: OrderReadExecutor,
+): Promise<Map<number, string>> {
+  const uniqueIds = [...new Set(ids)];
+  if (uniqueIds.length === 0) return new Map();
+
+  const exec = await resolveOrderExecutor(executor);
+  const rows = await exec
+    .select({ id: orders.id, orderReference: orders.orderReference })
+    .from(orders)
+    .where(inArray(orders.id, uniqueIds));
+  return new Map(rows.map((row) => [row.id, row.orderReference]));
+}
+
+/**
  * Fetches all orders for a user with batch-loaded items.
  */
 export async function getByUserId(

@@ -343,6 +343,10 @@ describe('transitionOrderStatus on real Postgres', () => {
         oldValues: expect.objectContaining({ status: 'pending' }),
         newValues: expect.objectContaining({ status: 'confirmed' }),
       }),
+      expect.objectContaining({
+        action: 'order_accepted',
+        adminId: undefined,
+      }),
     ]);
   });
 

@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionPayload } from '@findeg/identity';
 
-const { getSession, orders, updateTag } = vi.hoisted(() => ({
+const { getSession, orders, orderQueries, updateTag } = vi.hoisted(() => ({
   getSession: vi.fn(),
   updateTag: vi.fn(),
+  orderQueries: {
+    getReferencesByIds: vi.fn(),
+  },
   orders: {
     get: vi.fn(),
     changeStatus: vi.fn(),
@@ -19,6 +22,7 @@ vi.mock('next/cache', () => ({ updateTag }));
 vi.mock('@findeg/orders', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@findeg/orders')>()),
   createOrders: () => orders,
+  orderQueries,
 }));
 
 import {
@@ -179,10 +183,13 @@ describe('Dashboard order server actions', () => {
     expect(updateTag.mock.calls).toEqual([['orders'], ['dashboard']]);
   });
 
-  it('reports per-order successes and shortfall failures from bulkConfirmOrdersAction', async () => {
+  it('reports per-order successes and shortfall failures from bulkConfirmOrdersAction using batch reference lookup', async () => {
     getSession.mockResolvedValue(staffSession(['admin.orders.write']));
-    orders.get.mockImplementation((id: number) =>
-      Promise.resolve({ id, orderReference: `FE-00000${id}` }),
+    orderQueries.getReferencesByIds.mockResolvedValueOnce(
+      new Map([
+        [1, 'FE-000001'],
+        [2, 'FE-000002'],
+      ]),
     );
     orders.confirmOrder
       .mockResolvedValueOnce({
@@ -199,6 +206,9 @@ describe('Dashboard order server actions', () => {
 
     const result = await bulkConfirmOrdersAction({ orderIds: [1, 2] });
 
+    expect(orderQueries.getReferencesByIds).toHaveBeenCalledTimes(1);
+    expect(orderQueries.getReferencesByIds).toHaveBeenCalledWith([1, 2]);
+    expect(orders.get).not.toHaveBeenCalled();
     expect(orders.confirmOrder).toHaveBeenCalledTimes(2);
     expect(result).toEqual({
       ok: true,
@@ -219,6 +229,27 @@ describe('Dashboard order server actions', () => {
         ],
       },
     });
+    expect(updateTag.mock.calls).toEqual([['orders'], ['dashboard']]);
+  });
+
+  it('propagates unexpected rejections from bulkConfirmOrdersAction after invalidating cache tags', async () => {
+    getSession.mockResolvedValue(staffSession(['admin.orders.write']));
+    orderQueries.getReferencesByIds.mockResolvedValueOnce(
+      new Map([
+        [1, 'FE-000001'],
+        [2, 'FE-000002'],
+      ]),
+    );
+    orders.confirmOrder
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { changed: true, previousStatus: 'pending', status: 'confirmed' },
+      })
+      .mockRejectedValueOnce(new Error('postgres connection reset'));
+
+    await expect(bulkConfirmOrdersAction({ orderIds: [1, 2] })).rejects.toThrow(
+      'postgres connection reset',
+    );
     expect(updateTag.mock.calls).toEqual([['orders'], ['dashboard']]);
   });
 

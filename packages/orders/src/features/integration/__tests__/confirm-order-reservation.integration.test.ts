@@ -394,12 +394,22 @@ describe('Confirm order reservation, acceptance DB-diff, and concurrency on real
         .from(stockMovements)
         .where(eq(stockMovements.referenceId, String(loser.id))),
     ).toHaveLength(0);
-    expect(
-      await testDb.db
-        .select()
-        .from(auditLog)
-        .where(eq(auditLog.entityId, String(loser.id))),
-    ).toHaveLength(0);
+    const loserAudits = await testDb.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.entityId, String(loser.id)));
+    expect(loserAudits.filter((entry) => entry.action !== 'order_accepted')).toHaveLength(0);
+    expect(loserAudits).toEqual([
+      expect.objectContaining({
+        action: 'order_accepted',
+        adminUserId: null,
+        entityType: 'order',
+        entityId: String(loser.id),
+      }),
+    ]);
+    expect(JSON.stringify(loserAudits[0]?.newValues)).not.toMatch(
+      /cor-cart-|Ahmed Hassan|01012345678|Nasr City|Abbas El Akkad/,
+    );
     expect(
       await testDb.db
         .select()

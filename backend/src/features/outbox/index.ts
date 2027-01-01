@@ -3,7 +3,6 @@ export { requireGuestAccessSecret } from './infrastructure/guest-access-secret';
 export {
   createOutbox,
   createOutboxHandlers,
-  sweepOutbox,
   listExhaustedOutbox,
   countExhaustedOutbox,
   retryOutbox,

@@ -28,6 +28,7 @@ const storage = vi.hoisted(() => ({
       ) => Promise<unknown>
     >(),
   enqueue: vi.fn(),
+  auditRecord: vi.fn(),
 }));
 
 vi.mock('@findeg/catalog', () => ({
@@ -108,6 +109,10 @@ vi.mock('../../order-queries', () => ({
 
 vi.mock('@findeg/inventory', () => ({
   getAvailableQuantitiesByVariantIds: storage.available,
+}));
+
+vi.mock('@findeg/platform', () => ({
+  audit: { record: storage.auditRecord },
 }));
 
 import { db } from '@findeg/db/connection';
@@ -246,6 +251,25 @@ describe('Checkout acceptance checks unlocked availability without reserving sto
     expect(await service.accept(input, context)).toEqual(accepted);
     expect(storage.create).toHaveBeenCalledTimes(1);
     expect(storage.enqueue).toHaveBeenCalledTimes(1);
+    expect(storage.auditRecord).toHaveBeenCalledTimes(1);
+    if (!accepted.success) throw new Error('Expected accept success');
+    expect(storage.auditRecord).toHaveBeenCalledWith(db, {
+      adminUserId: null,
+      entityType: 'order',
+      entityId: '1',
+      action: 'order_accepted',
+      newValues: {
+        orderId: 1,
+        reference: accepted.data.order.orderReference,
+        itemCount: 3,
+        totalAmount: '50.30',
+        method: 'cod',
+      },
+      createdAt: new Date('2026-10-14T10:00:00.000Z'),
+    });
+    expect(JSON.stringify(storage.auditRecord.mock.calls[0]?.[1])).not.toMatch(
+      /guest@example\.com|Customer Name|01012345678|Nasr City|Street/i,
+    );
   });
 
   it('returns the new domain Quote on changed terms before creating or checking stock', async () => {
@@ -317,6 +341,7 @@ describe('Checkout acceptance checks unlocked availability without reserving sto
     });
     expect(storage.create).not.toHaveBeenCalled();
     expect(storage.enqueue).not.toHaveBeenCalled();
+    expect(storage.auditRecord).not.toHaveBeenCalled();
     expect(storage.record).not.toHaveBeenCalled();
   });
 

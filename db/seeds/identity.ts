@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   authAccounts,
   guestPrincipals,
@@ -40,6 +41,7 @@ import {
 interface SeedUser {
   id: number;
   email: string;
+  portalRole?: string;
   password?: string;
   [key: string]: unknown;
 }
@@ -49,38 +51,55 @@ export interface SeedIdentityOptions {
   readonly stagingSeedStaffPassword?: string;
 }
 
+function assertNonEmptyStagingStaffPassword(
+  appEnv: string,
+  stagingSeedStaffPassword: string | undefined,
+): string {
+  if (!stagingSeedStaffPassword || stagingSeedStaffPassword.trim() === '') {
+    throw new Error(
+      `STAGING_SEED_STAFF_PASSWORD is required when APP_ENV is ${appEnv} (no default fallback).`,
+    );
+  }
+  return stagingSeedStaffPassword;
+}
+
+function assertAllowedSeedAppEnv(appEnv: string | undefined): 'local' | 'staging' | 'production' {
+  if (appEnv !== 'local' && appEnv !== 'staging' && appEnv !== 'production') {
+    throw new Error(
+      `Refusing to seed identity passwords: APP_ENV must be "local", "staging", or "production" (got "${appEnv ?? ''}").`,
+    );
+  }
+  return appEnv;
+}
+
 /**
  * Resolves the password assigned to a seeded user account.
- * When `appEnv === 'staging'`, requires a non-empty `STAGING_SEED_STAFF_PASSWORD`
- * with zero fallback to `'password123'` or fixture values.
+ * Dev defaults (`user.password || 'password123'`) are permitted ONLY when `appEnv === 'local'`.
+ * On `staging` and `production`, staff accounts require `STAGING_SEED_STAFF_PASSWORD` with no
+ * fallback, while customer accounts receive random non-guessable passwords so the staff secret
+ * is never shared with customers.
  */
 export function resolveSeedPassword(
   user: SeedUser,
   appEnv: string | undefined = process.env.APP_ENV,
   stagingSeedStaffPassword: string | undefined = process.env.STAGING_SEED_STAFF_PASSWORD,
 ): string {
-  if (appEnv === 'staging') {
-    if (!stagingSeedStaffPassword || stagingSeedStaffPassword.trim() === '') {
-      throw new Error(
-        'STAGING_SEED_STAFF_PASSWORD is required when APP_ENV is staging (no default fallback).',
-      );
-    }
-    return stagingSeedStaffPassword;
+  const resolvedEnv = assertAllowedSeedAppEnv(appEnv);
+  if (resolvedEnv === 'local') {
+    return user.password || 'password123';
   }
-  return user.password || 'password123';
+  if (user.portalRole === 'staff') {
+    return assertNonEmptyStagingStaffPassword(resolvedEnv, stagingSeedStaffPassword);
+  }
+  return randomBytes(24).toString('base64url');
 }
 
 export async function seedIdentity(db: Db, options: SeedIdentityOptions = {}) {
-  const appEnv = options.appEnv ?? process.env.APP_ENV;
+  const resolvedEnv = assertAllowedSeedAppEnv(options.appEnv ?? process.env.APP_ENV);
   const stagingSeedStaffPassword =
     options.stagingSeedStaffPassword ?? process.env.STAGING_SEED_STAFF_PASSWORD;
-  if (
-    appEnv === 'staging' &&
-    (!stagingSeedStaffPassword || stagingSeedStaffPassword.trim() === '')
-  ) {
-    throw new Error(
-      'STAGING_SEED_STAFF_PASSWORD is required when APP_ENV is staging (no default fallback).',
-    );
+  if (resolvedEnv !== 'local') {
+    assertNonEmptyStagingStaffPassword(resolvedEnv, stagingSeedStaffPassword);
   }
   console.log('🌱 Seeding Identity Domain...');
 
@@ -135,7 +154,7 @@ export async function seedIdentity(db: Db, options: SeedIdentityOptions = {}) {
         .values(prepareSeedData(users, [user])[0])
         .returning();
 
-      const password = resolveSeedPassword(user, appEnv, stagingSeedStaffPassword);
+      const password = resolveSeedPassword(user, resolvedEnv, stagingSeedStaffPassword);
       const passwordHash = await hashPassword(password);
 
       await db.insert(passwordCredentials).values({

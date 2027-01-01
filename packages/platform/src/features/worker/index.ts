@@ -73,6 +73,21 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function safeErrorMetadata(error: unknown): {
+  errorName: string;
+  errorCode?: string | number;
+} {
+  const errorName = error instanceof Error ? error.name : 'UnknownError';
+  if (typeof error === 'object' && error !== null) {
+    const candidate = error as { code?: unknown; cause?: { code?: unknown } };
+    const code = candidate.code ?? candidate.cause?.code;
+    if (typeof code === 'string' || typeof code === 'number') {
+      return { errorName, errorCode: code };
+    }
+  }
+  return { errorName };
+}
+
 function defaultWriteLog(line: string): void {
   process.stdout.write(`${line}\n`);
 }
@@ -276,7 +291,7 @@ export async function startWorker(options: StartWorkerOptions): Promise<RunningW
             JSON.stringify({
               event: 'worker.tick_error',
               workerId,
-              error: errorMessage(error),
+              ...safeErrorMetadata(error),
             }),
           );
         }

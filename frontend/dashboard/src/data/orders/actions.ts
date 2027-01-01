@@ -9,7 +9,12 @@
 import { updateTag } from 'next/cache';
 import { err, ok } from '@findeg/domain-errors';
 import { PERMISSION_CODES } from '@findeg/identity';
-import { createOrders, OrderStatusUpdateSchema, type OrderStaffActor } from '@findeg/orders';
+import {
+  createOrders,
+  orderQueries,
+  OrderStatusUpdateSchema,
+  type OrderStaffActor,
+} from '@findeg/orders';
 import type { OrderStatusUpdate } from '@findeg/orders/types';
 import type { OrderStatus, PaymentStatus } from '@findeg/domain/types';
 import { z } from 'zod';
@@ -78,7 +83,8 @@ export const confirmOrderAction = defineAction({
 
 /**
  * Confirms multiple Orders by calling `orders.confirmOrder` once per Order and reporting
- * per-order success or failure (including `INVENTORY_INSUFFICIENT_STOCK` shortfalls).
+ * per-order success or typed domain failure (including `INVENTORY_INSUFFICIENT_STOCK` shortfalls).
+ * Unexpected rejected promises propagate after cache invalidation (ADR-0023).
  */
 export const bulkConfirmOrdersAction = defineAction({
   realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_ORDERS_WRITE },
@@ -86,30 +92,24 @@ export const bulkConfirmOrdersAction = defineAction({
   handler: async ({ input, actor }) => {
     const orders = createOrders();
     const staffActor = toOrderStaffActor(actor);
-    const orderRecords = await Promise.all(input.orderIds.map((id) => orders.get(id)));
-    const refMap = new Map(
-      orderRecords.map((order, idx) => [
-        input.orderIds[idx],
-        order?.orderReference ?? `#${input.orderIds[idx]}`,
-      ]),
-    );
+    const refMap = await orderQueries.getReferencesByIds(input.orderIds);
 
     const settled = await Promise.allSettled(
       input.orderIds.map((orderId) => orders.confirmOrder(staffActor, orderId)),
     );
+    updateTag('orders');
+    updateTag('dashboard');
+
+    const firstRejected = settled.find((entry) => entry.status === 'rejected');
+    if (firstRejected?.status === 'rejected') {
+      throw firstRejected.reason;
+    }
+
     const results: BulkConfirmOrderItemResult[] = settled.map((entry, idx) => {
       const orderId = input.orderIds[idx]!;
       const orderReference = refMap.get(orderId) ?? `#${orderId}`;
-      if (entry.status === 'rejected') {
-        return {
-          orderId,
-          orderReference,
-          ok: false,
-          error: {
-            code: 'ORDERS_CONFIRM_FAILED',
-            details: { message: getErrorMessage(entry.reason) },
-          },
-        };
+      if (entry.status !== 'fulfilled') {
+        throw new Error('Unexpected rejected entry after rejection guard');
       }
       if (!entry.value.ok) {
         return {
@@ -130,8 +130,6 @@ export const bulkConfirmOrdersAction = defineAction({
       };
     });
 
-    updateTag('orders');
-    updateTag('dashboard');
     const succeededCount = results.filter((entry) => entry.ok).length;
     const failedCount = results.length - succeededCount;
     return ok({ succeededCount, failedCount, results });

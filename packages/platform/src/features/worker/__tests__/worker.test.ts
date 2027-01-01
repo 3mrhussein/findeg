@@ -254,9 +254,12 @@ describe('startWorker', () => {
     });
   });
 
-  it('logs tick errors via writeLog when onError is not provided and rejects invalid pollIntervalMs', async () => {
+  it('redacts raw error.message in worker.tick_error logs and includes errorName and optional SQL code', async () => {
     const logs: string[] = [];
-    mocks.claimPendingOutbox.mockRejectedValueOnce('string-failure');
+    const sensitive = Object.assign(new Error('insert failed for email secret@example.com'), {
+      code: '23505',
+    });
+    mocks.claimPendingOutbox.mockRejectedValueOnce(sensitive);
 
     const worker = await startWorker({
       db,
@@ -270,8 +273,16 @@ describe('startWorker', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     await worker.stop();
 
-    const parsed = logs.map((line) => JSON.parse(line) as Record<string, unknown>);
-    expect(parsed.some((entry) => entry.event === 'worker.tick_error')).toBe(true);
+    const tickError = logs
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .find((entry) => entry.event === 'worker.tick_error');
+    expect(tickError).toEqual({
+      event: 'worker.tick_error',
+      workerId: 'worker-default-err',
+      errorName: 'Error',
+      errorCode: '23505',
+    });
+    expect(logs.join('\n')).not.toContain('secret@example.com');
 
     await expect(
       startWorker({
@@ -281,5 +292,32 @@ describe('startWorker', () => {
         timerHandlers: {},
       }),
     ).rejects.toThrow(/pollIntervalMs/);
+  });
+
+  it('logs UnknownError for non-Error thrown values in worker.tick_error', async () => {
+    const logs: string[] = [];
+    mocks.claimPendingOutbox.mockRejectedValueOnce('sensitive-raw-string');
+
+    const worker = await startWorker({
+      db,
+      workerId: 'worker-unknown-err',
+      pollIntervalMs: 500,
+      outboxHandlers: {},
+      timerHandlers: {},
+      writeLog: (line) => logs.push(line),
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await worker.stop();
+
+    const tickError = logs
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .find((entry) => entry.event === 'worker.tick_error');
+    expect(tickError).toEqual({
+      event: 'worker.tick_error',
+      workerId: 'worker-unknown-err',
+      errorName: 'UnknownError',
+    });
+    expect(logs.join('\n')).not.toContain('sensitive-raw-string');
   });
 });

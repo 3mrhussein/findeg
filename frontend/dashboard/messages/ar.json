@@ -958,7 +958,16 @@
       "ShippedCancelHint": "لا تلغِ الطلب المشحون إلا بعد عودة الشحنة إلى المخزن؛ الإلغاء يعيد الوحدات إلى المخزون المتاح.",
       "FulfillmentTracking": "تتبع الشحنة",
       "TrackingPlaceholder": "رقم الشحنة / التتبع",
-      "Update": "تحديث"
+      "Update": "تحديث",
+      "ActionFailed": "فشل",
+      "NotAuthorizedToChangeOrders": "غير مصرح بتغيير الطلبات",
+      "InvalidStatusTransition": "لا يمكن نقل الطلب من {from} إلى {to}",
+      "InsufficientStockTitle": "المخزون غير كافٍ لتأكيد هذا الطلب",
+      "InsufficientStockSummary": "المخزون غير كافٍ ({summary})",
+      "InsufficientStockDetail": "المخزون غير كافٍ: {summary}",
+      "ShortfallBulkItem": "المتغير #{variantId}: المطلوب {requested}، المتاح {available}",
+      "ShortfallDetailItem": "{name}: المطلوب {requested}، المتاح {available}",
+      "VariantFallback": "المتغير #{variantId}"
     }
   }
 }

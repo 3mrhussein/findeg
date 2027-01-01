@@ -25,5 +25,5 @@ ENV NODE_ENV="production"
 USER worker
 
 # Release reset runs this image with:
-#   pnpm --filter @findeg/db db:reset-synthetic
+#   APP_ENV=staging pnpm --filter @findeg/db db:reset-synthetic
 CMD ["pnpm", "--filter", "@findeg/backend", "worker:start"]

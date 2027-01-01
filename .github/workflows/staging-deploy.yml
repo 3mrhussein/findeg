@@ -93,6 +93,18 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Warn when staging build URLs fall back to localhost
+        env:
+          STAGING_STOREFRONT_URL: ${{ vars.STAGING_STOREFRONT_URL || secrets.STAGING_STOREFRONT_URL }}
+          STAGING_DASHBOARD_URL: ${{ vars.STAGING_DASHBOARD_URL || secrets.STAGING_DASHBOARD_URL }}
+        run: |
+          if [ -z "$STAGING_STOREFRONT_URL" ]; then
+            echo "::warning::STAGING_STOREFRONT_URL is not configured yet (tracked in #704); falling back to http://localhost:3000 for storefront image build."
+          fi
+          if [ -z "$STAGING_DASHBOARD_URL" ]; then
+            echo "::warning::STAGING_DASHBOARD_URL is not configured yet (tracked in #704); falling back to http://localhost:3001 for dashboard image build."
+          fi
+
       - name: Build and push storefront image
         id: push-storefront
         uses: docker/build-push-action@v6
@@ -105,12 +117,12 @@ jobs:
           tags: ${{ env.IMAGE_PREFIX }}-storefront:${{ steps.meta.outputs.commit_sha }}
           build-args: |
             DATABASE_URL=postgresql://ci:ci@127.0.0.1:5432/findeg_staging_build
-            NEXT_PUBLIC_APP_URL=http://localhost:3000
-            NEXT_PUBLIC_SITE_URL=http://localhost:3000
+            NEXT_PUBLIC_APP_URL=${{ vars.STAGING_STOREFRONT_URL || secrets.STAGING_STOREFRONT_URL || 'http://localhost:3000' }}
+            NEXT_PUBLIC_SITE_URL=${{ vars.STAGING_STOREFRONT_URL || secrets.STAGING_STOREFRONT_URL || 'http://localhost:3000' }}
             NEXT_DEPLOYMENT_ID=${{ steps.meta.outputs.commit_sha }}
             GIT_SHA=${{ steps.meta.outputs.commit_sha }}
-            NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
             SERVER_ACTIONS_ALLOWED_ORIGINS=${{ secrets.SERVER_ACTIONS_ALLOWED_ORIGINS }}
+          secrets: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY != '' && format('next_server_actions_key={0}', secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY) || '' }}
 
       - name: Build and push dashboard image
         id: push-dashboard
@@ -124,12 +136,12 @@ jobs:
           tags: ${{ env.IMAGE_PREFIX }}-dashboard:${{ steps.meta.outputs.commit_sha }}
           build-args: |
             DATABASE_URL=postgresql://ci:ci@127.0.0.1:5432/findeg_staging_build
-            NEXT_PUBLIC_APP_URL=http://localhost:3001
-            NEXT_PUBLIC_SITE_URL=http://localhost:3000
+            NEXT_PUBLIC_APP_URL=${{ vars.STAGING_DASHBOARD_URL || secrets.STAGING_DASHBOARD_URL || 'http://localhost:3001' }}
+            NEXT_PUBLIC_SITE_URL=${{ vars.STAGING_STOREFRONT_URL || secrets.STAGING_STOREFRONT_URL || 'http://localhost:3000' }}
             NEXT_DEPLOYMENT_ID=${{ steps.meta.outputs.commit_sha }}
             GIT_SHA=${{ steps.meta.outputs.commit_sha }}
-            NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
             SERVER_ACTIONS_ALLOWED_ORIGINS=${{ secrets.SERVER_ACTIONS_ALLOWED_ORIGINS }}
+          secrets: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY != '' && format('next_server_actions_key={0}', secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY) || '' }}
 
       - name: Build and push worker image
         id: push-worker

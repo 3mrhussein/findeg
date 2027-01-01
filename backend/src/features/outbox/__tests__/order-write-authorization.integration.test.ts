@@ -247,8 +247,11 @@ describe('Staff authorization for Dashboard order writes', () => {
 
     await ordersApi.confirmOrder(writer, orderId);
 
-    expect((await ordersApi.detail(orderId))!.activity).toEqual([
-      expect.objectContaining({ action: 'update_status', adminId: writer.userId }),
-    ]);
+    expect((await ordersApi.detail(orderId))!.activity).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'update_status', adminId: writer.userId }),
+        expect.objectContaining({ action: 'order_accepted', adminId: undefined }),
+      ]),
+    );
   });
 });

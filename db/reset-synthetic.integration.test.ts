@@ -57,9 +57,13 @@ async function listUserTables(client: ReturnType<typeof postgres>): Promise<stri
 }
 
 describe('resetSyntheticDatabase (Postgres 16)', () => {
-  it('refuses APP_ENV=production and unknown values without dropping tables', async () => {
+  it('refuses unset APP_ENV, APP_ENV=production, and unknown values without dropping tables', async () => {
     await withEmptyTempDatabase(async ({ databaseUrl, client }) => {
       await client.unsafe('create table public.keep_me (id int primary key)');
+
+      await expect(resetSyntheticDatabase({ databaseUrl, appEnv: undefined })).rejects.toThrow(
+        /local.*staging/i,
+      );
 
       await expect(resetSyntheticDatabase({ databaseUrl, appEnv: 'production' })).rejects.toThrow(
         /local.*staging/i,

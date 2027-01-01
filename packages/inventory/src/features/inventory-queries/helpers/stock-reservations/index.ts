@@ -132,6 +132,16 @@ export async function reserve(
   const wanted = aggregate(lines);
   if (wanted.length === 0) return ok([]);
 
+  const existing = await tx
+    .select({ id: stockReservations.id })
+    .from(stockReservations)
+    .where(eq(stockReservations.orderId, orderId))
+    .limit(1);
+  assertInvariant(
+    existing.length === 0,
+    `Stock reservations already exist for order ${String(orderId)}`,
+  );
+
   const balances = await lockBalancesForUpdate(
     wanted.map((line) => line.variantId),
     tx,

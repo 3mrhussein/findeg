@@ -21,6 +21,7 @@ import {
   type VariantId,
 } from '@findeg/domain';
 import { assertInvariant } from '@findeg/domain-errors';
+import { audit } from '@findeg/platform';
 import {
   resolveOrderDatabase,
   resolveOrderExecutor,
@@ -548,6 +549,21 @@ export class CheckoutService implements ICheckoutService {
       orderId: order.id,
       amountDue: order.totalAmount,
       method: order.paymentMethod ?? accepted.paymentMethod,
+    });
+
+    await audit.record(tx, {
+      adminUserId: null,
+      entityType: 'order',
+      entityId: String(order.id),
+      action: 'order_accepted',
+      newValues: {
+        orderId: order.id,
+        reference: order.orderReference,
+        itemCount: accepted.lines.reduce((sum, line) => sum + line.quantity, 0),
+        totalAmount: order.totalAmount,
+        method: order.paymentMethod ?? accepted.paymentMethod,
+      },
+      createdAt: this.clock(),
     });
 
     const receipt: CheckoutReceipt = {

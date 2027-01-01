@@ -11,11 +11,16 @@ import { useRouter } from '@i18n/navigation';
 import { bulkConfirmOrdersAction, bulkUpdateOrderStatusAction } from '@data/orders/actions';
 import type { OrderStatus } from '@findeg/domain/types';
 
-function formatBulkConfirmError(error?: {
-  code: string;
-  details?: Record<string, unknown>;
-}): string {
-  if (!error) return 'Failed';
+type OrdersDetailTranslator = ReturnType<typeof useTranslations<'Administration.OrdersDetail'>>;
+
+function formatBulkConfirmError(
+  t: OrdersDetailTranslator,
+  error?: {
+    code: string;
+    details?: Record<string, unknown>;
+  },
+): string {
+  if (!error) return t('ActionFailed');
   if (error.code === 'INVENTORY_INSUFFICIENT_STOCK' && Array.isArray(error.details?.shortfalls)) {
     const shortfalls = error.details.shortfalls as Array<{
       variantId: number;
@@ -23,19 +28,28 @@ function formatBulkConfirmError(error?: {
       available: number;
     }>;
     const summary = shortfalls
-      .map((s) => `variant #${s.variantId}: need ${s.requested}, have ${s.available}`)
+      .map((s) =>
+        t('ShortfallBulkItem', {
+          variantId: s.variantId,
+          requested: s.requested,
+          available: s.available,
+        }),
+      )
       .join(', ');
-    return `Insufficient stock (${summary})`;
+    return t('InsufficientStockSummary', { summary });
   }
   if (error.code === 'ORDERS_INVALID_STATUS_TRANSITION') {
-    return `An Order cannot move from ${String(error.details?.from ?? '')} to ${String(error.details?.to ?? '')}`;
+    return t('InvalidStatusTransition', {
+      from: String(error.details?.from ?? ''),
+      to: String(error.details?.to ?? ''),
+    });
   }
   if (
     error.code === 'AUTH_FORBIDDEN' ||
     error.code === 'AUTH_UNAUTHENTICATED' ||
     error.code === 'ORDERS_NOT_AUTHORIZED'
   ) {
-    return 'Not authorized to change orders';
+    return t('NotAuthorizedToChangeOrders');
   }
   return typeof error.details?.message === 'string' ? error.details.message : error.code;
 }
@@ -63,7 +77,7 @@ export function OrderBulkActionBar({ selectedIds, onClearSelection }: OrderBulkA
         if (!result.ok) {
           toast({
             title: t('UpdateFailed'),
-            description: formatBulkConfirmError(result.error),
+            description: formatBulkConfirmError(t, result.error),
             variant: 'destructive',
           });
           return;
@@ -76,7 +90,7 @@ export function OrderBulkActionBar({ selectedIds, onClearSelection }: OrderBulkA
         if (failedCount > 0) {
           const failureSummary = results
             .filter((entry) => !entry.ok)
-            .map((entry) => `${entry.orderReference}: ${formatBulkConfirmError(entry.error)}`)
+            .map((entry) => `${entry.orderReference}: ${formatBulkConfirmError(t, entry.error)}`)
             .join('; ');
           toast({
             title: t('UpdateFailed'),
