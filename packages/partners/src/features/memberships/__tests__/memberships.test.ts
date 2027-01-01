@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERMISSION_CODES } from '@findeg/db';
 import * as q from '@findeg/db/queries/partners';
+import * as identity from '@findeg/identity';
 import { MembershipService } from '../index';
+
+vi.mock('@findeg/identity', () => ({
+  getPartnerUserById: vi.fn(),
+  verifyUserEmailIfUnset: vi.fn(),
+}));
 
 vi.mock('@findeg/db/queries/partners', () => ({
   countOtherActivePartnerAdministrators: vi.fn(),
@@ -9,7 +15,6 @@ vi.mock('@findeg/db/queries/partners', () => ({
   getCurrentPartnerMembership: vi.fn(),
   getPartnerInvitationByTokenDigest: vi.fn(),
   getPartnerMembershipById: vi.fn(),
-  getPartnerUserById: vi.fn(),
   insertPartnerAccessHistory: vi.fn(),
   insertPartnerMembership: vi.fn(),
   listActivePartnerMembershipsForUser: vi.fn(),
@@ -17,11 +22,11 @@ vi.mock('@findeg/db/queries/partners', () => ({
   lockBusinessPartnerById: vi.fn(),
   setPartnerInvitationStatus: vi.fn(),
   updatePartnerMembership: vi.fn(),
-  verifyUserEmailIfUnset: vi.fn(),
 }));
 
 const NOW = new Date('2026-10-14T10:00:00Z');
 const mq = vi.mocked(q);
+const mi = vi.mocked(identity);
 const executor = { transaction: (run: (tx: unknown) => unknown) => run(executor) };
 const partner = { id: 5, code: 'sch-100', nameEn: 'Nile', nameAr: 'النيل', status: 'active' };
 const staff = {
@@ -68,7 +73,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mq.insertPartnerAccessHistory.mockResolvedValue(undefined);
   mq.lockBusinessPartnerById.mockResolvedValue(partner as never);
-  mq.getPartnerUserById.mockResolvedValue({
+  mi.getPartnerUserById.mockResolvedValue({
     id: 7,
     email: 'admin@example.com',
     isActive: true,
@@ -124,7 +129,7 @@ describe('acceptInvitation', () => {
 
   it('refuses an inactive account', async () => {
     mq.getPartnerInvitationByTokenDigest.mockResolvedValue(invitation as never);
-    mq.getPartnerUserById.mockResolvedValue({ isActive: false } as never);
+    mi.getPartnerUserById.mockResolvedValue({ isActive: false } as never);
     expect(await service().acceptInvitation(token, session)).toEqual({
       success: false,
       error: 'not-authenticated',
@@ -142,7 +147,7 @@ describe('acceptInvitation', () => {
 
   it('refuses an account whose stored email is not the invited one', async () => {
     mq.getPartnerInvitationByTokenDigest.mockResolvedValue(invitation as never);
-    mq.getPartnerUserById.mockResolvedValue({ isActive: true, email: 'someone@else.com' } as never);
+    mi.getPartnerUserById.mockResolvedValue({ isActive: true, email: 'someone@else.com' } as never);
     expect(
       await service().acceptInvitation(token, { ...session, user: { email: 'admin@example.com' } }),
     ).toEqual({ success: false, error: 'email-mismatch' });
@@ -150,7 +155,7 @@ describe('acceptInvitation', () => {
 
   it('creates the membership, accepts the invitation and audits it', async () => {
     mq.getPartnerInvitationByTokenDigest.mockResolvedValue(invitation as never);
-    mq.getPartnerUserById.mockResolvedValue({
+    mi.getPartnerUserById.mockResolvedValue({
       isActive: true,
       email: 'admin@example.com',
     } as never);
@@ -161,7 +166,7 @@ describe('acceptInvitation', () => {
       data: { partner: { code: 'sch-100' }, membership: { status: 'active' } },
     });
     expect(mq.setPartnerInvitationStatus).toHaveBeenCalledWith(executor, 11, 'accepted');
-    expect(mq.verifyUserEmailIfUnset).toHaveBeenCalled();
+    expect(mi.verifyUserEmailIfUnset).toHaveBeenCalled();
     expect(mq.insertPartnerAccessHistory).toHaveBeenCalledWith(
       executor,
       expect.objectContaining({ action: 'membership.accepted', actorKind: 'self' }),
@@ -318,12 +323,12 @@ describe('resolvePartnerContext and reads', () => {
       success: false,
       error: 'not-found',
     });
-    mq.getPartnerUserById.mockResolvedValueOnce({ isActive: false } as never);
+    mi.getPartnerUserById.mockResolvedValueOnce({ isActive: false } as never);
     expect(await service().resolvePartnerContext(session, 'sch-100')).toEqual({
       success: false,
       error: 'not-found',
     });
-    mq.getPartnerUserById.mockResolvedValueOnce({
+    mi.getPartnerUserById.mockResolvedValueOnce({
       isActive: true,
       id: 7,
       authorizationVersion: 9,
@@ -335,7 +340,7 @@ describe('resolvePartnerContext and reads', () => {
   });
 
   it('refuses a session issued before the account authorization changed', async () => {
-    mq.getPartnerUserById.mockResolvedValue({
+    mi.getPartnerUserById.mockResolvedValue({
       isActive: true,
       id: 7,
       authorizationVersion: 4,
@@ -347,7 +352,7 @@ describe('resolvePartnerContext and reads', () => {
   });
 
   it('resolves an active membership, reports suspended, and treats ended as not-found', async () => {
-    mq.getPartnerUserById.mockResolvedValue({
+    mi.getPartnerUserById.mockResolvedValue({
       isActive: true,
       id: 7,
       authorizationVersion: 3,
@@ -372,7 +377,7 @@ describe('resolvePartnerContext and reads', () => {
   });
 
   it('reports not-found for an unknown partner or with no membership', async () => {
-    mq.getPartnerUserById.mockResolvedValue({
+    mi.getPartnerUserById.mockResolvedValue({
       isActive: true,
       id: 7,
       authorizationVersion: 3,
@@ -391,7 +396,7 @@ describe('resolvePartnerContext and reads', () => {
 
   it('lists only active memberships of an active session account', async () => {
     expect(await service().listActiveMemberships(null)).toEqual([]);
-    mq.getPartnerUserById.mockResolvedValue({
+    mi.getPartnerUserById.mockResolvedValue({
       isActive: true,
       id: 7,
       authorizationVersion: 3,
