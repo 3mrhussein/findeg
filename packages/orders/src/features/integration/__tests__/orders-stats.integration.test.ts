@@ -6,6 +6,8 @@ import {
   type TestDatabase,
 } from '../../../../../../configs/vitest/postgres';
 
+// Every Order here is dated in the past. Suites in this package share one database and some
+// create Orders dated now, so a future date would collide with them once that day arrives.
 describe('Orders statistics through the public PostgreSQL API', () => {
   let database: TestDatabase;
   beforeAll(() => {
@@ -15,8 +17,8 @@ describe('Orders statistics through the public PostgreSQL API', () => {
   it('returns exact empty aggregates and a Cairo calendar trend', async () => {
     const result = await createOrders({
       db: database.db,
-      now: () => new Date('2027-04-30T12:00:00Z'),
-    }).getStats({ from: '2027-04-29', to: '2027-04-30', trendDays: 2 });
+      now: () => new Date('2024-04-26T12:00:00Z'),
+    }).getStats({ from: '2024-04-25', to: '2024-04-26', trendDays: 2 });
     expect(result).toMatchObject({
       currency: 'EGP',
       timezone: 'Africa/Cairo',
@@ -26,8 +28,8 @@ describe('Orders statistics through the public PostgreSQL API', () => {
       todayRevenue: 0n,
       topProducts: [],
       revenueByPeriod: [
-        { date: '2027-04-29', revenue: 0n },
-        { date: '2027-04-30', revenue: 0n },
+        { date: '2024-04-25', revenue: 0n },
+        { date: '2024-04-26', revenue: 0n },
       ],
     });
   });
@@ -49,33 +51,33 @@ describe('Orders statistics through the public PostgreSQL API', () => {
         shippingCost: '0.00',
         discountTotal: '0.00',
         totalAmount: '0.10',
-        createdAt: new Date('2027-04-29T22:00:00Z'),
+        createdAt: new Date('2024-04-25T22:00:00Z'),
       });
     }
-    // Cairo starts DST at local midnight on April 30: the day starts at 22:00 UTC,
+    // Cairo starts DST at local midnight on April 26: the day starts at 22:00 UTC,
     // and its next midnight is at 21:00 UTC. Both edges must use the local calendar.
     await database.db.insert(orders).values([
       {
         orderReference: 'FE-STE001',
         subtotal: '0.01',
         totalAmount: '0.01',
-        createdAt: new Date('2027-04-29T21:59:59Z'),
+        createdAt: new Date('2024-04-25T21:59:59Z'),
       },
       {
         orderReference: 'FE-STE002',
         subtotal: '0.02',
         totalAmount: '0.02',
-        createdAt: new Date('2027-04-30T20:59:59Z'),
+        createdAt: new Date('2024-04-26T20:59:59Z'),
       },
       {
         orderReference: 'FE-STE003',
         subtotal: '0.03',
         totalAmount: '0.03',
-        createdAt: new Date('2027-04-30T21:00:00Z'),
+        createdAt: new Date('2024-04-26T21:00:00Z'),
       },
     ]);
-    const api = createOrders({ db: database.db, now: () => new Date('2027-04-30T18:00:00Z') });
-    expect(await api.getStats({ from: '2027-04-30', to: '2027-04-30' })).toMatchObject({
+    const api = createOrders({ db: database.db, now: () => new Date('2024-04-26T18:00:00Z') });
+    expect(await api.getStats({ from: '2024-04-26', to: '2024-04-26' })).toMatchObject({
       totalOrders: 8,
       totalRevenue: 72n,
       todayOrders: 8,
@@ -89,23 +91,23 @@ describe('Orders statistics through the public PostgreSQL API', () => {
         cancelled: 1,
         refunded: 1,
       },
-      revenueByPeriod: [{ date: '2027-04-30', revenue: 72n }],
+      revenueByPeriod: [{ date: '2024-04-26', revenue: 72n }],
     });
     expect(
-      await api.getStats({ from: '2027-04-30', to: '2027-04-30', liveOnly: true }),
+      await api.getStats({ from: '2024-04-26', to: '2024-04-26', liveOnly: true }),
     ).toMatchObject({
       totalRevenue: 52n,
       todayRevenue: 52n,
-      revenueByPeriod: [{ date: '2027-04-30', revenue: 52n }],
+      revenueByPeriod: [{ date: '2024-04-26', revenue: 52n }],
     });
-    expect(await api.getStats({ from: '2027-04-29', to: '2027-04-29' })).toMatchObject({
+    expect(await api.getStats({ from: '2024-04-25', to: '2024-04-25' })).toMatchObject({
       totalOrders: 1,
       totalRevenue: 1n,
       todayOrders: 0,
       todayRevenue: 0n,
-      revenueByPeriod: [{ date: '2027-04-29', revenue: 1n }],
+      revenueByPeriod: [{ date: '2024-04-25', revenue: 1n }],
     });
-    expect((await api.getStats({ from: '2027-05-01' })).revenueByPeriod).toEqual([]);
+    expect((await api.getStats({ from: '2024-04-27' })).revenueByPeriod).toEqual([]);
   });
   it('ranks current catalog products by units with ID ties and canonical line revenue', async () => {
     const [first, second, deleted] = await database.db
@@ -176,38 +178,38 @@ describe('Orders statistics through the public PostgreSQL API', () => {
         orderReference: 'FE-STF001',
         subtotal: '1.00',
         totalAmount: '1.00',
-        createdAt: new Date('2027-10-28T20:59:59Z'),
+        createdAt: new Date('2024-10-31T20:59:59Z'),
       },
       {
         orderReference: 'FE-STF002',
         subtotal: '2.00',
         totalAmount: '2.00',
-        createdAt: new Date('2027-10-28T21:00:00Z'),
+        createdAt: new Date('2024-10-31T21:00:00Z'),
       },
       {
         orderReference: 'FE-STF003',
         subtotal: '3.00',
         totalAmount: '3.00',
-        createdAt: new Date('2027-10-28T21:59:59Z'),
+        createdAt: new Date('2024-10-31T21:59:59Z'),
       },
       {
         orderReference: 'FE-STF004',
         subtotal: '4.00',
         totalAmount: '4.00',
-        createdAt: new Date('2027-10-28T22:00:00Z'),
+        createdAt: new Date('2024-10-31T22:00:00Z'),
       },
     ]);
-    const api = createOrders({ db: database.db, now: () => new Date('2027-10-29T12:00:00Z') });
+    const api = createOrders({ db: database.db, now: () => new Date('2024-11-01T12:00:00Z') });
     expect(
-      await api.getStats({ from: '2027-10-28', to: '2027-10-28', trendDays: 2 }),
+      await api.getStats({ from: '2024-10-31', to: '2024-10-31', trendDays: 2 }),
     ).toMatchObject({
       totalOrders: 3,
       totalRevenue: 600n,
       todayOrders: 0,
       todayRevenue: 0n,
-      revenueByPeriod: [{ date: '2027-10-28', revenue: 600n }],
+      revenueByPeriod: [{ date: '2024-10-31', revenue: 600n }],
     });
-    expect(await api.getStats({ from: '2027-10-29', to: '2027-10-29' })).toMatchObject({
+    expect(await api.getStats({ from: '2024-11-01', to: '2024-11-01' })).toMatchObject({
       totalOrders: 1,
       totalRevenue: 400n,
     });
@@ -227,7 +229,7 @@ describe('Orders statistics through the public PostgreSQL API', () => {
         orderReference: 'FE-STC001',
         subtotal: '1.00',
         totalAmount: '1.00',
-        createdAt: new Date('2027-01-01T08:00:00Z'),
+        createdAt: new Date('2024-01-01T08:00:00Z'),
       })
       .returning();
     await database.db.insert(orderItems).values({
@@ -237,7 +239,7 @@ describe('Orders statistics through the public PostgreSQL API', () => {
       unitPrice: '1.00',
       lineTotal: '1.00',
     });
-    const api = createOrders({ db: database.db, now: () => new Date('2027-01-01T12:00:00Z') });
+    const api = createOrders({ db: database.db, now: () => new Date('2024-01-01T12:00:00Z') });
     await Promise.all([
       (async () => {
         for (let index = 0; index < 30; index++) {
@@ -248,7 +250,7 @@ describe('Orders statistics through the public PostgreSQL API', () => {
                 orderReference: `FE-SC${String(index).padStart(4, '0')}`,
                 subtotal: '1.00',
                 totalAmount: '1.00',
-                createdAt: new Date('2027-01-01T08:00:00Z'),
+                createdAt: new Date('2024-01-01T08:00:00Z'),
               })
               .returning();
             await tx.insert(orderItems).values({
@@ -263,7 +265,7 @@ describe('Orders statistics through the public PostgreSQL API', () => {
       })(),
       (async () => {
         for (let index = 0; index < 15; index++) {
-          const result = await api.getStats({ from: '2027-01-01', to: '2027-01-01' });
+          const result = await api.getStats({ from: '2024-01-01', to: '2024-01-01' });
           expect(result.totalRevenue).toBe(BigInt(result.totalOrders) * 100n);
           expect(result.todayRevenue).toBe(result.totalRevenue);
           expect(result.topProducts[0].revenue).toBe(result.totalRevenue);
