@@ -12,7 +12,7 @@ describe('Dashboard Current Session and Permission Guards', () => {
     cy.get('input[name="firstName"]').should('have.value', 'Amr');
     cy.reload();
     cy.location('pathname').should('eq', '/en/account');
-    cy.getCookie('admin_session').should('exist');
+    cy.getCookie('findeg_staff_session').should('exist');
   });
 
   it('keeps the login form open when required email is missing', () => {
@@ -23,7 +23,7 @@ describe('Dashboard Current Session and Permission Guards', () => {
       expect(($input[0] as HTMLInputElement).validity.valueMissing).to.eq(true);
     });
     cy.location('pathname').should('eq', '/en/login');
-    cy.getCookie('admin_session').should('not.exist');
+    cy.getCookie('findeg_staff_session').should('not.exist');
   });
 
   it('shows translated error on login failure in English and Arabic', () => {
@@ -53,7 +53,7 @@ describe('Dashboard Current Session and Permission Guards', () => {
   }
 
   it('rejects an invalid Current Session cookie', () => {
-    cy.setCookie('admin_session', 'invalid-signature');
+    cy.setCookie('findeg_staff_session', 'invalid-signature');
     cy.visit('/en/products');
     cy.location('pathname').should('eq', '/en/login');
     cy.contains('Admin Login').should('be.visible');
@@ -67,7 +67,7 @@ describe('Dashboard Current Session and Permission Guards', () => {
       .and('have.attr', 'type', 'submit')
       .click();
     cy.location('pathname').should('eq', '/en/login');
-    cy.getCookie('admin_session').should('not.exist');
+    cy.getCookie('findeg_staff_session').should('not.exist');
     cy.visit('/en/account');
     cy.location('pathname').should('eq', '/en/login');
   });
@@ -76,7 +76,7 @@ describe('Dashboard Current Session and Permission Guards', () => {
     signInToDashboard();
     cy.contains('button', 'Logout').click();
     cy.location('pathname').should('eq', '/en/login');
-    cy.getCookie('admin_session').should('not.exist');
+    cy.getCookie('findeg_staff_session').should('not.exist');
     cy.visit('/en/account');
     cy.location('pathname').should('eq', '/en/login');
   });

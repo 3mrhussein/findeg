@@ -15,7 +15,6 @@ const nextConfig: NextConfig = {
     'postgres',
     'drizzle-orm',
     'bcryptjs',
-    'jose',
     'jsonwebtoken',
     'sharp',
     'nodemailer',

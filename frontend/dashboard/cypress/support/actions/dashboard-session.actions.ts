@@ -9,7 +9,7 @@ export function signInToDashboard(): void {
   );
   cy.contains('button', 'Sign In').click();
   cy.location('pathname', { timeout: 20000 }).should('eq', '/en');
-  cy.getCookie('admin_session').should('exist');
+  cy.getCookie('findeg_staff_session').should('exist');
 }
 
 /**
@@ -24,5 +24,5 @@ export function signInToDashboardAsReadOnlyStaff(): void {
   });
   cy.contains('button', 'Sign In').click();
   cy.location('pathname', { timeout: 20000 }).should('eq', '/en');
-  cy.getCookie('admin_session').should('exist');
+  cy.getCookie('findeg_staff_session').should('exist');
 }
