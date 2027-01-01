@@ -852,7 +852,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       ).rejects.toThrow(/Orders cannot be deleted/);
     });
 
-    it('allows ON DELETE SET NULL on user_id only through the FK action, not direct updates', async () => {
+    it('preserves user_id when the user is deleted and rejects direct updates to frozen links', async () => {
       sequence += 1;
       const [testUser] = await testDb.db
         .insert(users)
@@ -885,17 +885,23 @@ describe('Checkout feature integration tests on real Postgres', () => {
 
       const orderId = acceptResult.data.order.id;
 
-      // Deleting the user triggers ON DELETE SET NULL on orders.user_id
+      // Cross-schema FK orders.orders.user_id -> identity.users.id was dropped in Phase 2a (#673),
+      // so deleting the user leaves orders.user_id intact with totals unchanged.
       await testDb.db.delete(users).where(eq(users.id, testUser.id));
 
       const [orderAfterUserDelete] = await testDb.db
         .select()
         .from(orders)
         .where(eq(orders.id, orderId));
-      expect(orderAfterUserDelete.userId).toBeNull();
+      expect(orderAfterUserDelete.userId).toBe(testUser.id);
       expect(orderAfterUserDelete.totalAmount).toBe('65.00');
 
-      // Direct UPDATEs of identity/catalog links are rejected; only FK actions may null them
+      // Direct UPDATEs to orders.user_id are rejected by orders.freeze_order_snapshots()
+      await expect(
+        testDb.sql`update orders.orders set user_id = null where id = ${orderId}`,
+      ).rejects.toThrow(/Order snapshot columns are frozen/);
+
+      // Direct UPDATEs of catalog links on order_items are rejected
       await expect(
         testDb.sql`update orders.order_items set variant_id = null where order_id = ${orderId}`,
       ).rejects.toThrow(/Order items are frozen/);
