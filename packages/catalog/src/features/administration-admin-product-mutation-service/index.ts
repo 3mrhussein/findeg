@@ -12,9 +12,8 @@ import {
   duplicateProductWithVariants,
   updateProductWithVariantsInDb,
   type BeforeVariantsDelete,
+  type DbTransaction,
 } from '@findeg/db/queries';
-
-export type { BeforeVariantsDelete };
 import {
   assertCatalogueWriteRules,
   rethrowCatalogueWriteError,
@@ -23,6 +22,8 @@ import {
   getExistingProductOrThrow,
   type CatalogueWriteRow,
 } from '../administration-admin-product.validation/index';
+
+export type { BeforeVariantsDelete, DbTransaction };
 
 /** The SKU and price fields a write sets on each variant, with shared pricing applied. */
 function priceRowsOf(input: {
@@ -78,6 +79,12 @@ export class AdminProductMutationService {
     return { productId };
   }
 
+  private variantDeleteArgs(): [] | [{ beforeVariantsDelete: BeforeVariantsDelete }] {
+    return this.dependencies.beforeVariantsDelete
+      ? [{ beforeVariantsDelete: this.dependencies.beforeVariantsDelete }]
+      : [];
+  }
+
   /**
    * Updates an existing product and its variants after validating catalogue domain rules.
    */
@@ -90,12 +97,9 @@ export class AdminProductMutationService {
     assertCatalogueWriteRules(priceRowsOf(input));
     await ensureCategoryExists(input.categoryId);
 
-    const updatePromise = this.dependencies.beforeVariantsDelete
-      ? updateProductWithVariantsInDb(id, input, {
-          beforeVariantsDelete: this.dependencies.beforeVariantsDelete,
-        })
-      : updateProductWithVariantsInDb(id, input);
-    await updatePromise.catch(rethrowCatalogueWriteError);
+    await updateProductWithVariantsInDb(id, input, ...this.variantDeleteArgs()).catch(
+      rethrowCatalogueWriteError,
+    );
 
     await this.dependencies.auditLogService?.logAction({
       entityType: 'product',
@@ -151,13 +155,7 @@ export class AdminProductMutationService {
   async bulkDelete(ids: number[], adminUserId?: number): Promise<void> {
     if (!ids.length) return;
 
-    if (this.dependencies.beforeVariantsDelete) {
-      await bulkDeleteProducts(ids, {
-        beforeVariantsDelete: this.dependencies.beforeVariantsDelete,
-      });
-    } else {
-      await bulkDeleteProducts(ids);
-    }
+    await bulkDeleteProducts(ids, ...this.variantDeleteArgs());
 
     await this.dependencies.auditLogService?.logAction({
       entityType: 'product',
@@ -171,13 +169,7 @@ export class AdminProductMutationService {
   async deleteProduct(id: ID, adminUserId?: number): Promise<void> {
     await getExistingProductOrThrow(id);
 
-    if (this.dependencies.beforeVariantsDelete) {
-      await bulkDeleteProducts([id], {
-        beforeVariantsDelete: this.dependencies.beforeVariantsDelete,
-      });
-    } else {
-      await bulkDeleteProducts([id]);
-    }
+    await bulkDeleteProducts([id], ...this.variantDeleteArgs());
 
     await this.dependencies.auditLogService?.logAction({
       entityType: 'product',

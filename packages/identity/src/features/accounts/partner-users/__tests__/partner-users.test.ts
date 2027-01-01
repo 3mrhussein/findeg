@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  getPartnerUserById,
-  verifyUserEmailIfUnset,
-  type IdentityExecutor,
-} from '../partner-users';
+import { getPartnerUserById, verifyUserEmailIfUnset, type IdentityExecutor } from '../index';
 
 describe('partner-users helpers', () => {
   it('updates emailVerified and updatedAt on the provided executor', async () => {

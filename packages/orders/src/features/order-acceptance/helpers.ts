@@ -83,7 +83,7 @@ function rejected(
   return { success: false, status, error: { code, message, ...extra } };
 }
 
-/** Loads the default connection, Sales queries and Inventory stock helpers only when a database operation runs. */
+/** Loads the default connection, Order queries and Inventory stock helpers only when a database operation runs. */
 const loadDatabase = () => import('@findeg/db/connection').then(({ db }) => db);
 const loadQueries = () => import('@findeg/db/queries');
 const loadInventory = () => import('@findeg/inventory');

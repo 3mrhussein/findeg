@@ -1,6 +1,7 @@
 import 'server-only';
 /** Dashboard composition wires infrastructure adapters into context services. */
 import type {
+  DbTransaction,
   IAdminBrandService,
   IAdminCategoryService,
   IAdminCollectionService,
@@ -58,10 +59,7 @@ export function createAdministrationServices(): AdministrationServices {
   const auditLogService = createAuditLogService();
 
   // Compose cross-context variant deletion guards & cleanup without Catalog importing other contexts.
-  const beforeVariantsDelete = async (
-    variantIds: number[],
-    tx: Parameters<typeof cleanupDeletedVariantStock>[1],
-  ) => {
+  const beforeVariantsDelete = async (variantIds: number[], tx: DbTransaction) => {
     await cleanupDeletedVariantStock(variantIds, tx);
     await cleanupDeletedVariantSupplyLists(variantIds, tx);
   };
