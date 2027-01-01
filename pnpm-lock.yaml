@@ -905,9 +905,6 @@ importers:
       '@findeg/domain-errors':
         specifier: workspace:*
         version: link:../domain-errors
-      '@findeg/orders':
-        specifier: workspace:*
-        version: link:../orders
       bcryptjs:
         specifier: ^2.4.3
         version: 2.4.3

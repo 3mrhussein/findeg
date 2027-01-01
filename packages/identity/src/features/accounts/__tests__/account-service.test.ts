@@ -9,7 +9,6 @@ import {
   userQueries,
 } from '@findeg/db/queries';
 import { ResourceNotFoundError } from '@findeg/domain-errors';
-import { createOrders } from '@findeg/orders';
 import { UserService, getUserFullName } from '../helpers';
 
 vi.mock('bcryptjs', () => ({ default: { hash: vi.fn() } }));
@@ -22,8 +21,6 @@ vi.mock('@findeg/db/queries', () => ({
   updateAdminUserRaw: vi.fn(),
   setAdminPermissionOverridesRaw: vi.fn(),
 }));
-
-vi.mock('@findeg/orders', () => ({ createOrders: vi.fn() }));
 
 const emptySnapshot = { users: [], roles: [], permissionOverrides: [] };
 const adminSnapshot = {
@@ -43,12 +40,10 @@ const adminSnapshot = {
 
 describe('UserService', () => {
   let service: UserService;
-  const listForCustomer = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     service = new UserService();
-    vi.mocked(createOrders).mockReturnValue({ listForCustomer } as never);
   });
 
   it('updates a Customer profile through the user query', async () => {
@@ -69,17 +64,10 @@ describe('UserService', () => {
     vi.mocked(userQueries.getById).mockResolvedValue(undefined as never);
 
     await expect(service.getProfile(404)).rejects.toBeInstanceOf(ResourceNotFoundError);
-    await expect(service.getProfileData(404)).rejects.toBeInstanceOf(ResourceNotFoundError);
   });
 
-  it('reads the profile and Orders together for My Account', async () => {
-    vi.mocked(userQueries.getById).mockResolvedValue({ id: 2 } as never);
-    listForCustomer.mockResolvedValue([{ id: 10 }]);
-
-    const data = await service.getProfileData(2);
-
-    expect(listForCustomer).toHaveBeenCalledWith(2);
-    expect(data).toEqual({ user: { id: 2 }, orders: [{ id: 10 }] });
+  it('does not expose a combined profile and orders read', () => {
+    expect(service).not.toHaveProperty('getProfileData');
   });
 
   it('lists admins with roles and overrides, and skips the snapshot when there are none', async () => {
