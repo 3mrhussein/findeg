@@ -18,6 +18,16 @@ This project uses Docker to run a PostgreSQL database for development.
 
 3. **Apply migrations and seed the database:**
 
+   > **Existing dev databases:** The nine-schema baselines are fresh `CREATE TABLE` migrations and only apply to an empty database. If your local database was created with earlier migrations, run the destructive rebuild from the repository root instead:
+   >
+   > ```bash
+   > pnpm db:rebuild
+   > ```
+   >
+   > (`db:rebuild` runs `docker compose down -v`, starts Postgres, applies migrations, and seeds fixtures.)
+
+   On a clean database:
+
    ```bash
    pnpm --filter @findeg/db db:setup
    ```

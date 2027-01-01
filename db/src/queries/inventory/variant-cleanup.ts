@@ -5,7 +5,7 @@
  * atomically in product/variant deletion without Catalog importing Inventory.
  */
 
-import { inArray } from 'drizzle-orm';
+import { asc, inArray } from 'drizzle-orm';
 import { inventoryBalances, stockMovements, stockReservations } from '../../schema';
 import type { DbTransaction } from '../db-transaction';
 
@@ -30,6 +30,15 @@ export async function cleanupDeletedVariantStock(
   tx: DbTransaction,
 ): Promise<void> {
   if (variantIds.length === 0) return;
+
+  // Lock balances in the same deterministic order as lockOrderStock so a concurrent
+  // checkout cannot insert a reservation between the check below and the delete.
+  await tx
+    .select({ id: inventoryBalances.id })
+    .from(inventoryBalances)
+    .where(inArray(inventoryBalances.variantId, variantIds))
+    .orderBy(asc(inventoryBalances.variantId), asc(inventoryBalances.warehouseId))
+    .for('update');
 
   const reserved = await tx
     .selectDistinct({ variantId: stockReservations.variantId })
