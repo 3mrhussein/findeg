@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "node ../../scripts/architecture/build-next-app.mjs",
-    "start": "next start --port 3000",
+    "start": "node ../../scripts/architecture/start-next-standalone.mjs storefront 3000",
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
     "test": "vitest --run",

@@ -50,14 +50,6 @@ export function createOutbox(options: OutboxOptions = {}): OutboxService {
   return new OutboxService(createOutboxHandlers(options));
 }
 
-/**
- * Drains due rows with the default provider.
- * Retained temporarily until sibling #701 deletes `api/v1/checkout/order/route.ts`.
- */
-export function drainOutbox(options?: { limit?: number }) {
-  return createOutbox().drain(options);
-}
-
 /** Drain, purge and report; retained until worker-only callers fully replace legacy tests. */
 export function sweepOutbox(options?: { limit?: number }) {
   return createOutbox().sweep(options);

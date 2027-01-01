@@ -256,6 +256,7 @@ jobs:
           if [ -f "playwright.staging.config.ts" ]; then
             corepack enable && corepack prepare pnpm@11.24.0 --activate
             pnpm install --frozen-lockfile --prefer-offline
+            pnpm exec playwright install --with-deps chromium
             pnpm exec playwright test --config playwright.staging.config.ts
           else
             echo "::notice::playwright.staging.config.ts not yet added (tracked in #703); skipping Playwright E2E."

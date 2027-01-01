@@ -1,12 +1,29 @@
+import { LOCALES, type Locale } from '@findeg/domain';
 import type { Metadata } from 'next';
 
 const SEO_DESCRIPTION_MAX_LENGTH = 160;
+
+/**
+ * Builds canonical and `hreflang` alternate links across all supported locales for a route path.
+ */
+export function buildLocaleAlternates(locale: Locale, path = '/'): Metadata['alternates'] {
+  const normalizedPath = path === '/' ? '' : path.startsWith('/') ? path : `/${path}`;
+  const languages = Object.fromEntries(
+    LOCALES.map((candidate) => [candidate, `/${candidate}${normalizedPath}`]),
+  );
+
+  return {
+    canonical: `/${locale}${normalizedPath}`,
+    languages,
+  };
+}
 
 interface BuildPageMetadataParams {
   title: string;
   description: string;
   keywords?: string[];
   robots?: Metadata['robots'];
+  alternates?: Metadata['alternates'];
 }
 
 /**
@@ -17,12 +34,14 @@ export function buildPageMetadata({
   description,
   keywords,
   robots,
+  alternates,
 }: BuildPageMetadataParams): Metadata {
   return {
     title,
     description: toMetaDescription(description),
     keywords,
     robots,
+    alternates,
     openGraph: {
       title,
       description: toMetaDescription(description),

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Suspense } from 'react';
 import type { Locale } from '@findeg/domain';
@@ -6,11 +7,26 @@ import { notFound } from 'next/navigation';
 import { parse } from '@findeg/catalog';
 import { getCategoryPageViewModel } from '@/data/categories/queries';
 import { PageShell } from '../../_components/PageShell';
+import { buildLocaleAlternates } from '../../_lib/metadata';
 import { ProductListingLayout } from '../../_components/ProductListingLayout';
 
 interface CategoryPageProps {
   params: Promise<{ slug: string; locale: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}
+
+/**
+ * Localized `hreflang` alternates for `/categories/[slug]`.
+ */
+export async function generateMetadata({
+  params,
+}: Pick<CategoryPageProps, 'params'>): Promise<Metadata> {
+  const { locale, slug } = await params;
+  const typedLocale = parse(locale);
+
+  return {
+    alternates: buildLocaleAlternates(typedLocale, `/categories/${slug}`),
+  };
 }
 
 /**
