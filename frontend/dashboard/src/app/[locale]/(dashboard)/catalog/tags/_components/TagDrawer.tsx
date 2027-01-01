@@ -19,8 +19,8 @@ export function TagDrawer({ open, onOpenChange, tag }: TagDrawerProps) {
 
   useEffect(() => {
     if (tag?.id) {
-      getTagProductCountAction(Number(tag.id)).then((res) => {
-        if (res.success) setProductCount(res.count || 0);
+      getTagProductCountAction({ id: Number(tag.id) }).then((res) => {
+        if (res.ok) setProductCount(res.data.count || 0);
       });
     } else if (productCount !== 0) {
       Promise.resolve().then(() => setProductCount(0));
@@ -28,13 +28,16 @@ export function TagDrawer({ open, onOpenChange, tag }: TagDrawerProps) {
   }, [tag, productCount]);
 
   const handleSubmit = async (data: TagInput) => {
-    const res = tag ? await updateTagAction(Number(tag.id), data) : await createTagAction(data);
+    const res = tag
+      ? await updateTagAction({ id: Number(tag.id), input: data })
+      : await createTagAction(data);
 
-    if (res.success) {
+    if (res.ok) {
       onOpenChange(false);
       router.refresh();
+      return { success: true };
     }
-    return res;
+    return { success: false, error: res.error.code };
   };
 
   return (

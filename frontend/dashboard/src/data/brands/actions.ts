@@ -1,75 +1,83 @@
 'use server';
 
-import { BrandInput } from '@findeg/catalog';
-import { updateTag } from 'next/cache';
-import { createAdministrationServices } from '@/lib/administration';
-import { PERMISSION_CODES } from '@findeg/identity/types';
-import { requireStaffAction } from '@lib/auth-guard';
-import { getErrorMessage } from '@lib/type-guards';
+import { revalidatePath, updateTag } from 'next/cache';
+import {
+  BrandInputSchema,
+  checkBrandSlugAvailable,
+  createBrand,
+  deleteBrand,
+  toggleBrandStatus,
+  updateBrand,
+} from '@findeg/catalog';
+import { ok } from '@findeg/domain-errors';
+import { PERMISSION_CODES } from '@findeg/identity';
+import { z } from 'zod';
+import { defineAction } from '../_shared/define-action';
 
-/**
- * Admin Brand Actions (Dashboard Data Layer)
- */
+const UPDATE_BRAND_ACTION_SCHEMA = z.object({
+  id: z.number().int().positive(),
+  input: BrandInputSchema,
+});
 
-export async function createBrandAction(input: BrandInput) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_BRANDS_WRITE, 'create brand');
-    const { brands } = createAdministrationServices();
-    const result = await brands.create(input);
-    updateTag('brands');
-    return { success: true, data: result };
-  } catch (error: unknown) {
-    console.error('[createBrandAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
+const BRAND_ID_SCHEMA = z.object({
+  id: z.number().int().positive(),
+});
+
+const CHECK_BRAND_SLUG_SCHEMA = z.object({
+  slug: z.string().trim().min(1),
+  excludeId: z.number().int().positive().optional(),
+});
+
+function revalidateBrandCaches() {
+  updateTag('brands');
+  revalidatePath('/brands');
 }
 
-export async function updateBrandAction(id: number, input: BrandInput) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_BRANDS_WRITE, 'update brand');
-    const { brands } = createAdministrationServices();
-    const result = await brands.update(id, input);
-    updateTag('brands');
-    return { success: true, data: result };
-  } catch (error: unknown) {
-    console.error('[updateBrandAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+export const createBrandAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_BRANDS_WRITE },
+  input: BrandInputSchema,
+  handler: async ({ input, actor }) => {
+    const result = await createBrand({ userId: actor.userId }, input);
+    if (result.ok) revalidateBrandCaches();
+    return result;
+  },
+});
 
-export async function deleteBrandAction(id: number) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_BRANDS_WRITE, 'delete brand');
-    const { brands } = createAdministrationServices();
-    await brands.delete(id);
-    updateTag('brands');
-    return { success: true };
-  } catch (error: unknown) {
-    console.error('[deleteBrandAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+export const updateBrandAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_BRANDS_WRITE },
+  input: UPDATE_BRAND_ACTION_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await updateBrand({ userId: actor.userId }, input.id, input.input);
+    if (result.ok) revalidateBrandCaches();
+    return result;
+  },
+});
 
-export async function toggleBrandStatusAction(id: number) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_BRANDS_WRITE, 'toggle brand status');
-    const { brands } = createAdministrationServices();
-    const result = await brands.toggleBrandStatus(id);
-    updateTag('brands');
-    return { success: true, data: result };
-  } catch (error: unknown) {
-    console.error('[toggleBrandStatusAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+export const deleteBrandAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_BRANDS_WRITE },
+  input: BRAND_ID_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await deleteBrand({ userId: actor.userId }, input.id);
+    if (result.ok) revalidateBrandCaches();
+    return result;
+  },
+});
 
-export async function checkBrandSlugAvailableAction(slug: string, excludeId?: number) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_BRANDS_READ, 'check brand slug available');
-    const { brands } = createAdministrationServices();
-    const available = await brands.checkSlugAvailable(slug, excludeId);
-    return { success: true, available };
-  } catch (error: unknown) {
-    return { success: false, error: getErrorMessage(error), available: true };
-  }
-}
+export const toggleBrandStatusAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_BRANDS_WRITE },
+  input: BRAND_ID_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await toggleBrandStatus({ userId: actor.userId }, input.id);
+    if (result.ok) revalidateBrandCaches();
+    return result;
+  },
+});
+
+export const checkBrandSlugAvailableAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_BRANDS_READ },
+  input: CHECK_BRAND_SLUG_SCHEMA,
+  handler: async ({ input }) => {
+    const available = await checkBrandSlugAvailable(input.slug, input.excludeId);
+    return ok({ available });
+  },
+});

@@ -172,9 +172,12 @@ export function CategoryDrawer({
       }
       setIsCheckingSlug(true);
       try {
-        const result = await checkSlugAvailableAction(currentSlug, category?.id);
-        if (result.success) {
-          setIsSlugAvailable(result.available ?? false);
+        const result = await checkSlugAvailableAction({
+          slug: currentSlug,
+          excludeId: category?.id,
+        });
+        if (result.ok) {
+          setIsSlugAvailable(result.data.available);
         }
       } finally {
         setIsCheckingSlug(false);

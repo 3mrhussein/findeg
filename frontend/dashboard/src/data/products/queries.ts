@@ -1,69 +1,37 @@
 /**
  * Product Queries (Dashboard Data Layer)
  *
- * Uses "use cache" directive to wrap backend service calls.
- * Apps own caching strategy - backend stays pure TypeScript.
+ * Uncached staff reads calling `@findeg/catalog` directly.
  */
-'use cache';
-
 import 'server-only';
-import { cacheLife, cacheTag } from 'next/cache';
-import { createAdministrationServices } from '@/lib/administration';
-import type { ProductEditData, ProductListFilters, ProductListResult } from '@findeg/catalog';
-import { createProductService } from '@findeg/catalog';
+import {
+  createProductService,
+  getAdminProductForEdit,
+  getAdminProductsList,
+  type ProductEditData,
+  type ProductListFilters,
+  type ProductListResult,
+} from '@findeg/catalog';
+import { getStockTotalsByVariantIds } from '@findeg/inventory';
 import { type Locale } from '@findeg/domain';
 
-/**
- * Get all products with optional filters
- *
- * Cache: Tagged with 'products', revalidated on product mutations
- */
 export async function getProducts(
-  locale: string,
+  _locale: string,
   filters?: ProductListFilters,
 ): Promise<ProductListResult> {
-  cacheTag('products');
-  cacheLife('hours');
-
-  const { products } = createAdministrationServices();
-  return await products.getProductsList(filters || {});
+  return getAdminProductsList(filters || {}, undefined, getStockTotalsByVariantIds);
 }
 
-/**
- * Get product by ID
- *
- * Cache: Tagged with product ID, revalidated on that product's mutation
- */
 export async function getProductById(id: number, locale: string) {
-  cacheTag('products');
-  cacheLife('hours');
-
   const products = createProductService();
-  return await products.getById(id, locale as Locale);
+  return products.getById(id, locale as Locale);
 }
 
-/**
- * Get product for editing (Dashboard Admin)
- *
- * Cache: Tagged with product ID, revalidated on that product's mutation
- */
 export async function getProductForEdit(id: number): Promise<ProductEditData | null> {
-  cacheTag('products');
-  cacheLife('hours');
-
-  const { products } = createAdministrationServices();
-  return await products.getProductForEdit(id);
+  return getAdminProductForEdit(id);
 }
 
-/**
- * Search products by query
- *
- * Cache: Tagged with search scope, shorter cache lifetime for freshness
- */
 export async function searchProducts(query: string, locale: string, _filters?: unknown) {
-  cacheTag('products');
-  cacheLife('hours');
-
   const products = createProductService();
-  return await products.searchProducts(query, locale as Locale);
+  return products.searchProducts(query, locale as Locale);
 }

@@ -1,30 +1,17 @@
 /**
  * Tag Queries (Dashboard Data Layer)
+ *
+ * Uncached staff reads calling `@findeg/catalog` directly.
  */
-'use cache';
-
 import 'server-only';
-import { cacheLife, cacheTag } from 'next/cache';
 import { createTagService } from '@findeg/catalog';
 
-/**
- * Get all tags
- */
 export async function getAllTags() {
-  cacheTag('tags');
-  cacheLife('hours');
-
   const tags = createTagService();
-  return await tags.getAllTags();
+  return tags.getAllTags();
 }
 
-/**
- * Get all tags grouped by group
- */
 export async function getAllTagsGrouped() {
-  cacheTag('tags');
-  cacheLife('hours');
-
   const tags = createTagService();
-  return await tags.getGroupedTags();
+  return tags.getGroupedTags();
 }

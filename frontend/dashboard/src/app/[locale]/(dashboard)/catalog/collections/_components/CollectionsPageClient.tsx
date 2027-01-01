@@ -49,12 +49,12 @@ export function CollectionsPageClient({ collections }: CollectionsPageClientProp
    */
   const handleDelete = async () => {
     if (!deleteConfirmId) return;
-    const result = await deleteCollection(deleteConfirmId);
-    if (result.success) {
+    const result = await deleteCollection({ id: deleteConfirmId });
+    if (result.ok) {
       toast({ title: t('ToastDeleted') });
       router.refresh();
     } else {
-      toast({ variant: 'destructive', title: 'Error', description: result.error });
+      toast({ variant: 'destructive', title: 'Error', description: result.error.code });
     }
     setDeleteConfirmId(null);
   };

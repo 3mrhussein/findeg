@@ -7,7 +7,13 @@ import { Search, Plus } from 'lucide-react';
 import { Input } from '@findeg/ui';
 import { Button } from '@findeg/ui';
 import { cn } from '@lib/utils';
-import type { Brand } from '@findeg/catalog';
+import type { Brand, BrandInput } from '@findeg/catalog';
+import {
+  createBrandAction,
+  deleteBrandAction,
+  toggleBrandStatusAction,
+  updateBrandAction,
+} from '@data/brands/actions';
 import { BrandCard } from './BrandCard';
 import { BrandFormPanel } from './BrandFormPanel';
 import { BrandDrawer } from './BrandDrawer';
@@ -16,20 +22,9 @@ import { useToast } from '@hooks/use-toast';
 
 interface BrandsManagerProps {
   initialBrands: Brand[];
-  onSave: (
-    data: import('@findeg/catalog').BrandInput,
-    id?: number,
-  ) => Promise<{ success: boolean; error?: string }>;
-  onDelete: (id: number) => Promise<{ success: boolean; error?: string }>;
-  onToggleStatus: (id: number) => Promise<{ success: boolean; error?: string }>;
 }
 
-export function BrandsManager({
-  initialBrands,
-  onSave,
-  onDelete,
-  onToggleStatus,
-}: BrandsManagerProps) {
+export function BrandsManager({ initialBrands }: BrandsManagerProps) {
   const t = useTranslations('Administration.Catalog.Brands');
   const [brands, setBrands] = useState<Brand[]>(initialBrands);
   const [prevInitialBrands, setPrevInitialBrands] = useState<Brand[]>(initialBrands);
@@ -104,11 +99,11 @@ export function BrandsManager({
       return;
     }
 
-    const result = await onDelete(brand.id as number);
-    if (!result.success) {
+    const result = await deleteBrandAction({ id: brand.id as number });
+    if (!result.ok) {
       toast({
         title: t('DeleteBlockedTitle', { name }),
-        description: result.error || t('DeleteBlockedDesc', { count }),
+        description: result.error.code || t('DeleteBlockedDesc', { count }),
         variant: 'destructive',
       });
     } else {
@@ -118,12 +113,15 @@ export function BrandsManager({
     }
   };
 
-  const handleFormSubmit = async (data: import('@findeg/catalog').BrandInput) => {
-    const result = await onSave(data, selectedBrand?.id);
-    if (result.success) {
+  const handleFormSubmit = async (data: BrandInput) => {
+    const result = selectedBrand?.id
+      ? await updateBrandAction({ id: selectedBrand.id, input: data })
+      : await createBrandAction(data);
+    if (result.ok) {
       handleClosePanel();
+      return { success: true };
     }
-    return result;
+    return { success: false, error: result.error.code };
   };
 
   return (
@@ -200,7 +198,9 @@ export function BrandsManager({
                 isSelected={selectedBrand?.id === brand.id}
                 onEdit={() => handleEdit(brand)}
                 onDelete={() => handleDeleteBrand(brand)}
-                onToggleStatus={() => onToggleStatus(brand.id)}
+                onToggleStatus={() => {
+                  void toggleBrandStatusAction({ id: brand.id });
+                }}
               />
             ))}
           </div>

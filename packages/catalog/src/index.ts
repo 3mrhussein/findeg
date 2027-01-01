@@ -92,56 +92,105 @@ export type {
   CatalogTransaction,
 } from './helpers/database';
 
-// ─── Administration services & types ──────────────────────────────────────────
-export { AdminBrandService } from './features/administration-admin-brand-service';
-export { AdminCategoryService } from './features/administration-admin-category-service';
-export { AdminCollectionService } from './features/administration-admin-collection-service';
-export { AdminProductMutationService } from './features/administration-admin-product-mutation-service';
-export { AdminProductReadService } from './features/administration-admin-product-read-service';
-export { AdminProductService } from './features/administration-admin-product-service';
-export { AdminProductVariantService } from './features/administration-admin-product-variant-service';
+// ─── Catalog events (`catalog.changed` v1) ───────────────────────────────────
 export {
-  buildGeneratedProductVariants,
-  buildVariantKeyUpdates,
-  mapAdminProductEditData,
-  mapAdminProductListResult,
-  type GeneratedProductVariantPayload,
-  type VariantKeyUpdatePayload,
-} from './features/administration-admin-product.helpers';
-export {
-  assertCatalogueWriteRules,
-  ensureBrandExists,
-  ensureCategoryExists,
-  getExistingProductOrThrow,
-  rethrowCatalogueWriteError,
-  type CatalogueWriteRow,
-} from './features/administration-admin-product.validation';
-export { AdminTagService } from './features/administration-admin-tag-service';
-export { ProductImportService } from './features/administration-product-import-service';
-export type { AuditLogEntry } from './features/administration-audit-log-entry/types';
-export type { IAdminBrandService } from './features/administration-i-admin-brand-service/types';
-export type { IAdminCategoryService } from './features/administration-i-admin-category-service/types';
-export type { IAdminCollectionService } from './features/administration-i-admin-collection-service/types';
-export type {
-  IAdminProductService,
-  ProductEditData,
-  ProductListFilters,
-  ProductListItem,
-  ProductListResult,
-} from './features/administration-i-admin-product-service/types';
-export type { IAdminTagService } from './features/administration-i-admin-tag-service/types';
-export type {
-  AuditLogCreateInput,
-  AuditLogFilters,
-  IAuditLogRepository,
-} from './features/administration-i-audit-log-repository/types';
-export type { IAuditLogService } from './features/administration-i-audit-log-service/types';
-export type {
-  ImportResult,
-  ImportRowPreview,
-  IProductImportService,
-} from './features/administration-i-product-import-service/types';
+  CATALOG_CHANGED_KIND,
+  catalogChangedId,
+  enqueueCatalogChanged,
+  recordCatalogMutation,
+  type CatalogActor,
+  type CatalogChangedPayload,
+  type CatalogChangedScope,
+  type EnqueueCatalogChangedInput,
+  type RecordCatalogMutationInput,
+} from './features/events';
 
-// ─── Admin metrics ────────────────────────────────────────────────────────────
-export { AdminCatalogMetrics } from './features/admin-metrics';
-export { QueryError } from './features/admin-metrics/helpers';
+// ─── Plain Catalog commands (`Result`-returning, transactional) ───────────────
+export {
+  bulkActivateProducts,
+  bulkDeactivateProducts,
+  bulkDeleteProducts,
+  bulkDeleteTags,
+  bulkUpdateTagStatus,
+  CATALOG_ERROR_CODES,
+  createBrand,
+  createCategory,
+  createCollection,
+  createProduct,
+  createTag,
+  deactivateVariant,
+  deleteBrand,
+  deleteCategory,
+  deleteCollection,
+  deleteProduct,
+  deleteTag,
+  duplicateProduct,
+  generateVariants,
+  moveCategoryDown,
+  moveCategoryUp,
+  rebuildVariantKeys,
+  reorderCategories,
+  reorderCollections,
+  setProductStatus,
+  toggleBrandStatus,
+  toggleTagStatus,
+  updateBrand,
+  updateCategory,
+  updateCollection,
+  updateProduct,
+  updateTag,
+  upsertVariantImages,
+  type BrandCommandInput,
+  type CatalogCommandOptions,
+  type CatalogErrorCode,
+  type CategoryCommandInput,
+  type CollectionCommandInput,
+  type CreateProductCommandInput,
+  type CreateVariantCommandInput,
+  type GenerateVariantsCommandInput,
+  type ProductCommandOptions,
+  type ProductEditData,
+  type ProductListFilters,
+  type ProductListItem,
+  type ProductListResult,
+  type ProductVariantEditRow,
+  type TagCommandInput,
+  type UpdateProductCommandInput,
+  type UpdateVariantCommandInput,
+  type UpsertVariantImagesCommandInput,
+} from './features/commands';
+
+// ─── Plain Admin Catalog queries (uncached reads, zero raw throws) ────────────
+export {
+  checkBrandSlugAvailable,
+  checkCategorySlugAvailable,
+  checkCollectionSlugAvailable,
+  checkProductSkuAvailable,
+  checkProductSlugAvailable,
+  checkTagSlugAvailable,
+  getAdminBrandById,
+  getAdminBrands,
+  getAdminCatalogCounts,
+  getAdminCategories,
+  getAdminCategoryById,
+  getAdminCategoryTree,
+  getAdminCollectionById,
+  getAdminCollections,
+  getAdminProductForEdit,
+  getAdminProductsList,
+  getAdminTagById,
+  getAdminTags,
+  getAdminTagsGrouped,
+  getBrandProductCount,
+  getCatalogHealthStats,
+  getCategoryProductCount,
+  getCategoryProductDistribution,
+  getTagProductCount,
+  listDistinctTagGroups,
+  type AdminCatalogCounts,
+  type AdminCategoryRow,
+  type AdminCategoryTreeNode,
+  type AdminCollectionRow,
+  type AdminCollectionWithTags,
+  type AdminTagRow,
+} from './features/admin-queries';

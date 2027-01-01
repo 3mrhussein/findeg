@@ -17,12 +17,12 @@ import { InfoTab } from './tabs/InfoTab';
 import { VariantsTab } from './tabs/VariantsTab';
 import { MediaTab } from './tabs/MediaTab';
 import { SeoTab } from './tabs/SeoTab';
-import type { Brand, Tag } from '@findeg/catalog';
+import type { Brand, ProductEditData, Tag } from '@findeg/catalog';
 import { ProductFormSchema, ProductFormValues } from '@/interfaces';
 import { createProduct, updateProduct } from '@data/products/actions';
 
 interface ProductFormProps {
-  initialData?: import('@findeg/catalog').Product;
+  initialData?: import('@findeg/catalog').Product | ProductEditData;
   categories: import('@findeg/catalog').Category[];
   brands: Brand[];
   tags: Tag[];
@@ -127,37 +127,35 @@ export function ProductForm({
 
   const onSubmit = async (values: ProductFormValues) => {
     startTransition(async () => {
+      const mappedVariants = values.variants.map((variant) => ({
+        ...variant,
+        localizedLabel: {
+          en: variant.localizedLabel.en,
+          ar: variant.localizedLabel.ar || '',
+        },
+      }));
       const result = initialData
-        ? await updateProduct(initialData.id, {
-            ...values,
-            pricingMode: 'per-variant',
-            variants: values.variants.map((variant) => ({
-              ...variant,
-              localizedLabel: {
-                en: variant.localizedLabel.en,
-                ar: variant.localizedLabel.ar || '',
-              } satisfies Record<Locale, string | undefined>,
-            })),
+        ? await updateProduct({
+            id: initialData.id,
+            input: {
+              ...values,
+              pricingMode: 'per-variant',
+              variants: mappedVariants,
+            },
           })
         : await createProduct({
             ...values,
             pricingMode: 'per-variant',
-            variants: values.variants.map((variant) => ({
-              ...variant,
-              localizedLabel: {
-                en: variant.localizedLabel.en,
-                ar: variant.localizedLabel.ar || '',
-              } satisfies Record<Locale, string | undefined>,
-            })),
+            variants: mappedVariants,
           });
 
-      if (result.success) {
+      if (result.ok) {
         toast.success(initialData ? t('updated') : t('created'));
-        if (!initialData && result.data?.productId) {
-          router.push(`/products/${result.data?.productId}/edit`);
+        if (!initialData && result.data.productId) {
+          router.push(`/products/${result.data.productId}/edit`);
         }
       } else {
-        toast.error(result.error || 'Save failed');
+        toast.error(result.error.code || 'Save failed');
       }
     });
   };

@@ -1,125 +1,132 @@
 'use server';
 
-import { TagInput } from '@findeg/catalog';
 import { updateTag } from 'next/cache';
-import { createAdministrationServices } from '@/lib/administration';
-import { PERMISSION_CODES } from '@findeg/identity/types';
-import { requireStaffAction } from '@lib/auth-guard';
-import { getErrorMessage } from '@lib/type-guards';
+import {
+  bulkDeleteTags,
+  bulkUpdateTagStatus,
+  checkTagSlugAvailable,
+  createTag,
+  deleteTag,
+  getTagProductCount,
+  listDistinctTagGroups,
+  TagInputSchema,
+  toggleTagStatus,
+  updateTag as updateCatalogTag,
+} from '@findeg/catalog';
+import { ok } from '@findeg/domain-errors';
+import { PERMISSION_CODES } from '@findeg/identity';
+import { z } from 'zod';
+import { defineAction } from '../_shared/define-action';
 
-/**
- * Admin Tag Actions (Dashboard Data Layer)
- */
+const UPDATE_TAG_SCHEMA = z.object({
+  id: z.number().int().positive(),
+  input: TagInputSchema,
+});
 
-export async function createTagAction(input: TagInput) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_TAGS_WRITE, 'create tag');
-    const { tags } = createAdministrationServices();
-    const result = await tags.create(input);
-    updateTag('tags');
-    return { success: true, data: result };
-  } catch (error: unknown) {
-    console.error('[createTagAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+const TAG_ID_SCHEMA = z.object({
+  id: z.number().int().positive(),
+});
 
-export async function updateTagAction(id: number, input: TagInput) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_TAGS_WRITE, 'update tag');
-    const { tags } = createAdministrationServices();
-    const result = await tags.update(id, input);
-    updateTag('tags');
-    return { success: true, data: result };
-  } catch (error: unknown) {
-    console.error('[updateTagAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+const BULK_TAG_STATUS_SCHEMA = z.object({
+  ids: z.array(z.number().int().positive()),
+  isActive: z.boolean(),
+});
 
-export async function deleteTagAction(id: number) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_TAGS_WRITE, 'delete tag');
-    const { tags } = createAdministrationServices();
-    await tags.delete(id);
-    updateTag('tags');
-    return { success: true };
-  } catch (error: unknown) {
-    console.error('[deleteTagAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+const BULK_TAG_IDS_SCHEMA = z.object({
+  ids: z.array(z.number().int().positive()),
+});
 
-export async function bulkUpdateTagsStatusAction(ids: number[], isActive: boolean) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_TAGS_WRITE, 'bulk update tags status');
-    const { tags } = createAdministrationServices();
-    await tags.bulkUpdateStatus(ids, isActive);
-    updateTag('tags');
-    return { success: true };
-  } catch (error: unknown) {
-    console.error('[bulkUpdateTagsStatusAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+const CHECK_TAG_SLUG_SCHEMA = z.object({
+  slug: z.string().trim().min(1),
+  excludeId: z.number().int().positive().optional(),
+});
 
-export async function bulkDeleteTagsAction(ids: number[]) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_TAGS_WRITE, 'bulk delete tags');
-    const { tags } = createAdministrationServices();
-    await tags.bulkDelete(ids);
-    updateTag('tags');
-    return { success: true };
-  } catch (error: unknown) {
-    console.error('[bulkDeleteTagsAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+export const createTagAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_TAGS_WRITE },
+  input: TagInputSchema,
+  handler: async ({ input, actor }) => {
+    const result = await createTag({ userId: actor.userId }, input);
+    if (result.ok) updateTag('tags');
+    return result;
+  },
+});
 
-export async function toggleTagStatusAction(id: number) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_TAGS_WRITE, 'toggle tag status');
-    const { tags } = createAdministrationServices();
-    const result = await tags.toggleTagStatus(id);
-    updateTag('tags');
-    return { success: true, isActive: result.isActive, data: result };
-  } catch (error: unknown) {
-    console.error('[toggleTagStatusAction]', error);
-    return { success: false, error: getErrorMessage(error), isActive: false };
-  }
-}
+export const updateTagAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_TAGS_WRITE },
+  input: UPDATE_TAG_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await updateCatalogTag({ userId: actor.userId }, input.id, input.input);
+    if (result.ok) updateTag('tags');
+    return result;
+  },
+});
 
-export async function getTagProductCountAction(tagId: number) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_TAGS_READ, 'get tag product count');
-    const { tags } = createAdministrationServices();
-    const count = await tags.getTagProductCount(tagId);
-    return { success: true, count };
-  } catch (error: unknown) {
-    console.error('[getTagProductCountAction]', error);
-    return { success: false, error: getErrorMessage(error), count: 0 };
-  }
-}
+export const deleteTagAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_TAGS_WRITE },
+  input: TAG_ID_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await deleteTag({ userId: actor.userId }, input.id);
+    if (result.ok) updateTag('tags');
+    return result;
+  },
+});
 
-export async function getDistinctTagGroupsAction() {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_TAGS_READ, 'get distinct tag groups');
-    const { tags } = createAdministrationServices();
-    const groups = await tags.getDistinctGroups();
-    return { success: true, groups };
-  } catch (error: unknown) {
-    console.error('[getDistinctTagGroupsAction]', error);
-    return { success: false, error: getErrorMessage(error), groups: [] };
-  }
-}
+export const bulkUpdateTagsStatusAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_TAGS_WRITE },
+  input: BULK_TAG_STATUS_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await bulkUpdateTagStatus(
+      { userId: actor.userId },
+      { ids: input.ids, isActive: input.isActive },
+    );
+    if (result.ok) updateTag('tags');
+    return result;
+  },
+});
 
-export async function checkTagSlugAvailableAction(slug: string, excludeId?: number) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_TAGS_READ, 'check tag slug available');
-    const { tags } = createAdministrationServices();
-    const available = await tags.checkSlugAvailable(slug, excludeId);
-    return { success: true, available };
-  } catch (error: unknown) {
-    return { success: false, error: getErrorMessage(error), available: true };
-  }
-}
+export const bulkDeleteTagsAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_TAGS_WRITE },
+  input: BULK_TAG_IDS_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await bulkDeleteTags({ userId: actor.userId }, input.ids);
+    if (result.ok) updateTag('tags');
+    return result;
+  },
+});
+
+export const toggleTagStatusAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_TAGS_WRITE },
+  input: TAG_ID_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await toggleTagStatus({ userId: actor.userId }, input.id);
+    if (result.ok) updateTag('tags');
+    return result;
+  },
+});
+
+export const getTagProductCountAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_TAGS_READ },
+  input: TAG_ID_SCHEMA,
+  handler: async ({ input }) => {
+    const count = await getTagProductCount(input.id);
+    return ok({ count });
+  },
+});
+
+export const getDistinctTagGroupsAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_TAGS_READ },
+  input: z.object({}).optional(),
+  handler: async () => {
+    const groups = await listDistinctTagGroups();
+    return ok({ groups });
+  },
+});
+
+export const checkTagSlugAvailableAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_TAGS_READ },
+  input: CHECK_TAG_SLUG_SCHEMA,
+  handler: async ({ input }) => {
+    const available = await checkTagSlugAvailable(input.slug, input.excludeId);
+    return ok({ available });
+  },
+});

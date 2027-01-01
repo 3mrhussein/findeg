@@ -1,36 +1,56 @@
 /**
  * Collection Queries (Dashboard Data Layer)
  *
- * Uses "use cache" directive to wrap backend service calls.
+ * Uncached staff reads calling `@findeg/catalog` directly.
  */
-'use cache';
-
 import 'server-only';
-import { cacheLife, cacheTag } from 'next/cache';
-import { createAdministrationServices } from '@/lib/administration';
+import {
+  getAdminCollectionById,
+  getAdminCollections,
+  type AdminCollectionRow,
+  type Collection,
+  type Tag,
+} from '@findeg/catalog';
 
-/**
- * Get all collections
- *
- * Cache: Tagged with 'collections', revalidated on collection mutations
- */
-export async function getCollections(includeInactive: boolean = true) {
-  cacheTag('collections');
-  cacheLife('hours');
-
-  const { collections } = createAdministrationServices();
-  return await collections.getAll(includeInactive);
+function toCollectionDto(row: AdminCollectionRow): Collection {
+  return {
+    id: row.id,
+    slug: row.slug,
+    localizedTitle: {
+      en: row.localizedTitle.en ?? '',
+      ...(row.localizedTitle.ar !== undefined ? { ar: row.localizedTitle.ar } : {}),
+    },
+    ...(row.localizedSubtitle
+      ? {
+          localizedSubtitle: {
+            en: row.localizedSubtitle.en ?? '',
+            ...(row.localizedSubtitle.ar !== undefined ? { ar: row.localizedSubtitle.ar } : {}),
+          },
+        }
+      : {}),
+    ...(row.heroImageUrl ? { heroImageUrl: row.heroImageUrl } : {}),
+    sortOrder: row.sortOrder,
+    isActive: row.isActive,
+  };
 }
 
-/**
- * Get collection by ID with tags
- *
- * Cache: Tagged with 'collections'
- */
-export async function getCollectionById(id: number) {
-  cacheTag('collections');
-  cacheLife('hours');
+export async function getCollections(includeInactive: boolean = true): Promise<Collection[]> {
+  const rows = await getAdminCollections(includeInactive);
+  return rows.map(toCollectionDto);
+}
 
-  const { collections } = createAdministrationServices();
-  return await collections.getById(id);
+export async function getCollectionById(
+  id: number,
+): Promise<(Collection & { tags: Tag[] }) | null> {
+  const row = await getAdminCollectionById(id);
+  if (!row) return null;
+  return {
+    ...toCollectionDto(row),
+    tags: row.tags.map((t) => ({
+      ...t,
+      icon: t.icon ?? undefined,
+      color: t.color ?? undefined,
+      scope: t.scope as Tag['scope'],
+    })),
+  };
 }

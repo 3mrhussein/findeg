@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DomainError } from '@findeg/domain-errors';
 import {
   deleteUnusedVariantBalances,
+  getVariantIdsWithStockHistory,
   VariantHasInventoryHistoryError,
   type InventoryTransaction,
 } from '../index';
@@ -113,5 +114,36 @@ describe('deleteUnusedVariantBalances', () => {
       return true;
     });
     expect(del).not.toHaveBeenCalled();
+  });
+});
+
+describe('getVariantIdsWithStockHistory', () => {
+  it('returns an empty set without querying when variantIds is empty', async () => {
+    const { tx, select } = fakeTx({});
+    const result = await getVariantIdsWithStockHistory([], tx);
+    expect(result).toEqual(new Set());
+    expect(select).not.toHaveBeenCalled();
+  });
+
+  it('returns deduplicated variant ids present in stock movements or reservations', async () => {
+    let step = 0;
+    const select = vi.fn(() => ({
+      from: vi.fn(() => ({
+        where: vi.fn(() => {
+          step += 1;
+          return Promise.resolve(
+            step === 1
+              ? [{ variantId: 5 }, { variantId: 5 }]
+              : [{ variantId: 8 }, { variantId: 5 }],
+          );
+        }),
+      })),
+    }));
+    const executor = { select } as unknown as InventoryTransaction;
+
+    const result = await getVariantIdsWithStockHistory([8, 5, 2], executor);
+
+    expect(select).toHaveBeenCalledTimes(2);
+    expect(result).toEqual(new Set([5, 8]));
   });
 });

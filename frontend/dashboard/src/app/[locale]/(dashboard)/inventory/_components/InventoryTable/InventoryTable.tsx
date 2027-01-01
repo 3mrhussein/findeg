@@ -82,12 +82,12 @@ export function InventoryTable({ products }: InventoryTableProps) {
         variantId: product?.variants?.[0]?.id ?? 0,
         quantity: editStock,
       });
-      if (result.success) {
+      if (result.ok) {
         toast({ title: 'Stock updated', description: 'Inventory updated successfully.' });
         setEditingId(null);
         router.refresh();
       } else {
-        toast({ variant: 'destructive', title: 'Error', description: result.error });
+        toast({ variant: 'destructive', title: 'Error', description: result.error.code });
       }
     } catch {
       toast({ variant: 'destructive', title: 'Error', description: 'Failed to save.' });
@@ -135,8 +135,8 @@ export function InventoryTable({ products }: InventoryTableProps) {
     if (updates.length === 0) return;
     setBatchSaving(true);
     try {
-      const result = await bulkUpdateStock(updates);
-      if (result.success) {
+      const result = await bulkUpdateStock({ updates });
+      if (result.ok) {
         toast({
           title: 'Batch update complete',
           description: `Updated ${updates.length} products.`,
@@ -144,7 +144,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
         setSelectedProductIds([]);
         router.refresh();
       } else {
-        toast({ variant: 'destructive', title: 'Error', description: result.error });
+        toast({ variant: 'destructive', title: 'Error', description: result.error.code });
       }
     } catch {
       toast({
