@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { type NextRequest, NextResponse } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
 import { routing } from './i18n/routing';
@@ -7,8 +7,17 @@ const handleI18nRouting = createMiddleware(routing);
 
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 
-function sha256(value: string): Buffer {
-  return createHash('sha256').update(value, 'utf8').digest();
+function constantTimeEqualStrings(supplied: string, expected: string): boolean {
+  const suppliedBuf = Buffer.from(supplied, 'utf8');
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  const length = Math.max(suppliedBuf.length, expectedBuf.length);
+  const paddedSupplied = Buffer.alloc(length);
+  const paddedExpected = Buffer.alloc(length);
+  suppliedBuf.copy(paddedSupplied);
+  expectedBuf.copy(paddedExpected);
+  return (
+    timingSafeEqual(paddedSupplied, paddedExpected) && suppliedBuf.length === expectedBuf.length
+  );
 }
 
 function isAuthorizedBasicAuth(
@@ -32,7 +41,7 @@ function isAuthorizedBasicAuth(
     return false;
   }
   const suppliedPassword = decoded.slice(separatorIndex + 1);
-  return timingSafeEqual(sha256(suppliedPassword), sha256(expectedPassword));
+  return constantTimeEqualStrings(suppliedPassword, expectedPassword);
 }
 
 function isNonI18nPath(pathname: string): boolean {

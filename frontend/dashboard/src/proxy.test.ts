@@ -91,7 +91,14 @@ describe('dashboard proxy', () => {
     process.env.APP_ENV = 'staging';
     process.env.STAGING_BASIC_AUTH_PASSWORD = 'correct-staging-password';
 
-    for (const header of ['Bearer token', 'Basic !!!', basicAuthHeader('tester', 'wrong')]) {
+    for (const header of [
+      'Bearer token',
+      'Basic !!!',
+      basicAuthHeader('tester', 'wrong'),
+      basicAuthHeader('tester', 'correct-staging-passwor'),
+      basicAuthHeader('tester', 'correct-staging-password-extra'),
+      basicAuthHeader('tester', 'correct-staging-password\0'),
+    ]) {
       const response = proxy(
         new NextRequest('http://localhost:3001/en', {
           headers: { authorization: header },
