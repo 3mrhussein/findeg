@@ -6,5 +6,4 @@ accepts an injected identity resolver; Identity owns account eligibility, permis
 and session payload contracts. Catalog owns locale/translation adapters.
 
 Core no longer publishes Domain or schema compatibility facades. Consumers import
-context contracts from their owning package. Infrastructure entries are listed in
-[ADR-0022](../../../../docs/adr/0022-bounded-contexts-data-ownership-and-platform-spine.md).
+context contracts from their owning package. Infrastructure entries are public through package `exports` maps ([ADR-0022](../../../../docs/adr/0022-bounded-contexts-data-ownership-and-platform-spine.md)).

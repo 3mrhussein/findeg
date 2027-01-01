@@ -2,6 +2,8 @@
 
 Decisions in force, grouped by area. Each file says what was decided and why. A decision that is replaced is deleted and stays in git history. Where a decision describes a target, its file says so.
 
+ADRs 0003, 0004, 0007, 0010, 0011, 0013 and 0014 predate ADRs 0022-0029. Where they conflict, 0022-0029 win. The school-list, offer, partner and report amendments accepted in [#657](https://github.com/3mrhussein/findeg/issues/657) are written into 0003, 0004, 0007, 0010, 0011 and 0014 in Phase 8.
+
 ## Platform and architecture
 
 - [`@findeg/domain` is FindEg's pure, rich business domain](0018-domain-package-is-the-pure-rich-business-domain.md)

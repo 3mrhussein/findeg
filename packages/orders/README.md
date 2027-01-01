@@ -1,6 +1,6 @@
 # Orders
 
-Sales and Orders context: Order reads and Staff lifecycle commands (`createOrders`), Checkout (`createCheckoutService`: Quote, validation and Order Acceptance) and Guest Order Access (`createGuestAccessService`). Checkout and Guest Order Access moved here from Backend (ADR-0022).
+Sales and Orders context: Order reads and Staff lifecycle commands (`createOrders`), Checkout (`createCheckoutService`: Quote, validation and Order Acceptance) and Guest Order Access (`createGuestAccessService`). Checkout and Guest Order Access moved here from Backend; Orders owns guest access (ADR-0022).
 
 - Checkout `validate` quotes a cart or School Supply List selection; `accept` runs the acceptance transaction (idempotency, re-quote under locks, stock allocation, Order and Outbox row together). The Outbox enqueue is a port: the composition supplies `enqueue` from Backend infrastructure. Checkout's receipts and Quote shapes are in `@findeg/orders/types`.
 - Guest Order Access (the emailed-code flow; its target is ADR-0027): `requestAccess` answers success for well-formed input and enqueues one access email only for a matching guest Order. `verify` consumes the request on a correct code and returns a 30-minute token for that one reference; `getOrder` returns the Order only for that token. The secret is injected as `secret()` and read per operation, so a missing secret fails closed. Codes are minted per send and stored only as HMACs.
