@@ -164,7 +164,7 @@ Ensure you have Node.js 24 (see `.nvmrc`), `pnpm 11`, and `Docker` installed.
 3. **Database Spinup (Docker)**:
    ```bash
    pnpm db:setup
-   # Starts Postgres, then runs drizzle-kit generate, drizzle-kit push and db/seed.ts
+   # Starts Postgres, then runs db:migrate and db/seed.ts
    ```
 4. **Development Mode**:
    ```bash

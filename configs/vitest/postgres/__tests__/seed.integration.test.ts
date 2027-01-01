@@ -9,7 +9,17 @@ import { connectToTestDatabase, type TestDatabase } from '..';
 
 const run = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
-const schemas = ['identity', 'catalog', 'sales', 'inventory', 'school_engine', 'system'];
+const schemas = [
+  'platform',
+  'identity',
+  'catalog',
+  'partners',
+  'school_lists',
+  'pricing',
+  'orders',
+  'inventory',
+  'payments',
+];
 
 describe('seeded database generated IDs', () => {
   let testDb: TestDatabase;

@@ -201,8 +201,23 @@ describe('public injected Orders package on PostgreSQL', () => {
   it('an audit failure rolls back both Refund statuses', async () => {
     const row = await seed('delivered', 'paid');
     const before = await api().detail(row.id);
-    await expect(api().refund({ ...writer, userId: 2_000_000_000 }, row.id)).rejects.toThrow();
-    expect(await api().detail(row.id)).toEqual(before);
+    const fnName = `reject_test_audit_refund_${String(row.id)}`;
+    await testDb.db.execute(
+      sql.raw(`create function platform.${fnName}() returns trigger language plpgsql as $$
+      begin if NEW.entity_id = '${String(row.id)}' then raise exception 'test audit failure'; end if; return NEW; end; $$`),
+    );
+    await testDb.db.execute(
+      sql.raw(
+        `create trigger ${fnName} before insert on platform.audit_log for each row execute function platform.${fnName}()`,
+      ),
+    );
+    try {
+      await expect(api().refund(writer, row.id)).rejects.toThrow();
+      expect(await api().detail(row.id)).toEqual(before);
+    } finally {
+      await testDb.db.execute(sql.raw(`drop trigger ${fnName} on platform.audit_log`));
+      await testDb.db.execute(sql.raw(`drop function platform.${fnName}()`));
+    }
   });
 
   it('refuses Refund until the delivered Order is paid', async () => {
@@ -288,23 +303,36 @@ describe('public injected Orders package on PostgreSQL', () => {
   it('audit failure rolls back status metadata and durable enqueue', async () => {
     const row = await seed('shipped');
     const before = await api().detail(row.id);
-    await expect(
-      api().changeStatus({ ...writer, userId: 2_000_000_000 }, row.id, {
-        status: 'delivered',
-        adminNotes: 'must roll back',
-      }),
-    ).rejects.toThrow();
-    expect(await api().detail(row.id)).toEqual(before);
-    expect(
-      await testDb.db
-        .select()
-        .from(outbox)
-        .where(eq(outbox.id, `order-status:${row.orderReference}:delivered`)),
-    ).toEqual([]);
-    await expect(
-      api().changePaymentStatus({ ...writer, userId: 2_000_000_000 }, row.id, 'paid'),
-    ).rejects.toThrow();
-    expect(await api().detail(row.id)).toEqual(before);
+    const fnName = `reject_test_audit_status_${String(row.id)}`;
+    await testDb.db.execute(
+      sql.raw(`create function platform.${fnName}() returns trigger language plpgsql as $$
+      begin if NEW.entity_id = '${String(row.id)}' then raise exception 'test audit failure'; end if; return NEW; end; $$`),
+    );
+    await testDb.db.execute(
+      sql.raw(
+        `create trigger ${fnName} before insert on platform.audit_log for each row execute function platform.${fnName}()`,
+      ),
+    );
+    try {
+      await expect(
+        api().changeStatus(writer, row.id, {
+          status: 'delivered',
+          adminNotes: 'must roll back',
+        }),
+      ).rejects.toThrow();
+      expect(await api().detail(row.id)).toEqual(before);
+      expect(
+        await testDb.db
+          .select()
+          .from(outbox)
+          .where(eq(outbox.id, `order-status:${row.orderReference}:delivered`)),
+      ).toEqual([]);
+      await expect(api().changePaymentStatus(writer, row.id, 'paid')).rejects.toThrow();
+      expect(await api().detail(row.id)).toEqual(before);
+    } finally {
+      await testDb.db.execute(sql.raw(`drop trigger ${fnName} on platform.audit_log`));
+      await testDb.db.execute(sql.raw(`drop function platform.${fnName}()`));
+    }
   });
   it('serializes concurrent commands with exactly one audit and notification', async () => {
     const row = await seed();

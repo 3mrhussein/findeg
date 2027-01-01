@@ -3,11 +3,15 @@ import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { bulkDeleteProducts, updateProductWithVariantsInDb } from '@findeg/db/queries';
 import {
+  businessPartners,
   categories,
   inventoryBalances,
+  orderItems,
   orders,
   products,
   productVariants,
+  schoolSupplyListItems,
+  schoolSupplyLists,
   stockMovements,
   stockReservations,
   warehouses,
@@ -157,5 +161,111 @@ describe('deleteUnusedVariantBalances on real PostgreSQL', () => {
     expect(await testDb.db.select().from(products).where(eq(products.id, product.id))).toHaveLength(
       1,
     );
+  });
+
+  it('blocks deleting a variant referenced by order_items, stock_reservations, stock_movements, or school_supply_list_items under ON DELETE RESTRICT', async () => {
+    const suffix = randomUUID();
+    const orderCase = await seedDraftWithBalance();
+    await testDb.db
+      .delete(inventoryBalances)
+      .where(eq(inventoryBalances.variantId, orderCase.variant.id));
+    const [order] = await testDb.db
+      .insert(orders)
+      .values({
+        guestEmail: 'dvc-order@example.com',
+        subtotal: '10.00',
+        shippingCost: '0.00',
+        totalAmount: '10.00',
+      })
+      .returning();
+    await testDb.db.insert(orderItems).values({
+      orderId: order.id,
+      productId: orderCase.product.id,
+      variantId: orderCase.variant.id,
+      quantity: 1,
+      unitPrice: '10.00',
+      lineTotal: '10.00',
+    });
+    await expect(
+      testDb.db.delete(productVariants).where(eq(productVariants.id, orderCase.variant.id)),
+    ).rejects.toMatchObject({
+      cause: { code: '23503', constraint_name: 'order_items_variant_id_product_variants_id_fk' },
+    });
+
+    const reservationCase = await seedDraftWithBalance();
+    await testDb.db
+      .delete(inventoryBalances)
+      .where(eq(inventoryBalances.variantId, reservationCase.variant.id));
+    await testDb.db.insert(stockReservations).values({
+      orderId: order.id,
+      variantId: reservationCase.variant.id,
+      warehouseId: reservationCase.warehouse.id,
+      quantity: 1,
+    });
+    await expect(
+      testDb.db.delete(productVariants).where(eq(productVariants.id, reservationCase.variant.id)),
+    ).rejects.toMatchObject({
+      cause: {
+        code: '23503',
+        constraint_name: 'stock_reservations_variant_id_product_variants_id_fk',
+      },
+    });
+
+    const movementCase = await seedDraftWithBalance();
+    await testDb.db
+      .delete(inventoryBalances)
+      .where(eq(inventoryBalances.variantId, movementCase.variant.id));
+    await testDb.db.insert(stockMovements).values({
+      variantId: movementCase.variant.id,
+      warehouseId: movementCase.warehouse.id,
+      movementType: 'receipt',
+      quantity: 1,
+      referenceType: 'manual',
+    });
+    await expect(
+      testDb.db.delete(productVariants).where(eq(productVariants.id, movementCase.variant.id)),
+    ).rejects.toMatchObject({
+      cause: {
+        code: '23503',
+        constraint_name: 'stock_movements_variant_id_product_variants_id_fk',
+      },
+    });
+
+    const listCase = await seedDraftWithBalance();
+    await testDb.db
+      .delete(inventoryBalances)
+      .where(eq(inventoryBalances.variantId, listCase.variant.id));
+    const [partner] = await testDb.db
+      .insert(businessPartners)
+      .values({
+        code: `dvc-school-${suffix.slice(0, 8)}`,
+        nameEn: 'DVC School',
+        nameAr: 'مدرسة',
+        status: 'active',
+      })
+      .returning();
+    const [list] = await testDb.db
+      .insert(schoolSupplyLists)
+      .values({
+        businessPartnerId: partner.id,
+        grade: 'Grade 1',
+        academicYear: '2026-2027',
+        localizedTitle: { en: 'List', ar: 'قائمة' },
+      })
+      .returning();
+    await testDb.db.insert(schoolSupplyListItems).values({
+      listId: list.id,
+      variantId: listCase.variant.id,
+      exactItem: true,
+      localizedLabel: { en: 'Item', ar: 'بند' },
+    });
+    await expect(
+      testDb.db.delete(productVariants).where(eq(productVariants.id, listCase.variant.id)),
+    ).rejects.toMatchObject({
+      cause: {
+        code: '23503',
+        constraint_name: 'school_supply_list_items_variant_id_product_variants_id_fk',
+      },
+    });
   });
 });

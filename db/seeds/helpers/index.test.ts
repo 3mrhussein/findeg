@@ -2,7 +2,17 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { synchronizeSeedSequences, truncateTables } from './index';
 
-const schemas = ['identity', 'catalog', 'sales', 'inventory', 'school_engine', 'system'];
+const schemas = [
+  'platform',
+  'identity',
+  'catalog',
+  'partners',
+  'school_lists',
+  'pricing',
+  'orders',
+  'inventory',
+  'payments',
+];
 const dialect = new PgDialect();
 const column = {
   schemaName: 'catalog',
@@ -110,14 +120,15 @@ describe('truncateTables', () => {
     const execute = vi
       .fn()
       .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ tablename: 'brands' }, { tablename: 'order' }])
       .mockResolvedValue([]);
     await truncateTables({ execute });
     expect(execute).toHaveBeenCalledTimes(schemas.length + 1);
-    expect(dialect.sqlToQuery(execute.mock.calls[2][0]).sql).toBe(
+    expect(dialect.sqlToQuery(execute.mock.calls[3][0]).sql).toBe(
       'TRUNCATE TABLE "catalog"."brands", "catalog"."order" RESTART IDENTITY CASCADE',
     );
-    expect(dialect.sqlToQuery(execute.mock.calls[3][0]).params).toEqual(['sales']);
+    expect(dialect.sqlToQuery(execute.mock.calls[4][0]).params).toEqual(['partners']);
   });
 
   it.each(['discovery', 'truncation'])(

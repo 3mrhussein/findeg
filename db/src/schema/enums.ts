@@ -1,4 +1,4 @@
-import { identitySchema, salesSchema } from './schemas';
+import { identitySchema, ordersSchema } from './schemas';
 import { ORDER_STATUSES, PAYMENT_STATUSES, PAYMENT_METHOD_TYPES } from '@findeg/domain';
 import { PORTAL_ROLE_VALUES, ACTOR_TYPE_VALUES } from '../types/persistence-values';
 
@@ -15,12 +15,12 @@ export const portalRoleEnum = identitySchema.enum('portal_role', PORTAL_ROLE_VAL
 
 export const actorTypeEnum = identitySchema.enum('actor_type', ACTOR_TYPE_VALUES);
 
-// --- Sales Domain ---
+// --- Orders Domain ---
 
-export const orderStatusEnum = salesSchema.enum('order_status', ORDER_STATUSES);
+export const orderStatusEnum = ordersSchema.enum('order_status', ORDER_STATUSES);
 
-export const paymentStatusEnum = salesSchema.enum('payment_status', PAYMENT_STATUSES);
+export const paymentStatusEnum = ordersSchema.enum('payment_status', PAYMENT_STATUSES);
 
-export const paymentMethodEnum = salesSchema.enum('payment_method', PAYMENT_METHOD_TYPES);
+export const paymentMethodEnum = ordersSchema.enum('payment_method', PAYMENT_METHOD_TYPES);
 
 // --- Catalog Domain ---
