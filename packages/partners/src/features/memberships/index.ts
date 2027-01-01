@@ -6,7 +6,6 @@ import {
   getCurrentPartnerMembership,
   getPartnerInvitationByTokenDigest,
   getPartnerMembershipById,
-  getPartnerUserById,
   insertPartnerAccessHistory,
   insertPartnerMembership,
   listActivePartnerMembershipsForUser,
@@ -14,13 +13,13 @@ import {
   lockBusinessPartnerById,
   setPartnerInvitationStatus,
   updatePartnerMembership,
-  verifyUserEmailIfUnset,
   type PartnerDatabase,
   type PartnerExecutor,
   type PartnerMembershipRow,
   type PartnerTransaction,
 } from '@findeg/db/queries/partners';
 import type { BusinessPartnerRow } from '@findeg/db/queries/partners';
+import { getPartnerUserById, getPartnerUsersByIds, verifyUserEmailIfUnset } from '@findeg/identity';
 import {
   acceptPartnerInvitation,
   changePartnerMembership,
@@ -278,13 +277,24 @@ export class MembershipService implements IMembershipService {
     const db = await this.getDb();
     if (!(await this.mayManageMembers(db, actor, partnerId))) return fail('forbidden');
     const rows = await listCurrentPartnerMembers(db, partnerId);
+    const profiles = await getPartnerUsersByIds(
+      db,
+      rows.map((row) => row.userId),
+    );
+    const profileById = new Map(profiles.map((profile) => [profile.id, profile]));
     return ok(
-      rows.map((row) => ({
-        ...toMembership(row),
-        email: row.email,
-        firstName: row.firstName,
-        lastName: row.lastName,
-      })),
+      rows.flatMap((row) => {
+        const profile = profileById.get(row.userId);
+        if (!profile) return [];
+        return [
+          {
+            ...toMembership(row),
+            email: profile.email,
+            firstName: profile.firstName,
+            lastName: profile.lastName,
+          },
+        ];
+      }),
     );
   }
 

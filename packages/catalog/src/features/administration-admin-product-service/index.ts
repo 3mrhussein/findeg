@@ -1,3 +1,4 @@
+import type { BeforeDeleteVariants } from '@findeg/db/queries';
 import type { ID } from '@findeg/db/types';
 import type { IAdminProductService } from '../administration-i-admin-product-service/types';
 import type { IAuditLogService } from '../administration-i-audit-log-service/types';
@@ -42,11 +43,16 @@ export class AdminProductService implements IAdminProductService {
    * Creates an instance of AdminProductService.
    *
    * @param auditLogService - Optional service for tracking mutations.
+   * @param beforeDeleteVariants - In-transaction cleanup hook invoked before deleting variants/products.
    */
-  constructor(private auditLogService?: IAuditLogService) {
+  constructor(
+    private auditLogService?: IAuditLogService,
+    beforeDeleteVariants?: BeforeDeleteVariants,
+  ) {
     this.readService = new AdminProductReadService();
     this.mutationService = new AdminProductMutationService({
       auditLogService: this.auditLogService,
+      beforeDeleteVariants,
     });
     this.variantService = new AdminProductVariantService(this.auditLogService);
   }
