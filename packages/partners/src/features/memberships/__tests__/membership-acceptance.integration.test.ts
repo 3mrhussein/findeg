@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { getTableConfig } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { Sql } from 'postgres';
 import * as schema from '@findeg/db/schema';
@@ -109,6 +110,55 @@ describe('Partner Invitation acceptance', () => {
           .where(eq(partnerAccessHistory.businessPartnerId, partner.id))
       ).map((row) => row.action),
     ).toEqual(['partner.created', 'invitation.issued', 'membership.accepted']);
+  });
+
+  it('rolls back email verification and membership when a failure occurs after verification', async () => {
+    const item = await fixture(['list-manager']);
+    const { schema: tableSchema, name: tableName } = getTableConfig(partnerAccessHistory);
+    const qualifiedTable = sql.raw(`"${tableSchema ?? 'public'}"."${tableName}"`);
+    const triggerFn = `fail_partner_history_rollback_${String(sequence)}`;
+    const triggerName = `${triggerFn}_trg`;
+
+    await testDb.db.execute(sql`
+      CREATE OR REPLACE FUNCTION ${sql.raw(triggerFn)}() RETURNS trigger AS $$
+      BEGIN
+        IF NEW.business_partner_id = ${item.partner.id} AND NEW.action = 'membership.accepted' THEN
+          RAISE EXCEPTION 'simulated failure after email verification';
+        END IF;
+        RETURN NEW;
+      END;
+      $$ LANGUAGE plpgsql;
+    `);
+    await testDb.db.execute(sql`
+      CREATE TRIGGER ${sql.raw(triggerName)}
+      BEFORE INSERT ON ${qualifiedTable}
+      FOR EACH ROW EXECUTE FUNCTION ${sql.raw(triggerFn)}();
+    `);
+
+    try {
+      await expect(
+        services.memberships.acceptInvitation(item.token, item.session),
+      ).rejects.toThrow();
+    } finally {
+      await testDb.db.execute(
+        sql`DROP TRIGGER IF EXISTS ${sql.raw(triggerName)} ON ${qualifiedTable};`,
+      );
+      await testDb.db.execute(sql`DROP FUNCTION IF EXISTS ${sql.raw(triggerFn)}();`);
+    }
+
+    const [user] = await testDb.db.select().from(users).where(eq(users.id, item.user.id));
+    expect(user.emailVerified).toBeNull();
+    expect(
+      await testDb.db
+        .select()
+        .from(partnerMemberships)
+        .where(eq(partnerMemberships.businessPartnerId, item.partner.id)),
+    ).toHaveLength(0);
+    const [invitation] = await testDb.db
+      .select()
+      .from(partnerInvitations)
+      .where(eq(partnerInvitations.id, item.invitation.id));
+    expect(invitation.status).toBe('pending');
   });
 
   it('preserves an existing email verification timestamp', async () => {
