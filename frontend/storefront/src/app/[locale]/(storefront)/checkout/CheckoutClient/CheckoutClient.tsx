@@ -332,7 +332,10 @@ export function CheckoutClient({
           setAcceptanceFailure({ kind: 'reconfirmation-required', previousQuote, quote });
           return;
         }
-        if (orderJson.error?.code === 'insufficient-stock' && orderJson.error.shortfalls?.length) {
+        if (
+          orderJson.error?.code === 'ORDERS_INSUFFICIENT_STOCK' &&
+          orderJson.error.shortfalls?.length
+        ) {
           pendingAttemptsRef.current.delete(sourceKey);
           setValidatedTotals(null);
           setAcceptanceFailure({

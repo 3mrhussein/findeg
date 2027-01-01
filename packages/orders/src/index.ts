@@ -38,8 +38,18 @@ export type {
   ShippingAddress,
   VariantSnapshot,
 } from './features/input-schemas';
-export { ORDER_STATUS_KIND, orderStatusId } from './features/order-events';
-export type { NotifiedOrderStatus, OrderStatusPayload } from './features/order-events';
+export {
+  ORDER_CONFIRMED_KIND,
+  ORDER_STATUS_KIND,
+  orderConfirmedId,
+  orderStatusId,
+} from './features/order-events';
+export type {
+  NotifiedOrderStatus,
+  OrderConfirmedPayload,
+  OrderStatusPayload,
+} from './features/order-events';
+export type { ConfirmOrderErrorCode } from './features/order-confirmation';
 export {
   InvalidOrderStatusTransitionError,
   InvalidPaymentStatusTransitionError,

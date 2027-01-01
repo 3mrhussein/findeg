@@ -15,7 +15,7 @@ function codeOf(run: () => unknown): string | undefined {
 
 describe('Stock Reservation by Order status', () => {
   it.each([
-    ['pending', 'held'],
+    ['pending', 'none'],
     ['confirmed', 'held'],
     ['processing', 'held'],
     ['shipped', 'held'],
@@ -33,7 +33,7 @@ describe('Stock Reservation by Order status', () => {
 
   it.each([
     ['pending', 'confirmed', null],
-    ['pending', 'cancelled', 'release'],
+    ['pending', 'cancelled', null],
     ['confirmed', 'processing', null],
     ['confirmed', 'cancelled', 'release'],
     ['processing', 'shipped', null],

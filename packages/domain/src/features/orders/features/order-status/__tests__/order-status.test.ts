@@ -58,12 +58,18 @@ describe('Order status changes', () => {
     }
   });
 
-  it('settles the Stock Reservation: consumed on delivery, released on cancellation', () => {
+  it('settles the Stock Reservation: consumed on delivery, released after confirmation, none while pending', () => {
     const shipped = { status: 'shipped', paymentStatus: 'unpaid' } as const;
     expect(changeOrderStatus(shipped, 'delivered').stockSettlement).toBe('consume');
     expect(changeOrderStatus({ ...shipped, status: 'pending' }, 'cancelled').stockSettlement).toBe(
-      'release',
+      null,
     );
+    expect(
+      changeOrderStatus({ ...shipped, status: 'confirmed' }, 'cancelled').stockSettlement,
+    ).toBe('release');
+    expect(
+      changeOrderStatus({ ...shipped, status: 'processing' }, 'cancelled').stockSettlement,
+    ).toBe('release');
     expect(changeOrderStatus({ ...shipped, status: 'pending' }, 'confirmed').stockSettlement).toBe(
       null,
     );

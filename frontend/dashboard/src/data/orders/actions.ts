@@ -27,6 +27,16 @@ export async function updateOrderStatusAction(id: number, input: OrderStatusUpda
     const orders = createOrders();
     // A rejected transition can reveal state changed by another writer.
     // Expire stale reads even when the authorized command fails.
+    if (input.status === 'confirmed') {
+      const confirmed = await orders.confirmOrder(actor, id).finally(() => {
+        updateTag('orders');
+        updateTag('dashboard');
+      });
+      if (!confirmed.ok) {
+        return { success: false, error: confirmed.error.code };
+      }
+      return { success: true, data: confirmed.data };
+    }
     const result = await orders.changeStatus(actor, id, input).finally(() => {
       updateTag('orders');
       updateTag('dashboard');
@@ -61,14 +71,22 @@ export async function bulkUpdateOrderStatusAction(ids: number[], status: OrderSt
     );
 
     const settled = await Promise.allSettled(
-      ids.map((id) => orders.changeStatus(actor, id, update)),
+      ids.map((id) =>
+        status === 'confirmed'
+          ? orders.confirmOrder(actor, id)
+          : orders.changeStatus(actor, id, update),
+      ),
     );
     const failures = settled.flatMap((result, index) => {
       const id = ids[index];
       const ref = refMap.get(id) ?? `#${id}`;
-      return result.status === 'rejected'
-        ? [{ orderId: id, orderReference: ref, error: getErrorMessage(result.reason) }]
-        : [];
+      if (result.status === 'rejected') {
+        return [{ orderId: id, orderReference: ref, error: getErrorMessage(result.reason) }];
+      }
+      if ('ok' in result.value && !result.value.ok) {
+        return [{ orderId: id, orderReference: ref, error: result.value.error.code }];
+      }
+      return [];
     });
 
     updateTag('orders');

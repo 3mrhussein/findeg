@@ -39,7 +39,7 @@ export interface CheckoutAcceptFailure {
   error: {
     code:
       | 'reconfirmation-required'
-      | 'insufficient-stock'
+      | 'ORDERS_INSUFFICIENT_STOCK'
       | 'unavailable-variant'
       | 'unsupported-payment-method'
       | 'validation-error'

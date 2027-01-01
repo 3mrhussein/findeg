@@ -6,3 +6,7 @@ export interface OrderStatusPayload {
   orderId: number;
   status: NotifiedOrderStatus;
 }
+
+export interface OrderConfirmedPayload {
+  orderId: number;
+}

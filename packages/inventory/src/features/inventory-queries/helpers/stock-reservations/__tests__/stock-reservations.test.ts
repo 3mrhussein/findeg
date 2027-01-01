@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   consumeOrderStock,
-  InsufficientStockError,
-  lockOrderStock,
-  persistOrderStock,
   releaseOrderStock,
-  reserveOrderStock,
+  reserve,
   StockReservationStateError,
 } from '../index';
 import type { InventoryQueryTransaction } from '../../../../../helpers/database';
@@ -34,42 +31,45 @@ function makeTx(selectResults: unknown[]) {
 describe('stock-reservations queries', () => {
   it('validates quantities and handles empty lines', async () => {
     const tx = makeTx([]);
-    expect(await reserveOrderStock(1, [], tx)).toEqual([]);
-    await expect(reserveOrderStock(1, [{ variantId: 1, quantity: 0 }], tx)).rejects.toThrow(
-      RangeError,
+    expect(await reserve(tx, 1, [])).toEqual({ ok: true, data: [] });
+    await expect(reserve(tx, 1, [{ variantId: 1, quantity: 0 }])).rejects.toThrow(
+      /positive integer|1 to 999/i,
     );
-    await persistOrderStock(1, [], tx);
     expect(tx.insert).not.toHaveBeenCalled();
   });
 
-  it('locks, aggregates, reserves, and throws InsufficientStockError on shortfall', async () => {
+  it('locks, delegates allocation to domain allocateStock, and returns INVENTORY_INSUFFICIENT_STOCK without writing on shortage', async () => {
     const okTx = makeTx([
       [
-        { variantId: 1, warehouseId: 1, onHand: 2, reserved: 0 },
         { variantId: 1, warehouseId: 2, onHand: 3, reserved: 1 },
+        { variantId: 1, warehouseId: 1, onHand: 2, reserved: 0 },
       ],
       [],
     ]);
-    const reserved = await reserveOrderStock(
-      10,
-      [
-        { variantId: 1, quantity: 2 },
-        { variantId: 1, quantity: 1 },
-      ],
-      okTx,
-    );
-    expect(reserved).toEqual([
-      { variantId: 1, warehouseId: 1, quantity: 2 },
-      { variantId: 1, warehouseId: 2, quantity: 1 },
+    const reserved = await reserve(okTx, 10, [
+      { variantId: 1, quantity: 2 },
+      { variantId: 1, quantity: 1 },
     ]);
+    expect(reserved).toEqual({
+      ok: true,
+      data: [
+        { variantId: 1, warehouseId: 1, quantity: 2 },
+        { variantId: 1, warehouseId: 2, quantity: 1 },
+      ],
+    });
+    expect(okTx.insert).toHaveBeenCalledTimes(2);
 
     const shortTx = makeTx([[{ variantId: 1, warehouseId: 1, onHand: 1, reserved: 0 }], []]);
-    await expect(
-      reserveOrderStock(11, [{ variantId: 1, quantity: 3 }], shortTx),
-    ).rejects.toBeInstanceOf(InsufficientStockError);
-
-    const directLockTx = makeTx([[], []]);
-    expect(await lockOrderStock([1], directLockTx)).toEqual([]);
+    const shortage = await reserve(shortTx, 11, [{ variantId: 1, quantity: 3 }]);
+    expect(shortage).toEqual({
+      ok: false,
+      error: {
+        code: 'INVENTORY_INSUFFICIENT_STOCK',
+        details: { shortfalls: [{ variantId: 1, requested: 3, available: 1 }] },
+      },
+    });
+    expect(shortTx.insert).not.toHaveBeenCalled();
+    expect(shortTx.update).not.toHaveBeenCalled();
   });
 
   it('consumes and releases idempotently and rejects conflicting settlement', async () => {

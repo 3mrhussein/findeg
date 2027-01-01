@@ -8,6 +8,7 @@ import {
   egyptianMobile,
   generateOrderReference,
   guestBuyer,
+  InsufficientStockError,
   moneyFromDecimal,
   moneyToDecimal,
   priceQuote,
@@ -16,9 +17,10 @@ import {
   sumMoney,
   type Id,
   type Quote,
-  type StockBalance,
+  type StockShortfall,
   type VariantId,
 } from '@findeg/domain';
+import { assertInvariant } from '@findeg/domain-errors';
 import {
   resolveOrderDatabase,
   resolveOrderExecutor,
@@ -63,24 +65,8 @@ import type {
 } from './types';
 
 function domainId<Entity extends string>(value: number): Id<Entity> {
-  if (!Number.isSafeInteger(value) || value <= 0) {
-    throw new TypeError('Expected a positive safe integer id');
-  }
+  assertInvariant(Number.isSafeInteger(value) && value > 0, 'Expected a positive safe integer id');
   return value as Id<Entity>;
-}
-
-function mapStockBalance(row: {
-  variantId: number;
-  warehouseId: number;
-  onHand: number;
-  reserved: number;
-}): StockBalance {
-  return {
-    variantId: domainId<'ProductVariant'>(row.variantId),
-    warehouseId: domainId<'Warehouse'>(row.warehouseId),
-    onHand: row.onHand,
-    reserved: row.reserved,
-  };
 }
 
 /** Validated, normalized accept request with its derived idempotency scope and fingerprint. */
@@ -246,13 +232,10 @@ export class CheckoutService implements ICheckoutService {
         ...parsed.data.address,
         governorate: parsed.data.address.governorate ?? parsed.data.address.city,
       });
-      if (!userId)
-        guestBuyer(
-          guestEmail ??
-            (() => {
-              throw new Error('Expected a value');
-            })(),
-        );
+      if (!userId) {
+        assertInvariant(guestEmail !== undefined, 'Expected a value');
+        guestBuyer(guestEmail);
+      }
       if (parsed.data.source === 'cart')
         cart(
           parsed.data.lines.map((line) => ({ ...line, variantId: line.variantId as VariantId })),
@@ -347,8 +330,9 @@ export class CheckoutService implements ICheckoutService {
   }
 
   /**
-   * The acceptance transaction: claim the idempotency key, re-quote, create the order, reserve
-   * stock and persist the outcome atomically.
+   * The acceptance transaction: claim the idempotency key, re-quote, verify unlocked availability,
+   * create the order, enqueue the acceptance event, and persist the outcome atomically with zero
+   * `inventory.*` writes (ADR-0024).
    */
   private async placeOrder(
     tx: OrderTransaction,
@@ -394,22 +378,17 @@ export class CheckoutService implements ICheckoutService {
     }
     const { quote: freshQuote, variantMap } = calculation;
 
-    // Domain confirms canonical terms and allocates against balances held FOR UPDATE.
-    const inventory = await loadInventory();
-    const balances = await inventory.lockOrderStock(
-      freshQuote.lines.map((line) => line.variantId),
-      tx,
-    );
+    // Domain confirms canonical terms without allocating or locking stock (ADR-0024).
+    let buyer;
+    if (userId) {
+      buyer = { kind: 'customer' as const, customerId: domainId<'Customer'>(userId) };
+    } else {
+      assertInvariant(guestEmail !== undefined, 'Expected a value');
+      buyer = guestBuyer(guestEmail);
+    }
     const acceptance = acceptOrder({
       reference: generateOrderReference(randomBytes),
-      buyer: userId
-        ? { kind: 'customer', customerId: domainId<'Customer'>(userId) }
-        : guestBuyer(
-            guestEmail ??
-              (() => {
-                throw new Error('Expected a value');
-              })(),
-          ),
+      buyer,
       contactPhone: egyptianMobile(address.phone),
       shippingAddress: shippingAddress({
         ...address,
@@ -419,17 +398,36 @@ export class CheckoutService implements ICheckoutService {
       quote: freshQuote,
       confirmation,
       digestTerms: computeConfirmation,
-      stock: {
-        balances: balances.map(mapStockBalance),
-        // lockOrderStock reads only balances at active warehouses.
-        warehouses: [...new Set(balances.map((balance) => balance.warehouseId))].map((id) => ({
-          id: domainId<'Warehouse'>(id),
-          name: '',
-          status: 'active',
-        })),
-      },
     });
     const accepted = acceptance.order;
+
+    // Unlocked availability check across active warehouses; refuses short orders and rolls back
+    // the idempotency claim without writing any inventory.* row.
+    const requestedByVariant = new Map<number, number>();
+    for (const line of accepted.lines) {
+      requestedByVariant.set(
+        line.variantId,
+        (requestedByVariant.get(line.variantId) ?? 0) + line.quantity,
+      );
+    }
+    const variantIds = [...requestedByVariant.keys()].sort((a, b) => a - b);
+    const inventory = await loadInventory();
+    const availableByVariant = await inventory.getAvailableQuantitiesByVariantIds(variantIds, tx);
+    const shortfalls: StockShortfall[] = [];
+    for (const variantId of variantIds) {
+      const requested = requestedByVariant.get(variantId) ?? 0;
+      const available = availableByVariant.get(variantId) ?? 0;
+      if (available < requested) {
+        shortfalls.push({
+          variantId: domainId<'ProductVariant'>(variantId),
+          requested,
+          available,
+        });
+      }
+    }
+    if (shortfalls.length > 0) {
+      throw new InsufficientStockError(shortfalls);
+    }
 
     // 4. Create the Order and Order Items (reuses variantMap without redundant second query)
     const create = (reference: string) =>
@@ -454,11 +452,10 @@ export class CheckoutService implements ICheckoutService {
           shippingAddressSnapshot: { ...accepted.shippingAddress, phone: accepted.contactPhone },
           items: accepted.lines.map((line) => {
             const meta = variantMap.get(line.variantId);
-            if (!meta || !meta.productId || !meta.sku) {
-              throw new Error(
-                `Catalog metadata missing or incomplete for variant ${String(line.variantId)}`,
-              );
-            }
+            assertInvariant(
+              meta && meta.productId && meta.sku,
+              `Catalog metadata missing or incomplete for variant ${String(line.variantId)}`,
+            );
             return {
               productId: meta.productId,
               variantId: line.variantId,
@@ -494,12 +491,10 @@ export class CheckoutService implements ICheckoutService {
         reference = generateOrderReference(randomBytes);
       }
     }
-    if (!stored) throw new Error('Failed to create order');
+    assertInvariant(stored, 'Failed to create order');
     const { order } = stored;
 
-    await inventory.persistOrderStock(order.id, acceptance.stock, tx);
-
-    // 6. Confirmation email goes to the outbox in this transaction; delivery happens afterwards
+    // Confirmation email goes to the outbox in this transaction; delivery happens afterwards
     await this.enqueue(tx, orderAcceptedId(order.orderReference), ORDER_ACCEPTED_KIND, {
       orderId: order.id,
     });
@@ -638,7 +633,7 @@ export class CheckoutService implements ICheckoutService {
       { kind: 'cart' },
       merged.lines.map((line) => {
         const variant = variantMap.get(line.variantId);
-        if (!variant) throw new Error('Expected a value');
+        assertInvariant(variant, 'Expected a value');
         const name = variant.productName as Record<string, string>;
         return {
           ...line,

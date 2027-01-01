@@ -11,10 +11,8 @@ import {
   createInventoryService,
   deleteUnusedVariantBalances,
   InventoryUpdateSchema as inventoryUpdateSchema,
-  lockOrderStock,
-  persistOrderStock,
   releaseOrderStock,
-  reserveOrderStock,
+  reserve,
 } from '../index';
 
 describe('@findeg/inventory entries', () => {
@@ -33,9 +31,7 @@ describe('@findeg/inventory entries', () => {
   });
 
   it('exposes order-stock and draft-variant cleanup helpers from the root entry', () => {
-    expect(typeof lockOrderStock).toBe('function');
-    expect(typeof persistOrderStock).toBe('function');
-    expect(typeof reserveOrderStock).toBe('function');
+    expect(typeof reserve).toBe('function');
     expect(typeof consumeOrderStock).toBe('function');
     expect(typeof releaseOrderStock).toBe('function');
     expect(typeof deleteUnusedVariantBalances).toBe('function');

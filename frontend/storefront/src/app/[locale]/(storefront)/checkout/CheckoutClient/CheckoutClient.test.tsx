@@ -328,7 +328,7 @@ describe('CheckoutClient hydration and acceptance failures', () => {
           {
             success: false,
             error: {
-              code: 'insufficient-stock',
+              code: 'ORDERS_INSUFFICIENT_STOCK',
               message: 'Insufficient stock for requested items',
               shortfalls: [{ variantId: 101, requested: 3, available: 1 }],
             },

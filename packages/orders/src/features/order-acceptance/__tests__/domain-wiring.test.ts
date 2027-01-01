@@ -59,7 +59,7 @@ describe('Checkout domain wiring', () => {
     ).toMatchObject({
       status: 409,
       error: {
-        code: 'insufficient-stock',
+        code: 'ORDERS_INSUFFICIENT_STOCK',
         shortfalls: [{ variantId: 1, requested: 2, available: 1 }],
       },
     });

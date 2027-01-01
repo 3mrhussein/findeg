@@ -15,8 +15,7 @@ const storage = vi.hoisted(() => ({
   conflictOnce: { value: false },
   scopeConflict: { value: false },
   catalog: vi.fn<() => unknown[]>(),
-  lock: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-  persist: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  available: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   enqueue: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 
@@ -107,8 +106,7 @@ vi.mock('../../order-queries', () => ({
 }));
 
 vi.mock('@findeg/inventory', () => ({
-  lockOrderStock: (...args: unknown[]) => storage.lock(...args),
-  persistOrderStock: (...args: unknown[]) => storage.persist(...args),
+  getAvailableQuantitiesByVariantIds: (...args: unknown[]) => storage.available(...args),
 }));
 
 import { CheckoutService } from '../helpers';
@@ -150,7 +148,7 @@ describe('acceptance outcomes', () => {
     storage.scopeConflict.value = false;
     storage.find.mockResolvedValue(null);
     storage.catalog.mockReturnValue([row]);
-    storage.lock.mockResolvedValue([{ variantId: 1, warehouseId: 1, onHand: 5, reserved: 0 }]);
+    storage.available.mockResolvedValue(new Map([[1, 5]]));
   });
 
   it.each<[Error, number, string]>([
@@ -212,7 +210,6 @@ describe('acceptance outcomes', () => {
           },
         }),
       );
-    storage.persist.mockResolvedValue(undefined);
     storage.record.mockResolvedValue(undefined);
     storage.enqueue.mockResolvedValue(undefined);
     const quote = await service().validate({ source: 'cart', lines: input.lines });
