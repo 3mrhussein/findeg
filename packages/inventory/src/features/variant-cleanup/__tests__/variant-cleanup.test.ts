@@ -8,17 +8,17 @@ function fakeTx(reservedVariantIds: number[]) {
     from: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
     orderBy: vi.fn().mockReturnThis(),
-    for: vi.fn().mockImplementation(async () => {
+    for: vi.fn().mockImplementation(() => {
       callOrder.push('lock');
-      return [];
+      return Promise.resolve([]);
     }),
   };
   const selectChain = {
     from: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
-    orderBy: vi.fn().mockImplementation(async () => {
+    orderBy: vi.fn().mockImplementation(() => {
       callOrder.push('check');
-      return reservedVariantIds.map((variantId) => ({ variantId }));
+      return Promise.resolve(reservedVariantIds.map((variantId) => ({ variantId })));
     }),
   };
   const tx = {
