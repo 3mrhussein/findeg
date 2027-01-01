@@ -1,14 +1,16 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/db';
-import { getBusinessPartnerById } from '@findeg/db/queries/partners';
-import { getAttributedOrderTotals, listAttributedOrders } from '@findeg/db/queries/partner-sales';
+import { PERMISSION_CODES } from '@findeg/db/types';
+import { getBusinessPartnerById } from '../../partner-queries';
 import { AttributedOrderService, isValidAttributedOrdersFilter } from '../index';
 
-vi.mock('@findeg/db/queries/partners', () => ({ getBusinessPartnerById: vi.fn() }));
-vi.mock('@findeg/db/queries/partner-sales', () => ({
+vi.mock('../../partner-queries', () => ({ getBusinessPartnerById: vi.fn() }));
+const salesReadPort = {
   listAttributedOrders: vi.fn(),
   getAttributedOrderTotals: vi.fn(),
-}));
+  getFirstAttributedOrderMonth: vi.fn(),
+  listAttributedSalesRows: vi.fn(),
+};
+const { listAttributedOrders, getAttributedOrderTotals } = salesReadPort;
 
 const reader = { userId: 1, permissionCodes: [PERMISSION_CODES.PARTNER_REPORTS_VIEW] };
 const period = { from: '2026-10-01', to: '2026-10-31' };
@@ -16,7 +18,10 @@ const executor = { transaction: (run: (tx: unknown) => unknown) => run(executor)
 const totals = { orderCount: 1, chargedPiasters: 5000n, quantity: 2 };
 
 function service() {
-  return new AttributedOrderService(() => Promise.resolve().then(() => executor as never));
+  return new AttributedOrderService(
+    () => Promise.resolve().then(() => executor as never),
+    salesReadPort,
+  );
 }
 
 beforeEach(() => {
@@ -52,7 +57,7 @@ it('reports not-found for an unknown Business Partner', async () => {
 it('returns the orders and their totals from one snapshot', async () => {
   vi.mocked(getBusinessPartnerById).mockResolvedValue({ id: 1 } as never);
   vi.mocked(listAttributedOrders).mockResolvedValue([{ id: 5 }] as never);
-  vi.mocked(getAttributedOrderTotals).mockResolvedValue(totals as never);
+  vi.mocked(getAttributedOrderTotals).mockResolvedValue(totals);
   const result = await service().getAttributedOrders(reader, 1, {
     ...period,
     orderStatuses: ['confirmed'],

@@ -2,8 +2,12 @@ import { describe, it, expect, vi } from 'vitest';
 import * as root from '../index';
 import * as types from '../types';
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../features/user-queries', () => ({
+  getUserById: vi.fn(),
+  getUsersByIds: vi.fn(),
   userQueries: {},
+}));
+vi.mock('../features/admin-user-queries', () => ({
   listAdminUserIdsRaw: vi.fn(),
   getAdminUsersSnapshotRaw: vi.fn(),
 }));
@@ -13,6 +17,8 @@ describe('@findeg/identity entries', () => {
     expect(typeof root.createIdentityServices).toBe('function');
     expect(typeof root.login).toBe('function');
     expect(root).not.toHaveProperty('getMyAccountData');
+    expect(typeof root.getUserById).toBe('function');
+    expect(typeof root.getUsersByIds).toBe('function');
     expect(typeof root.getPartnerUserById).toBe('function');
     expect(typeof root.getPartnerUsersByIds).toBe('function');
     expect(typeof root.findPartnerUserIdsByEmail).toBe('function');

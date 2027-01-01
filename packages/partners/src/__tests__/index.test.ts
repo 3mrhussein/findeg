@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/db';
-import * as partnerQueries from '@findeg/db/queries/partners';
+import { PERMISSION_CODES } from '@findeg/db/types';
+import * as partnerQueries from '../features/partner-queries';
+import * as root from '../index';
 import { createPartnerMembershipServices } from '../index';
 
 vi.mock('@findeg/db/connection', () => ({
@@ -9,7 +10,12 @@ vi.mock('@findeg/db/connection', () => ({
 vi.mock('@findeg/identity', () => ({
   findPartnerUserIdsByEmail: vi.fn(() => Promise.resolve([])),
 }));
-vi.mock('@findeg/db/queries/partners', () => ({
+vi.mock('../features/partner-queries', () => ({
+  getBusinessPartnerByCode: vi.fn(),
+  getBusinessPartnerById: vi.fn(),
+  getBusinessPartnersByIds: vi.fn(),
+  listActiveSchoolPartners: vi.fn(),
+  lockBusinessPartnerForUpdate: vi.fn(),
   listBusinessPartners: vi.fn(() => Promise.resolve().then(() => [])),
   lockBusinessPartnerById: vi.fn(() =>
     Promise.resolve().then(() => ({
@@ -59,5 +65,11 @@ describe('createPartnerMembershipServices', () => {
     });
     expect(listed).toEqual({ success: true, data: [] });
     expect(partnerQueries.listBusinessPartners).toHaveBeenCalled();
+    expect(typeof root.getBusinessPartnerById).toBe('function');
+    expect(typeof root.getBusinessPartnersByIds).toBe('function');
+    expect(typeof root.getBusinessPartnerByCode).toBe('function');
+    expect(typeof root.listActiveSchoolPartners).toBe('function');
+    expect(typeof root.lockBusinessPartnerForUpdate).toBe('function');
+    expect(typeof root.createPartnerSalesServices).toBe('function');
   });
 });

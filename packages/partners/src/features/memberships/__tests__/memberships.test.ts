@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/db';
-import * as q from '@findeg/db/queries/partners';
+import { PERMISSION_CODES } from '@findeg/db/types';
+import * as q from '../../partner-queries';
 import * as identity from '@findeg/identity';
 import { MembershipService } from '../index';
 
@@ -9,7 +9,7 @@ vi.mock('@findeg/identity', () => ({
   getPartnerUsersByIds: vi.fn(),
   verifyUserEmailIfUnset: vi.fn(),
 }));
-vi.mock('@findeg/db/queries/partners', () => ({
+vi.mock('../../partner-queries', () => ({
   countOtherActivePartnerAdministrators: vi.fn(),
   getBusinessPartnerByCode: vi.fn(),
   getCurrentPartnerMembership: vi.fn(),

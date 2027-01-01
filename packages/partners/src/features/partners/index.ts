@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   getBusinessPartnerById,
-  getPartnerSchoolProfile,
   hasActivePartnerAdministrator,
   insertBusinessPartner,
   insertPartnerAccessHistory,
@@ -10,13 +9,12 @@ import {
   lockBusinessPartnerById,
   setBusinessPartnerStatus,
   updateBusinessPartner,
-  upsertPartnerSchoolProfile,
   type BusinessPartnerPatch,
   type BusinessPartnerRow,
   type PartnerDatabase,
+  type PartnerExecutor,
   type PartnerTransaction,
-  type PartnerSchoolProfileRow,
-} from '@findeg/db/queries/partners';
+} from '../partner-queries';
 import type { BusinessPartnerStatus as PartnerStatus } from '@findeg/domain';
 import {
   ACADEMIC_SYSTEMS,
@@ -35,11 +33,14 @@ import type {
   CreatePartnerInput,
   IPartnerService,
   PartnerResult,
+  PartnerSchoolProfilePort,
+  PartnerSchoolProfileRow,
   ReadPartnerError,
   SavePartnerSchoolProfileError,
   SavePartnerSchoolProfileInput,
   StaffActor,
   UpdatePartnerInput,
+  UpsertPartnerSchoolProfileInput,
 } from '../../helpers/partner/types';
 import { partnerFailure } from '../../helpers/domain-failures/index';
 import { canManagePartners, canViewPartners, fail, ok } from '../../helpers/shared/index';
@@ -96,11 +97,41 @@ function snapshot(row: BusinessPartnerRow) {
 }
 
 /**
+ * Temporary lazy adapter until #692 moves `partner_school_profiles` into `@findeg/school-lists`
+ * and wires it from L7.
+ */
+export const defaultPartnerSchoolProfilePort: PartnerSchoolProfilePort = {
+  async getByPartnerId(
+    executor: PartnerExecutor,
+    businessPartnerId: number,
+  ): Promise<PartnerSchoolProfileRow | undefined> {
+    const queries = await import('@findeg/db/queries/partners');
+    return queries.getPartnerSchoolProfile(
+      executor as unknown as Parameters<typeof queries.getPartnerSchoolProfile>[0],
+      businessPartnerId,
+    );
+  },
+  async upsert(
+    executor: PartnerTransaction,
+    values: UpsertPartnerSchoolProfileInput,
+  ): Promise<PartnerSchoolProfileRow> {
+    const queries = await import('@findeg/db/queries/partners');
+    return queries.upsertPartnerSchoolProfile(
+      executor as unknown as Parameters<typeof queries.upsertPartnerSchoolProfile>[0],
+      values,
+    );
+  },
+};
+
+/**
  * Business Partner operations for FindEg Staff. Every change and its audit row
  * commit in one transaction; an audit row exists if and only if the change did.
  */
 export class PartnerService implements IPartnerService {
-  constructor(private readonly getDb: () => Promise<PartnerDatabase>) {}
+  constructor(
+    private readonly getDb: () => Promise<PartnerDatabase>,
+    private readonly schoolProfilePort: PartnerSchoolProfilePort = defaultPartnerSchoolProfilePort,
+  ) {}
 
   allowedStatusChanges(status: PartnerStatus): readonly PartnerStatus[] {
     return allowedPartnerStatusChanges(status);
@@ -117,7 +148,7 @@ export class PartnerService implements IPartnerService {
         const { schoolProfile, ...fields } = parsed.data;
         const created = await insertBusinessPartner(tx, fields);
         const savedProfile = schoolProfile
-          ? await upsertPartnerSchoolProfile(tx, {
+          ? await this.schoolProfilePort.upsert(tx, {
               businessPartnerId: created.id,
               ...schoolProfile,
             })
@@ -257,7 +288,7 @@ export class PartnerService implements IPartnerService {
     partnerId: number,
     input: SavePartnerSchoolProfileInput,
   ) {
-    const previous = await getPartnerSchoolProfile(tx, partnerId);
+    const previous = await this.schoolProfilePort.getByPartnerId(tx, partnerId);
     const next = { businessPartnerId: partnerId, ...input, logoUrl: input.logoUrl ?? null };
     if (
       previous &&
@@ -266,7 +297,7 @@ export class PartnerService implements IPartnerService {
       )
     )
       return previous;
-    const saved = await upsertPartnerSchoolProfile(tx, next);
+    const saved = await this.schoolProfilePort.upsert(tx, next);
     await insertPartnerAccessHistory(tx, {
       businessPartnerId: partnerId,
       actorUserId: actor.userId,
@@ -286,7 +317,7 @@ export class PartnerService implements IPartnerService {
     const db = await this.getDb();
     const partner = await getBusinessPartnerById(db, partnerId);
     if (!partner) return fail('not-found');
-    const profile = await getPartnerSchoolProfile(db, partnerId);
+    const profile = await this.schoolProfilePort.getByPartnerId(db, partnerId);
     return ok(profile ?? null);
   }
 }

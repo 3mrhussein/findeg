@@ -1,16 +1,20 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import type * as schema from '@findeg/db/schema/identity';
 import { users } from '@findeg/db/schema/identity';
+import type {
+  IdentityDatabase,
+  IdentityExecutor,
+  IdentityReadExecutor,
+  IdentityTransaction,
+  IdentityUpdateExecutor,
+} from '../database/types';
 
-type SchemaDatabase = PostgresJsDatabase<typeof schema>;
-type SchemaTransaction = Parameters<Parameters<SchemaDatabase['transaction']>[0]>[0];
-
-// Structural surface avoids Drizzle's invariant `schema.relations` mismatch when callers
-// pass a full-schema database or transaction handle.
-export type IdentityDatabase = Pick<SchemaDatabase, 'select' | 'update'>;
-export type IdentityTransaction = Pick<SchemaTransaction, 'select' | 'update' | 'rollback'>;
-export type IdentityExecutor = IdentityDatabase | IdentityTransaction;
+export type {
+  IdentityDatabase,
+  IdentityExecutor,
+  IdentityReadExecutor,
+  IdentityTransaction,
+  IdentityUpdateExecutor,
+};
 
 export interface PartnerUserSummary {
   id: number;
@@ -28,10 +32,10 @@ export interface PartnerUserProfile {
 
 /** Reads the account state Partners needs to validate a session or invitation acceptance. */
 export async function getPartnerUserById(
-  executor: IdentityExecutor,
+  executor: IdentityReadExecutor,
   userId: number,
 ): Promise<PartnerUserSummary | undefined> {
-  const [row] = await executor
+  const rows = await executor
     .select({
       id: users.id,
       email: users.email,
@@ -40,12 +44,12 @@ export async function getPartnerUserById(
     })
     .from(users)
     .where(eq(users.id, userId));
-  return row;
+  return rows.at(0);
 }
 
 /** Batch-loads member profile fields for Partners without cross-schema JOINs. */
 export async function getPartnerUsersByIds(
-  executor: IdentityExecutor,
+  executor: IdentityReadExecutor,
   userIds: number[],
 ): Promise<PartnerUserProfile[]> {
   if (userIds.length === 0) return [];
@@ -66,7 +70,7 @@ export async function getPartnerUsersByIds(
  * lowercases the column expression.
  */
 export async function findPartnerUserIdsByEmail(
-  executor: IdentityExecutor,
+  executor: IdentityReadExecutor,
   email: string,
 ): Promise<number[]> {
   const normalized = email.trim().toLowerCase();
@@ -79,7 +83,7 @@ export async function findPartnerUserIdsByEmail(
 
 /** Marks a user's email verified within the caller's transaction when not already verified. */
 export async function verifyUserEmailIfUnset(
-  executor: IdentityTransaction,
+  executor: IdentityUpdateExecutor,
   userId: number,
   verifiedAt: Date,
 ): Promise<void> {

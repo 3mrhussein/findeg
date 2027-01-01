@@ -1,4 +1,4 @@
-import { PERMISSION_CODES, systemAdmin, type PermissionCode } from '@findeg/db';
+import { PERMISSION_CODES, systemAdmin, type PermissionCode } from '@findeg/db/types';
 
 export interface PartnerSalesStaffActor {
   readonly userId: number;
