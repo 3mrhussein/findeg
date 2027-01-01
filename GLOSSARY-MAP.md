@@ -9,10 +9,10 @@ Contexts follow the bounded-context model of [ADR-0022](docs/adr/0022-bounded-co
 - [Shared](./GLOSSARY.md): Money and the application terms every context uses
 - [Catalog](./packages/catalog/GLOSSARY.md): Products, variants and how they are grouped
 - [Inventory](./packages/inventory/GLOSSARY.md): Warehouses, stock and Stock Reservations
-- Pricing: Prices, Tax Categories, VAT and rounding (no glossary yet)
+- [Pricing](./packages/pricing/GLOSSARY.md): Prices, Tax Categories, VAT and rounding
 - [Identity](./packages/identity/GLOSSARY.md): Customers, Guests and Staff
 - [Orders](./packages/orders/GLOSSARY.md): Cart, Quote, Order Acceptance and fulfilment
-- Payments: Payment events, cash on delivery and delivery fees (no glossary yet)
+- [Payments](./packages/payments/GLOSSARY.md): Payment events, cash on delivery and delivery fees
 - [Partners](./packages/partners/GLOSSARY.md): Business Partners, their members and Partner Sales
 - [School Lists](./packages/school-lists/GLOSSARY.md): School Supply Lists and List Selections
 
