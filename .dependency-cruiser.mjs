@@ -102,23 +102,30 @@ export default {
     {
       name: 'no-cross-context-internals-from-app',
       comment:
-        'Non-package code may import only a package public entry (src/index.ts or src/types.ts).',
+        'Non-package code may import only a package public entry (src/index.ts, src/types.ts, or declared @findeg/platform subpaths).',
       severity: 'error',
       from: { pathNot: '^packages/' },
       to: {
         path: '^packages/[^/]+/src/',
-        pathNot: '^packages/[^/]+/src/(?:index|types)\\.ts$',
+        pathNot: [
+          '^packages/[^/]+/src/(?:index|types)\\.ts$',
+          '^packages/platform/src/features/(?:contracts|ports|worker)/index\\.ts$',
+        ],
       },
     },
     {
       name: 'no-cross-context-internals-across-packages',
       comment:
-        'Context packages may reach other context packages only through their public entries (src/index.ts or src/types.ts).',
+        'Context packages may reach other context packages only through their public entries (src/index.ts, src/types.ts, or declared @findeg/platform subpaths).',
       severity: 'error',
       from: { path: '^packages/([^/]+)/' },
       to: {
         path: '^packages/[^/]+/src/',
-        pathNot: ['^packages/[^/]+/src/(?:index|types)\\.ts$', '^packages/$1/'],
+        pathNot: [
+          '^packages/[^/]+/src/(?:index|types)\\.ts$',
+          '^packages/platform/src/features/(?:contracts|ports|worker)/index\\.ts$',
+          '^packages/$1/',
+        ],
       },
     },
     {

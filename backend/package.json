@@ -1,6 +1,7 @@
 {
   "name": "@findeg/backend",
   "version": "0.1.0",
+  "description": "LEGACY — being retired incrementally in Phases 3–5 (ADR-0022). Add new platform mechanisms to @findeg/platform and business logic to bounded context packages.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

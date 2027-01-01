@@ -1,0 +1,79 @@
+/**
+ * Public entry point for `@findeg/platform` (ADR-0022, ADR-0023).
+ *
+ * Uses explicit named exports only (no wildcard `export *`) and stays
+ * connection-free on import: `@findeg/db/connection` is loaded lazily only when
+ * callers omit an explicit database/transaction executor.
+ */
+import { record as recordAudit } from './features/audit';
+import { get as getFlag, list as listFlags, set as setFlag } from './features/flags';
+import {
+  claimPending as claimPendingOutbox,
+  enqueue as enqueueOutbox,
+  markFailed as markOutboxFailed,
+  markProcessed as markOutboxProcessed,
+} from './features/outbox';
+import {
+  cancel as cancelTimer,
+  claimDue as claimDueTimers,
+  markCompleted as markTimerCompleted,
+  markFailed as markTimerFailed,
+  schedule as scheduleTimer,
+} from './features/timers';
+
+export { PLATFORM_ERROR_CODES } from './constants';
+export { withTransaction } from './helpers';
+
+export const outbox = {
+  enqueue: enqueueOutbox,
+  claimPending: claimPendingOutbox,
+  markProcessed: markOutboxProcessed,
+  markFailed: markOutboxFailed,
+};
+
+export const audit = {
+  record: recordAudit,
+};
+
+export const timers = {
+  schedule: scheduleTimer,
+  cancel: cancelTimer,
+  claimDue: claimDueTimers,
+  markCompleted: markTimerCompleted,
+  markFailed: markTimerFailed,
+};
+
+export const flags = {
+  get: getFlag,
+  set: setFlag,
+  list: listFlags,
+};
+
+export type {
+  AuditLog,
+  FeatureFlagRow,
+  OutboxRow,
+  PlatformActor,
+  PlatformDatabase,
+  PlatformErrorCode,
+  PlatformExecutor,
+  PlatformTransaction,
+  TimerRow,
+} from './types';
+export type { AuditRecordInput } from './features/audit';
+export type { FeatureFlagSetInput } from './features/flags';
+export type {
+  OutboxClaimOptions,
+  OutboxEnqueueInput,
+  OutboxMarkFailedInput,
+  OutboxMarkFailedResult,
+  OutboxMarkProcessedInput,
+} from './features/outbox';
+export type {
+  TimerCancelInput,
+  TimerClaimOptions,
+  TimerMarkCompletedInput,
+  TimerMarkFailedInput,
+  TimerMarkFailedResult,
+  TimerScheduleInput,
+} from './features/timers';

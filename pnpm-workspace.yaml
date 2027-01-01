@@ -9,6 +9,7 @@ packages:
   - 'packages/pricing'
   - 'packages/payments'
   - 'packages/domain-errors'
+  - 'packages/platform'
   - 'packages/identity'
   - 'packages/domain'
   - 'db'
