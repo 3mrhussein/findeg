@@ -107,6 +107,9 @@ vi.mock('@/lib/administration', () => ({
 vi.mock('@findeg/inventory', () => ({
   createAdminInventoryService: () => inventoryService,
 }));
+vi.mock('@findeg/catalog', () => ({
+  getVariantsByIds: vi.fn().mockResolvedValue([{ id: 1 }]),
+}));
 vi.mock('@findeg/identity', () => ({
   createIdentityServices: () => ({
     adminRoles: identityRolesService,

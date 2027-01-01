@@ -5,4 +5,4 @@ export * from './product-variants';
 export * from './product-attributes';
 export * from './tags';
 export * from './collections';
-export * from './reviews';
+export * from './search-logs';

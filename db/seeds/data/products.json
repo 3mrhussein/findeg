@@ -16,11 +16,13 @@
     "categoryId": 3,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 5,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "keychains-13"
+    "slug": "keychains-13",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 14,
@@ -39,11 +41,13 @@
     "categoryId": 3,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 6,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "keychains-14"
+    "slug": "keychains-14",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 15,
@@ -62,11 +66,13 @@
     "categoryId": 3,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 7,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "keychains-15"
+    "slug": "keychains-15",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 16,
@@ -85,11 +91,13 @@
     "categoryId": 3,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 8,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "keychains-16"
+    "slug": "keychains-16",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 17,
@@ -108,11 +116,13 @@
     "categoryId": 3,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 9,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "keychains-17"
+    "slug": "keychains-17",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 18,
@@ -131,11 +141,13 @@
     "categoryId": 3,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 10,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "keychains-18"
+    "slug": "keychains-18",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 19,
@@ -154,11 +166,13 @@
     "categoryId": 3,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 11,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "keychains-19"
+    "slug": "keychains-19",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 20,
@@ -177,11 +191,13 @@
     "categoryId": 3,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 12,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "keychains-20"
+    "slug": "keychains-20",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 21,
@@ -200,11 +216,13 @@
     "categoryId": 4,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 177,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "watches-21"
+    "slug": "watches-21",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 22,
@@ -223,11 +241,13 @@
     "categoryId": 4,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 176,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "watches-22"
+    "slug": "watches-22",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 23,
@@ -246,11 +266,13 @@
     "categoryId": 4,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 175,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "watches-23"
+    "slug": "watches-23",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 24,
@@ -269,11 +291,13 @@
     "categoryId": 4,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 174,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "watches-24"
+    "slug": "watches-24",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 25,
@@ -292,11 +316,13 @@
     "categoryId": 4,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 173,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "watches-25"
+    "slug": "watches-25",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 26,
@@ -315,11 +341,13 @@
     "categoryId": 4,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 172,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "watches-26"
+    "slug": "watches-26",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 27,
@@ -338,11 +366,13 @@
     "categoryId": 5,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 28,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "badges-27"
+    "slug": "badges-27",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 28,
@@ -361,11 +391,13 @@
     "categoryId": 5,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 27,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "badges-28"
+    "slug": "badges-28",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 29,
@@ -384,11 +416,13 @@
     "categoryId": 5,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 26,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "badges-29"
+    "slug": "badges-29",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 30,
@@ -407,11 +441,13 @@
     "categoryId": 5,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 25,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "badges-30"
+    "slug": "badges-30",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 31,
@@ -430,11 +466,13 @@
     "categoryId": 5,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 24,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "badges-31"
+    "slug": "badges-31",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 32,
@@ -453,11 +491,13 @@
     "categoryId": 5,
     "brandId": 5,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 23,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "badges-32"
+    "slug": "badges-32",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 33,
@@ -476,11 +516,13 @@
     "categoryId": 6,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 172,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "frames-33"
+    "slug": "frames-33",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 34,
@@ -499,11 +541,13 @@
     "categoryId": 6,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 173,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "frames-34"
+    "slug": "frames-34",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 35,
@@ -522,11 +566,13 @@
     "categoryId": 6,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 174,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "frames-35"
+    "slug": "frames-35",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 36,
@@ -545,11 +591,13 @@
     "categoryId": 8,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 40,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "balloons-36"
+    "slug": "balloons-36",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 37,
@@ -568,11 +616,13 @@
     "categoryId": 8,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 39,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "balloons-37"
+    "slug": "balloons-37",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 38,
@@ -591,11 +641,13 @@
     "categoryId": 8,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 38,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "balloons-38"
+    "slug": "balloons-38",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 39,
@@ -614,11 +666,13 @@
     "categoryId": 8,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 37,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "balloons-39"
+    "slug": "balloons-39",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 40,
@@ -637,11 +691,13 @@
     "categoryId": 8,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 36,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "balloons-40"
+    "slug": "balloons-40",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 41,
@@ -660,11 +716,13 @@
     "categoryId": 8,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 35,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "balloons-41"
+    "slug": "balloons-41",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 42,
@@ -683,11 +741,13 @@
     "categoryId": 8,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 34,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "balloons-42"
+    "slug": "balloons-42",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 43,
@@ -706,11 +766,13 @@
     "categoryId": 8,
     "brandId": 8,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 33,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "balloons-43"
+    "slug": "balloons-43",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 44,
@@ -729,11 +791,13 @@
     "categoryId": 9,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 42,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "posters-44"
+    "slug": "posters-44",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 45,
@@ -752,11 +816,13 @@
     "categoryId": 9,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 43,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "posters-45"
+    "slug": "posters-45",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 46,
@@ -775,11 +841,13 @@
     "categoryId": 9,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 44,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "posters-46"
+    "slug": "posters-46",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 47,
@@ -798,11 +866,13 @@
     "categoryId": 9,
     "brandId": 8,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 45,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "posters-47"
+    "slug": "posters-47",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 48,
@@ -821,11 +891,13 @@
     "categoryId": 9,
     "brandId": 10,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 46,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "posters-48"
+    "slug": "posters-48",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 49,
@@ -844,11 +916,13 @@
     "categoryId": 9,
     "brandId": 2,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 47,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "posters-49"
+    "slug": "posters-49",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 50,
@@ -867,11 +941,13 @@
     "categoryId": 11,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 116,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "ramadan-lanterns-50"
+    "slug": "ramadan-lanterns-50",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 51,
@@ -890,11 +966,13 @@
     "categoryId": 11,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 115,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "ramadan-lanterns-51"
+    "slug": "ramadan-lanterns-51",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 52,
@@ -913,11 +991,13 @@
     "categoryId": 11,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 114,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "ramadan-lanterns-52"
+    "slug": "ramadan-lanterns-52",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 53,
@@ -936,11 +1016,13 @@
     "categoryId": 11,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 113,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "ramadan-lanterns-53"
+    "slug": "ramadan-lanterns-53",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 54,
@@ -959,11 +1041,13 @@
     "categoryId": 11,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 112,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "ramadan-lanterns-54"
+    "slug": "ramadan-lanterns-54",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 55,
@@ -982,11 +1066,13 @@
     "categoryId": 11,
     "brandId": 8,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 111,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "ramadan-lanterns-55"
+    "slug": "ramadan-lanterns-55",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 56,
@@ -1005,11 +1091,13 @@
     "categoryId": 11,
     "brandId": 10,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 110,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "ramadan-lanterns-56"
+    "slug": "ramadan-lanterns-56",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 57,
@@ -1028,11 +1116,13 @@
     "categoryId": 11,
     "brandId": 2,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 109,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "ramadan-lanterns-57"
+    "slug": "ramadan-lanterns-57",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 58,
@@ -1051,11 +1141,13 @@
     "categoryId": 13,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 90,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "certificates-58"
+    "slug": "certificates-58",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 59,
@@ -1074,11 +1166,13 @@
     "categoryId": 13,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 91,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "certificates-59"
+    "slug": "certificates-59",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 60,
@@ -1097,11 +1191,13 @@
     "categoryId": 13,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 92,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "certificates-60"
+    "slug": "certificates-60",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 61,
@@ -1120,11 +1216,13 @@
     "categoryId": 13,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 93,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "certificates-61"
+    "slug": "certificates-61",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 62,
@@ -1143,11 +1241,13 @@
     "categoryId": 16,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 63,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "water-bottles-62"
+    "slug": "water-bottles-62",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 63,
@@ -1166,11 +1266,13 @@
     "categoryId": 16,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 64,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "water-bottles-63"
+    "slug": "water-bottles-63",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 64,
@@ -1189,11 +1291,13 @@
     "categoryId": 16,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 65,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "water-bottles-64"
+    "slug": "water-bottles-64",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 65,
@@ -1212,11 +1316,13 @@
     "categoryId": 16,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 66,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "water-bottles-65"
+    "slug": "water-bottles-65",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 66,
@@ -1235,11 +1341,13 @@
     "categoryId": 16,
     "brandId": 8,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 67,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "water-bottles-66"
+    "slug": "water-bottles-66",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 67,
@@ -1258,11 +1366,13 @@
     "categoryId": 16,
     "brandId": 10,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 68,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "water-bottles-67"
+    "slug": "water-bottles-67",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 68,
@@ -1281,11 +1391,13 @@
     "categoryId": 16,
     "brandId": 2,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 69,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "water-bottles-68"
+    "slug": "water-bottles-68",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 69,
@@ -1304,11 +1416,13 @@
     "categoryId": 16,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 70,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "water-bottles-69"
+    "slug": "water-bottles-69",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 70,
@@ -1327,11 +1441,13 @@
     "categoryId": 16,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 71,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "water-bottles-70"
+    "slug": "water-bottles-70",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 71,
@@ -1350,11 +1466,13 @@
     "categoryId": 16,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 72,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "water-bottles-71"
+    "slug": "water-bottles-71",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 72,
@@ -1373,11 +1491,13 @@
     "categoryId": 17,
     "brandId": 10,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 33,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "lunchboxes-72"
+    "slug": "lunchboxes-72",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 73,
@@ -1396,11 +1516,13 @@
     "categoryId": 17,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 34,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "lunchboxes-73"
+    "slug": "lunchboxes-73",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 74,
@@ -1419,11 +1541,13 @@
     "categoryId": 17,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 35,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "lunchboxes-74"
+    "slug": "lunchboxes-74",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 75,
@@ -1442,11 +1566,13 @@
     "categoryId": 17,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 36,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "lunchboxes-75"
+    "slug": "lunchboxes-75",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 76,
@@ -1465,11 +1591,13 @@
     "categoryId": 17,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 37,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "lunchboxes-76"
+    "slug": "lunchboxes-76",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 77,
@@ -1488,11 +1616,13 @@
     "categoryId": 17,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 38,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "lunchboxes-77"
+    "slug": "lunchboxes-77",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 78,
@@ -1511,11 +1641,13 @@
     "categoryId": 17,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 39,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "lunchboxes-78"
+    "slug": "lunchboxes-78",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 79,
@@ -1534,11 +1666,13 @@
     "categoryId": 17,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 40,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "lunchboxes-79"
+    "slug": "lunchboxes-79",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 80,
@@ -1557,11 +1691,13 @@
     "categoryId": 19,
     "brandId": 8,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 95,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "rulers-80"
+    "slug": "rulers-80",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 81,
@@ -1580,11 +1716,13 @@
     "categoryId": 19,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 94,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "rulers-81"
+    "slug": "rulers-81",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 82,
@@ -1603,11 +1741,13 @@
     "categoryId": 19,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 93,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "rulers-82"
+    "slug": "rulers-82",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 83,
@@ -1626,11 +1766,13 @@
     "categoryId": 19,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 92,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "rulers-83"
+    "slug": "rulers-83",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 84,
@@ -1649,11 +1791,13 @@
     "categoryId": 19,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 91,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "rulers-84"
+    "slug": "rulers-84",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 85,
@@ -1672,11 +1816,13 @@
     "categoryId": 19,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 90,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "rulers-85"
+    "slug": "rulers-85",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 86,
@@ -1695,11 +1841,13 @@
     "categoryId": 20,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 64,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "math-sets-86"
+    "slug": "math-sets-86",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 87,
@@ -1718,11 +1866,13 @@
     "categoryId": 20,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 63,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "math-sets-87"
+    "slug": "math-sets-87",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 88,
@@ -1741,11 +1891,13 @@
     "categoryId": 20,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 62,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "math-sets-88"
+    "slug": "math-sets-88",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 89,
@@ -1764,11 +1916,13 @@
     "categoryId": 20,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 61,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "math-sets-89"
+    "slug": "math-sets-89",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 90,
@@ -1787,11 +1941,13 @@
     "categoryId": 21,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 119,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "set-squares-90"
+    "slug": "set-squares-90",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 91,
@@ -1810,11 +1966,13 @@
     "categoryId": 21,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 118,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "set-squares-91"
+    "slug": "set-squares-91",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 92,
@@ -1833,11 +1991,13 @@
     "categoryId": 21,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 117,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "set-squares-92"
+    "slug": "set-squares-92",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 93,
@@ -1856,11 +2016,13 @@
     "categoryId": 22,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 108,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "compasses-93"
+    "slug": "compasses-93",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 94,
@@ -1879,11 +2041,13 @@
     "categoryId": 22,
     "brandId": 3,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 109,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "compasses-94"
+    "slug": "compasses-94",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 95,
@@ -1902,11 +2066,13 @@
     "categoryId": 22,
     "brandId": 5,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 110,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "compasses-95"
+    "slug": "compasses-95",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 96,
@@ -1925,11 +2091,13 @@
     "categoryId": 23,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 9,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "protractors-96"
+    "slug": "protractors-96",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 97,
@@ -1948,11 +2116,13 @@
     "categoryId": 23,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 10,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "protractors-97"
+    "slug": "protractors-97",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 98,
@@ -1971,11 +2141,13 @@
     "categoryId": 23,
     "brandId": 8,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 11,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "protractors-98"
+    "slug": "protractors-98",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 99,
@@ -1994,11 +2166,13 @@
     "categoryId": 26,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 159,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "erasers-99"
+    "slug": "erasers-99",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 100,
@@ -2017,11 +2191,13 @@
     "categoryId": 26,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 160,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "erasers-100"
+    "slug": "erasers-100",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 101,
@@ -2040,11 +2216,13 @@
     "categoryId": 26,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 161,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "erasers-101"
+    "slug": "erasers-101",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 102,
@@ -2063,11 +2241,13 @@
     "categoryId": 26,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 162,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "erasers-102"
+    "slug": "erasers-102",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 103,
@@ -2086,11 +2266,13 @@
     "categoryId": 26,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 163,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "erasers-103"
+    "slug": "erasers-103",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 104,
@@ -2109,11 +2291,13 @@
     "categoryId": 26,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 164,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "erasers-104"
+    "slug": "erasers-104",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 105,
@@ -2132,11 +2316,13 @@
     "categoryId": 26,
     "brandId": 9,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 165,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "erasers-105"
+    "slug": "erasers-105",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 106,
@@ -2155,11 +2341,13 @@
     "categoryId": 26,
     "brandId": 1,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 166,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "erasers-106"
+    "slug": "erasers-106",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 107,
@@ -2178,11 +2366,13 @@
     "categoryId": 27,
     "brandId": 5,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 145,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "sharpeners-107"
+    "slug": "sharpeners-107",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 108,
@@ -2201,11 +2391,13 @@
     "categoryId": 27,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 144,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "sharpeners-108"
+    "slug": "sharpeners-108",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 109,
@@ -2224,11 +2416,13 @@
     "categoryId": 27,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 143,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "sharpeners-109"
+    "slug": "sharpeners-109",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 110,
@@ -2247,11 +2441,13 @@
     "categoryId": 27,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 142,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "sharpeners-110"
+    "slug": "sharpeners-110",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 111,
@@ -2270,11 +2466,13 @@
     "categoryId": 27,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 141,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "sharpeners-111"
+    "slug": "sharpeners-111",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 112,
@@ -2293,11 +2491,13 @@
     "categoryId": 27,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 140,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "sharpeners-112"
+    "slug": "sharpeners-112",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 113,
@@ -2316,11 +2516,13 @@
     "categoryId": 27,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 139,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "sharpeners-113"
+    "slug": "sharpeners-113",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 114,
@@ -2339,11 +2541,13 @@
     "categoryId": 27,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 138,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "sharpeners-114"
+    "slug": "sharpeners-114",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 115,
@@ -2362,11 +2566,13 @@
     "categoryId": 29,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 175,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "whiteboard-markers-115"
+    "slug": "whiteboard-markers-115",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 116,
@@ -2385,11 +2591,13 @@
     "categoryId": 29,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 174,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "whiteboard-markers-116"
+    "slug": "whiteboard-markers-116",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 117,
@@ -2408,11 +2616,13 @@
     "categoryId": 29,
     "brandId": 7,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 173,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "whiteboard-markers-117"
+    "slug": "whiteboard-markers-117",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 118,
@@ -2431,11 +2641,13 @@
     "categoryId": 29,
     "brandId": 9,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 172,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "whiteboard-markers-118"
+    "slug": "whiteboard-markers-118",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 119,
@@ -2454,11 +2666,13 @@
     "categoryId": 29,
     "brandId": 1,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 171,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "whiteboard-markers-119"
+    "slug": "whiteboard-markers-119",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 120,
@@ -2477,11 +2691,13 @@
     "categoryId": 29,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 170,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "whiteboard-markers-120"
+    "slug": "whiteboard-markers-120",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 121,
@@ -2500,11 +2716,13 @@
     "categoryId": 30,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 40,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "permanent-markers-121"
+    "slug": "permanent-markers-121",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 122,
@@ -2523,11 +2741,13 @@
     "categoryId": 30,
     "brandId": 1,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 39,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "permanent-markers-122"
+    "slug": "permanent-markers-122",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 123,
@@ -2546,11 +2766,13 @@
     "categoryId": 30,
     "brandId": 3,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 38,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "permanent-markers-123"
+    "slug": "permanent-markers-123",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 124,
@@ -2569,11 +2791,13 @@
     "categoryId": 31,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 154,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "highlighters-124"
+    "slug": "highlighters-124",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 125,
@@ -2592,11 +2816,13 @@
     "categoryId": 31,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 153,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "highlighters-125"
+    "slug": "highlighters-125",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 126,
@@ -2615,11 +2841,13 @@
     "categoryId": 31,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 152,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "highlighters-126"
+    "slug": "highlighters-126",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 127,
@@ -2638,11 +2866,13 @@
     "categoryId": 33,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 131,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "gel-pens-127"
+    "slug": "gel-pens-127",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 128,
@@ -2661,11 +2891,13 @@
     "categoryId": 33,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 132,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "gel-pens-128"
+    "slug": "gel-pens-128",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 129,
@@ -2684,11 +2916,13 @@
     "categoryId": 33,
     "brandId": 9,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 133,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "gel-pens-129"
+    "slug": "gel-pens-129",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 130,
@@ -2707,11 +2941,13 @@
     "categoryId": 34,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 58,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "ballpoint-pens-130"
+    "slug": "ballpoint-pens-130",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 131,
@@ -2730,11 +2966,13 @@
     "categoryId": 34,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 57,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "ballpoint-pens-131"
+    "slug": "ballpoint-pens-131",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 132,
@@ -2753,11 +2991,13 @@
     "categoryId": 34,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 56,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "ballpoint-pens-132"
+    "slug": "ballpoint-pens-132",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 133,
@@ -2776,11 +3016,13 @@
     "categoryId": 35,
     "brandId": 1,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 131,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "fountain-pens-133"
+    "slug": "fountain-pens-133",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 134,
@@ -2799,11 +3041,13 @@
     "categoryId": 35,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 132,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "fountain-pens-134"
+    "slug": "fountain-pens-134",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 135,
@@ -2822,11 +3066,13 @@
     "categoryId": 35,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 133,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "fountain-pens-135"
+    "slug": "fountain-pens-135",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 136,
@@ -2845,11 +3091,13 @@
     "categoryId": 37,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 113,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "mechanical-pencil-leads-136"
+    "slug": "mechanical-pencil-leads-136",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 137,
@@ -2868,11 +3116,13 @@
     "categoryId": 37,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 114,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "mechanical-pencil-leads-137"
+    "slug": "mechanical-pencil-leads-137",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 138,
@@ -2891,11 +3141,13 @@
     "categoryId": 37,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 115,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "mechanical-pencil-leads-138"
+    "slug": "mechanical-pencil-leads-138",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 139,
@@ -2914,11 +3166,13 @@
     "categoryId": 40,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 21,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "vehicles-139"
+    "slug": "vehicles-139",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 140,
@@ -2937,11 +3191,13 @@
     "categoryId": 40,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 22,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "vehicles-140"
+    "slug": "vehicles-140",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 141,
@@ -2960,11 +3216,13 @@
     "categoryId": 40,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 23,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "vehicles-141"
+    "slug": "vehicles-141",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 142,
@@ -2983,11 +3241,13 @@
     "categoryId": 40,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 24,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "vehicles-142"
+    "slug": "vehicles-142",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 143,
@@ -3006,11 +3266,13 @@
     "categoryId": 40,
     "brandId": 5,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 25,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "vehicles-143"
+    "slug": "vehicles-143",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 144,
@@ -3029,11 +3291,13 @@
     "categoryId": 40,
     "brandId": 7,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 26,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "vehicles-144"
+    "slug": "vehicles-144",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 145,
@@ -3052,11 +3316,13 @@
     "categoryId": 40,
     "brandId": 9,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 27,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "vehicles-145"
+    "slug": "vehicles-145",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 146,
@@ -3075,11 +3341,13 @@
     "categoryId": 40,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 28,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "vehicles-146"
+    "slug": "vehicles-146",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 147,
@@ -3098,11 +3366,13 @@
     "categoryId": 41,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 32,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "dolls-147"
+    "slug": "dolls-147",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 148,
@@ -3121,11 +3391,13 @@
     "categoryId": 41,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 33,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "dolls-148"
+    "slug": "dolls-148",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 149,
@@ -3144,11 +3416,13 @@
     "categoryId": 41,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 34,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "dolls-149"
+    "slug": "dolls-149",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 150,
@@ -3167,11 +3441,13 @@
     "categoryId": 41,
     "brandId": 1,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 35,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "dolls-150"
+    "slug": "dolls-150",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 151,
@@ -3190,11 +3466,13 @@
     "categoryId": 41,
     "brandId": 3,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 36,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "dolls-151"
+    "slug": "dolls-151",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 152,
@@ -3213,11 +3491,13 @@
     "categoryId": 41,
     "brandId": 5,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 37,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "dolls-152"
+    "slug": "dolls-152",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 153,
@@ -3236,11 +3516,13 @@
     "categoryId": 41,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 38,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "dolls-153"
+    "slug": "dolls-153",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 154,
@@ -3259,11 +3541,13 @@
     "categoryId": 41,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 39,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "dolls-154"
+    "slug": "dolls-154",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 155,
@@ -3282,11 +3566,13 @@
     "categoryId": 44,
     "brandId": 3,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 108,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "foam-sheets-155"
+    "slug": "foam-sheets-155",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 156,
@@ -3305,11 +3591,13 @@
     "categoryId": 44,
     "brandId": 5,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 109,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "foam-sheets-156"
+    "slug": "foam-sheets-156",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 157,
@@ -3328,11 +3616,13 @@
     "categoryId": 44,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 110,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "foam-sheets-157"
+    "slug": "foam-sheets-157",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 158,
@@ -3351,11 +3641,13 @@
     "categoryId": 44,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 111,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "foam-sheets-158"
+    "slug": "foam-sheets-158",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 159,
@@ -3374,11 +3666,13 @@
     "categoryId": 44,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 112,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "foam-sheets-159"
+    "slug": "foam-sheets-159",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 160,
@@ -3397,11 +3691,13 @@
     "categoryId": 44,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 113,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "foam-sheets-160"
+    "slug": "foam-sheets-160",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 161,
@@ -3420,11 +3716,13 @@
     "categoryId": 45,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 161,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "glitter-161"
+    "slug": "glitter-161",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 162,
@@ -3443,11 +3741,13 @@
     "categoryId": 45,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 160,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "glitter-162"
+    "slug": "glitter-162",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 163,
@@ -3466,11 +3766,13 @@
     "categoryId": 45,
     "brandId": 3,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 159,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "glitter-163"
+    "slug": "glitter-163",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 164,
@@ -3489,11 +3791,13 @@
     "categoryId": 46,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 16,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "stickers-164"
+    "slug": "stickers-164",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 165,
@@ -3512,11 +3816,13 @@
     "categoryId": 46,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 17,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "stickers-165"
+    "slug": "stickers-165",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 166,
@@ -3535,11 +3841,13 @@
     "categoryId": 46,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 18,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "stickers-166"
+    "slug": "stickers-166",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 167,
@@ -3558,11 +3866,13 @@
     "categoryId": 48,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 85,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "scissors-167"
+    "slug": "scissors-167",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 168,
@@ -3581,11 +3891,13 @@
     "categoryId": 48,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 84,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "scissors-168"
+    "slug": "scissors-168",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 169,
@@ -3604,11 +3916,13 @@
     "categoryId": 48,
     "brandId": 9,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 83,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "scissors-169"
+    "slug": "scissors-169",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 170,
@@ -3627,11 +3941,13 @@
     "categoryId": 48,
     "brandId": 1,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 82,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "scissors-170"
+    "slug": "scissors-170",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 171,
@@ -3650,11 +3966,13 @@
     "categoryId": 49,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 104,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "cutters-171"
+    "slug": "cutters-171",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 172,
@@ -3673,11 +3991,13 @@
     "categoryId": 49,
     "brandId": 1,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 105,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "cutters-172"
+    "slug": "cutters-172",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 173,
@@ -3696,11 +4016,13 @@
     "categoryId": 49,
     "brandId": 3,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 106,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "cutters-173"
+    "slug": "cutters-173",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 174,
@@ -3719,11 +4041,13 @@
     "categoryId": 51,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 101,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "crayons-174"
+    "slug": "crayons-174",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 175,
@@ -3742,11 +4066,13 @@
     "categoryId": 51,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 102,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "crayons-175"
+    "slug": "crayons-175",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 176,
@@ -3765,11 +4091,13 @@
     "categoryId": 51,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 103,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "crayons-176"
+    "slug": "crayons-176",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 177,
@@ -3788,11 +4116,13 @@
     "categoryId": 51,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 104,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "crayons-177"
+    "slug": "crayons-177",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 178,
@@ -3811,11 +4141,13 @@
     "categoryId": 52,
     "brandId": 6,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 131,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "oil-pastels-178"
+    "slug": "oil-pastels-178",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 179,
@@ -3834,11 +4166,13 @@
     "categoryId": 52,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 130,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "oil-pastels-179"
+    "slug": "oil-pastels-179",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 180,
@@ -3857,11 +4191,13 @@
     "categoryId": 52,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 129,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "oil-pastels-180"
+    "slug": "oil-pastels-180",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 181,
@@ -3880,11 +4216,13 @@
     "categoryId": 55,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 30,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "staplers-181"
+    "slug": "staplers-181",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 182,
@@ -3903,11 +4241,13 @@
     "categoryId": 55,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 29,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "staplers-182"
+    "slug": "staplers-182",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 183,
@@ -3926,11 +4266,13 @@
     "categoryId": 55,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 28,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "staplers-183"
+    "slug": "staplers-183",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 184,
@@ -3949,11 +4291,13 @@
     "categoryId": 55,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 27,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "staplers-184"
+    "slug": "staplers-184",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 185,
@@ -3972,11 +4316,13 @@
     "categoryId": 55,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 26,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "staplers-185"
+    "slug": "staplers-185",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 186,
@@ -3995,11 +4341,13 @@
     "categoryId": 55,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 25,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "staplers-186"
+    "slug": "staplers-186",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 187,
@@ -4018,11 +4366,13 @@
     "categoryId": 55,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 24,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "staplers-187"
+    "slug": "staplers-187",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 188,
@@ -4041,11 +4391,13 @@
     "categoryId": 55,
     "brandId": 3,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 23,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "staplers-188"
+    "slug": "staplers-188",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 189,
@@ -4064,11 +4416,13 @@
     "categoryId": 56,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 13,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "hole-punchers-189"
+    "slug": "hole-punchers-189",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 190,
@@ -4087,11 +4441,13 @@
     "categoryId": 56,
     "brandId": 9,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 14,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "hole-punchers-190"
+    "slug": "hole-punchers-190",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 191,
@@ -4110,11 +4466,13 @@
     "categoryId": 56,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.6,
-    "reviewsCount": 15,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "hole-punchers-191"
+    "slug": "hole-punchers-191",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 192,
@@ -4133,11 +4491,13 @@
     "categoryId": 56,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 16,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "hole-punchers-192"
+    "slug": "hole-punchers-192",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 193,
@@ -4156,11 +4516,13 @@
     "categoryId": 57,
     "brandId": 1,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 71,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "clips-193"
+    "slug": "clips-193",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 194,
@@ -4179,11 +4541,13 @@
     "categoryId": 57,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 70,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "clips-194"
+    "slug": "clips-194",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 195,
@@ -4202,11 +4566,13 @@
     "categoryId": 57,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 69,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "clips-195"
+    "slug": "clips-195",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 196,
@@ -4225,11 +4591,13 @@
     "categoryId": 57,
     "brandId": 7,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 68,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "clips-196"
+    "slug": "clips-196",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 197,
@@ -4248,11 +4616,13 @@
     "categoryId": 59,
     "brandId": 5,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 99,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "envelopes-197"
+    "slug": "envelopes-197",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 198,
@@ -4271,11 +4641,13 @@
     "categoryId": 59,
     "brandId": 7,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 100,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "envelopes-198"
+    "slug": "envelopes-198",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 199,
@@ -4294,11 +4666,13 @@
     "categoryId": 59,
     "brandId": 9,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 101,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "envelopes-199"
+    "slug": "envelopes-199",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 200,
@@ -4317,11 +4691,13 @@
     "categoryId": 59,
     "brandId": 1,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 102,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "envelopes-200"
+    "slug": "envelopes-200",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 201,
@@ -4340,11 +4716,13 @@
     "categoryId": 61,
     "brandId": 9,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 140,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "labels-2-201"
+    "slug": "labels-2-201",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 202,
@@ -4363,11 +4741,13 @@
     "categoryId": 61,
     "brandId": 1,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 139,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "labels-2-202"
+    "slug": "labels-2-202",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 203,
@@ -4386,11 +4766,13 @@
     "categoryId": 61,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 138,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "labels-2-203"
+    "slug": "labels-2-203",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 204,
@@ -4409,11 +4791,13 @@
     "categoryId": 64,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 27,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "stands-204"
+    "slug": "stands-204",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 205,
@@ -4432,11 +4816,13 @@
     "categoryId": 64,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 26,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "stands-205"
+    "slug": "stands-205",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 206,
@@ -4455,11 +4841,13 @@
     "categoryId": 64,
     "brandId": 6,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 25,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "stands-206"
+    "slug": "stands-206",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 207,
@@ -4478,11 +4866,13 @@
     "categoryId": 64,
     "brandId": 8,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 24,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "stands-207"
+    "slug": "stands-207",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 208,
@@ -4501,11 +4891,13 @@
     "categoryId": 64,
     "brandId": 10,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 23,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "stands-208"
+    "slug": "stands-208",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 209,
@@ -4524,11 +4916,13 @@
     "categoryId": 64,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 22,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "stands-209"
+    "slug": "stands-209",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 210,
@@ -4547,11 +4941,13 @@
     "categoryId": 64,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 21,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "stands-210"
+    "slug": "stands-210",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 211,
@@ -4570,11 +4966,13 @@
     "categoryId": 64,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 20,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "stands-211"
+    "slug": "stands-211",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 212,
@@ -4593,11 +4991,13 @@
     "categoryId": 66,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 57,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "cabinets-212"
+    "slug": "cabinets-212",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 213,
@@ -4616,11 +5016,13 @@
     "categoryId": 66,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 58,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "cabinets-213"
+    "slug": "cabinets-213",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 214,
@@ -4639,11 +5041,13 @@
     "categoryId": 66,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 59,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "cabinets-214"
+    "slug": "cabinets-214",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 215,
@@ -4662,11 +5066,13 @@
     "categoryId": 66,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 60,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "cabinets-215"
+    "slug": "cabinets-215",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 216,
@@ -4685,11 +5091,13 @@
     "categoryId": 69,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 10,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "blankets-216"
+    "slug": "blankets-216",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 217,
@@ -4708,11 +5116,13 @@
     "categoryId": 69,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 11,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "blankets-217"
+    "slug": "blankets-217",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 218,
@@ -4731,11 +5141,13 @@
     "categoryId": 69,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 12,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "blankets-218"
+    "slug": "blankets-218",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 219,
@@ -4754,11 +5166,13 @@
     "categoryId": 69,
     "brandId": 10,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 13,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "blankets-219"
+    "slug": "blankets-219",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 220,
@@ -4777,11 +5191,13 @@
     "categoryId": 70,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 161,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "buckets-220"
+    "slug": "buckets-220",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 221,
@@ -4800,11 +5216,13 @@
     "categoryId": 70,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 162,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "buckets-221"
+    "slug": "buckets-221",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 222,
@@ -4823,11 +5241,13 @@
     "categoryId": 70,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 163,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "buckets-222"
+    "slug": "buckets-222",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 223,
@@ -4846,11 +5266,13 @@
     "categoryId": 71,
     "brandId": 1,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 117,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "rugs-223"
+    "slug": "rugs-223",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 224,
@@ -4869,11 +5291,13 @@
     "categoryId": 71,
     "brandId": 3,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 118,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "rugs-224"
+    "slug": "rugs-224",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 225,
@@ -4892,11 +5316,13 @@
     "categoryId": 71,
     "brandId": 5,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 119,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "rugs-225"
+    "slug": "rugs-225",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 226,
@@ -4915,11 +5341,13 @@
     "categoryId": 73,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 79,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "cups-226"
+    "slug": "cups-226",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 227,
@@ -4938,11 +5366,13 @@
     "categoryId": 73,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 78,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "cups-227"
+    "slug": "cups-227",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 228,
@@ -4961,11 +5391,13 @@
     "categoryId": 73,
     "brandId": 8,
     "isActive": true,
-    "rating": 4,
-    "reviewsCount": 77,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "cups-228"
+    "slug": "cups-228",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 229,
@@ -4984,11 +5416,13 @@
     "categoryId": 73,
     "brandId": 10,
     "isActive": true,
-    "rating": 3.9,
-    "reviewsCount": 76,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "cups-229"
+    "slug": "cups-229",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 230,
@@ -5007,11 +5441,13 @@
     "categoryId": 74,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.1,
-    "reviewsCount": 108,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "mugs-230"
+    "slug": "mugs-230",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 231,
@@ -5030,11 +5466,13 @@
     "categoryId": 74,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 107,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "mugs-231"
+    "slug": "mugs-231",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 232,
@@ -5053,11 +5491,13 @@
     "categoryId": 74,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 106,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "mugs-232"
+    "slug": "mugs-232",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 233,
@@ -5076,11 +5516,13 @@
     "categoryId": 74,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 105,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "mugs-233"
+    "slug": "mugs-233",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 234,
@@ -5099,11 +5541,13 @@
     "categoryId": 76,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.2,
-    "reviewsCount": 55,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "plates-234"
+    "slug": "plates-234",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 235,
@@ -5122,11 +5566,13 @@
     "categoryId": 76,
     "brandId": 4,
     "isActive": true,
-    "rating": 4.3,
-    "reviewsCount": 54,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "plates-235"
+    "slug": "plates-235",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 236,
@@ -5145,11 +5591,13 @@
     "categoryId": 76,
     "brandId": 6,
     "isActive": true,
-    "rating": 4.4,
-    "reviewsCount": 53,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "plates-236"
+    "slug": "plates-236",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 237,
@@ -5168,11 +5616,13 @@
     "categoryId": 76,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.5,
-    "reviewsCount": 52,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "plates-237"
+    "slug": "plates-237",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 238,
@@ -5191,11 +5641,13 @@
     "categoryId": 79,
     "brandId": 6,
     "isActive": true,
-    "rating": 3.8,
-    "reviewsCount": 71,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "holders-238"
+    "slug": "holders-238",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 239,
@@ -5214,11 +5666,13 @@
     "categoryId": 79,
     "brandId": 8,
     "isActive": true,
-    "rating": 4.9,
-    "reviewsCount": 72,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "holders-239"
+    "slug": "holders-239",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 240,
@@ -5237,11 +5691,13 @@
     "categoryId": 79,
     "brandId": 10,
     "isActive": true,
-    "rating": 4.8,
-    "reviewsCount": 73,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "holders-240"
+    "slug": "holders-240",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   },
   {
     "id": 241,
@@ -5260,10 +5716,12 @@
     "categoryId": 79,
     "brandId": 2,
     "isActive": true,
-    "rating": 4.7,
-    "reviewsCount": 74,
     "createdAt": "2026-02-17 16:04:52.480606",
     "updatedAt": "2026-02-17 16:04:52.480606",
-    "slug": "holders-241"
+    "slug": "holders-241",
+    "taxCategory": "standard",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "searchName": "",
+    "searchText": ""
   }
 ]

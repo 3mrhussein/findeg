@@ -5,13 +5,14 @@
  * Purchasable details (price, stock, images) live on product_variants (SKUs).
  */
 
-import { serial, text, integer, jsonb, boolean, timestamp, decimal } from 'drizzle-orm/pg-core';
-import { relations } from 'drizzle-orm';
+import { serial, text, integer, jsonb, boolean, timestamp, check } from 'drizzle-orm/pg-core';
+import { relations, sql } from 'drizzle-orm';
+import { TAX_CATEGORIES } from '@findeg/domain';
 import { catalogSchema } from '../schemas';
+import { inList } from '../sql-values';
 import { categories } from './categories';
 import { brands } from './brands';
 import { productTags } from './tags';
-import { productAttributes } from './product-attributes';
 import { productVariants } from './product-variants';
 import { TranslationMap } from '../../types';
 
@@ -21,38 +22,61 @@ import { TranslationMap } from '../../types';
  * Stores the conceptual product — brand, category, localized content, flags.
  * All pricing, inventory, and images are on product_variants.
  */
-export const products = catalogSchema.table('products', {
-  id: serial('id').primaryKey(),
+export const products = catalogSchema.table(
+  'products',
+  {
+    id: serial('id').primaryKey(),
 
-  // ─── Localized Content ──────────────────────────────────────────────
+    // ─── Localized Content ──────────────────────────────────────────────
 
-  slug: text('slug').unique(),
-  localizedName: jsonb('localized_name').$type<TranslationMap>().notNull(),
-  localizedDescription: jsonb('localized_description').$type<TranslationMap>().notNull(),
-  localizedLongDescription: jsonb('localized_long_description').$type<TranslationMap>().notNull(),
+    slug: text('slug').unique(),
+    localizedName: jsonb('localized_name').$type<TranslationMap>().notNull(),
+    localizedDescription: jsonb('localized_description').$type<TranslationMap>().notNull(),
+    localizedLongDescription: jsonb('localized_long_description').$type<TranslationMap>().notNull(),
 
-  // ─── Relationships ──────────────────────────────────────────────────
+    // ─── Tax & Search ───────────────────────────────────────────────────
 
-  /** FK to categories — primary navigation category */
-  categoryId: integer('category_id').references(() => categories.id, { onDelete: 'set null' }),
-  /** FK to brands */
-  brandId: integer('brand_id').references(() => brands.id, { onDelete: 'set null' }),
+    taxCategory: text('tax_category'),
+    searchName: text('search_name').notNull().default(''),
+    searchText: text('search_text').notNull().default(''),
 
-  // ─── Flags ──────────────────────────────────────────────────────────
+    // ─── Relationships ──────────────────────────────────────────────────
 
-  /** Whether this product is visible in the store */
-  isActive: boolean('is_active').default(true).notNull(),
+    /** FK to categories — primary navigation category */
+    categoryId: integer('category_id').references(() => categories.id, { onDelete: 'set null' }),
+    /** FK to brands */
+    brandId: integer('brand_id').references(() => brands.id, { onDelete: 'set null' }),
 
-  // ─── Aggregate Ratings ──────────────────────────────────────────────
+    // ─── Flags ──────────────────────────────────────────────────────────
 
-  rating: decimal('rating', { precision: 3, scale: 2 }).default('0'),
-  reviewsCount: integer('reviews_count').default(0),
+    /** Whether this product is visible in the store */
+    isActive: boolean('is_active').default(true).notNull(),
 
-  // ─── Timestamps ─────────────────────────────────────────────────────
+    // ─── Timestamps ─────────────────────────────────────────────────────
 
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
+    firstActivatedAt: timestamp('first_activated_at', { withTimezone: true }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    check(
+      'chk_products_tax_category',
+      sql`${table.taxCategory} is null or ${table.taxCategory} in (${inList(TAX_CATEGORIES)})`,
+    ),
+    check(
+      'chk_products_active_bilingual',
+      sql`not ${table.isActive} or (
+        ${table.slug} is not null and btrim(${table.slug}) <> ''
+        and ${table.taxCategory} is not null
+        and btrim(coalesce(${table.localizedName}->>'en', '')) <> ''
+        and btrim(coalesce(${table.localizedName}->>'ar', '')) <> ''
+        and btrim(coalesce(${table.localizedDescription}->>'en', '')) <> ''
+        and btrim(coalesce(${table.localizedDescription}->>'ar', '')) <> ''
+        and ((btrim(coalesce(${table.localizedLongDescription}->>'en', '')) = '') = (btrim(coalesce(${table.localizedLongDescription}->>'ar', '')) = ''))
+      )`,
+    ),
+  ],
+);
 
 // ─── Relations ───────────────────────────────────────────────────────────────
 
@@ -70,7 +94,6 @@ export const productsRelations = relations(products, ({ one, many }) => ({
     references: [brands.id],
   }),
   tags: many(productTags),
-  attributes: many(productAttributes),
 }));
 
 // ─── Type Exports ────────────────────────────────────────────────────────────

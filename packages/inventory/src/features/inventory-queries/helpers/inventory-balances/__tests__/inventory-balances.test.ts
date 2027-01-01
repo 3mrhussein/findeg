@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const getVariantsByIds = vi.hoisted(() => vi.fn());
-vi.mock('@findeg/catalog', () => ({ getVariantsByIds }));
-
 import {
   adjustStock,
   getAllBalances,
@@ -100,7 +97,7 @@ describe('inventory-balances queries', () => {
     expect(tx.update).toHaveBeenCalled();
   });
 
-  it('returns low-stock rows hydrated via @findeg/catalog and handles empty or missing variants', async () => {
+  it('returns inventory-only low-stock rows without importing @findeg/catalog', async () => {
     const emptyExec = {
       select: vi
         .fn()
@@ -108,7 +105,6 @@ describe('inventory-balances queries', () => {
         .mockReturnValueOnce(chain([])),
     } as unknown as InventoryExecutor;
     expect(await getLowStock(5, emptyExec)).toEqual([]);
-    expect(getVariantsByIds).not.toHaveBeenCalled();
 
     const exec = {
       select: vi
@@ -135,11 +131,10 @@ describe('inventory-balances queries', () => {
           ]),
         ),
     } as unknown as InventoryExecutor;
-    getVariantsByIds.mockResolvedValue([{ id: 10, productId: 5 }]);
 
     const results = await getLowStock(5, exec);
-    expect(getVariantsByIds).toHaveBeenCalledWith([10, 99]);
-    expect(results).toHaveLength(1);
-    expect(results[0]).toMatchObject({ variant: { id: 10, productId: 5 }, available: 3 });
+    expect(results).toHaveLength(2);
+    expect(results[0]).toMatchObject({ variantId: 10, available: 3 });
+    expect(results[1]).toMatchObject({ variantId: 99, available: 2 });
   });
 });

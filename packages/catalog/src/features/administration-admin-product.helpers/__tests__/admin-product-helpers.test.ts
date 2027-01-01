@@ -52,7 +52,6 @@ describe('mapAdminProductEditData', () => {
   it('converts prices to numbers, nests localized content and flattens tags', () => {
     const edit = mapAdminProductEditData({
       id: 1,
-      rating: '4.5',
       localizedName: { en: 'Pen', ar: 'قلم' },
       localizedDescription: { en: 'd', ar: 'و' },
       localizedLongDescription: { en: 'l', ar: 'ط' },
@@ -68,7 +67,6 @@ describe('mapAdminProductEditData', () => {
       ],
       tags: [{ tag: { id: 9, key: 'new' } }],
     } as never);
-    expect(edit.rating).toBe(4.5);
     expect(edit.localizedContent?.name).toEqual({ en: 'Pen', ar: 'قلم' });
     expect(edit.variants[0]).toMatchObject({ basePrice: 10.5, strikePrice: 12, costPrice: null });
     expect(edit.variants[0].attributes.map((a: { key: string }) => a.key)).toEqual(['color', '']);

@@ -74,10 +74,12 @@ export {
   getVariantsByIds,
   listAttributeValuesForCategory,
   lockVariantsForShare,
+  stockUnits,
   type AttributeValues,
   type LockedVariantShareRow,
   type ProductRow,
   type StockTotalsByVariantIdsPort,
+  type StockUnitMapping,
   type VariantCandidateFilter,
   type VariantCandidateRow,
   type VariantDisplayDetail,
@@ -89,23 +91,6 @@ export type {
   CatalogExecutor,
   CatalogTransaction,
 } from './helpers/database';
-
-// ─── Reviews ──────────────────────────────────────────────────────────────────
-export { createReviewServices } from './features/review-factory';
-export type { Review } from './features/review-review';
-export type {
-  IReviewRepository,
-  ProductReviewFilters,
-  ProductReviewSummary,
-} from './features/review-i-review-repository/types';
-export type {
-  CreateReviewInput,
-  IReviewService,
-  ProductReviewListResult,
-  ProductReviewQuery,
-  ReviewEligibility,
-} from './features/review-i-review-service/types';
-export type { HasPurchasedProductPort, ReviewServicePorts } from './features/review-review-service';
 
 // ─── Administration services & types ──────────────────────────────────────────
 export { AdminBrandService } from './features/administration-admin-brand-service';

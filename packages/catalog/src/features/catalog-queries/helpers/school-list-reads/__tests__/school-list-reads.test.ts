@@ -4,6 +4,7 @@ import {
   getVariantDisplayDetails,
   listAttributeValuesForCategory,
   lockVariantsForShare,
+  stockUnits,
 } from '../index';
 import type { CatalogExecutor, CatalogTransaction } from '../../../../../helpers/database';
 
@@ -22,15 +23,26 @@ describe('school-list catalog read queries', () => {
     const exec = {
       select: vi.fn().mockReturnValueOnce(
         chain([
-          { variantId: 1, categoryId: 2, attributeKey: 'color', value: 'Blue' },
-          { variantId: 1, categoryId: 2, attributeKey: 'size', value: 'A4' },
+          {
+            variantId: 1,
+            categoryId: 2,
+            baseUnitQuantity: 1,
+            attributeKey: 'color',
+            value: 'Blue',
+          },
+          { variantId: 1, categoryId: 2, baseUnitQuantity: 1, attributeKey: 'size', value: 'A4' },
         ]),
       ),
     } as unknown as CatalogExecutor;
 
     expect(await findVariantCandidatesForCategory({ variantIds: [] }, exec)).toEqual([]);
     expect(await findVariantCandidatesForCategory({ categoryId: 2 }, exec)).toEqual([
-      { variantId: 1, categoryId: 2, attributes: { color: 'Blue', size: 'A4' } },
+      {
+        variantId: 1,
+        categoryId: 2,
+        baseUnitQuantity: 1,
+        attributes: { color: 'Blue', size: 'A4' },
+      },
     ]);
   });
 
@@ -63,5 +75,24 @@ describe('school-list catalog read queries', () => {
     expect(await lockVariantsForShare(tx, [1])).toHaveLength(1);
     expect(await getVariantDisplayDetails([], tx)).toEqual([]);
     expect(await getVariantDisplayDetails([1], tx)).toHaveLength(1);
+  });
+
+  it('resolves base and pack variants to stockVariantId and unitsPerItem', async () => {
+    const exec = {
+      select: vi.fn().mockReturnValueOnce(
+        chain([
+          { id: 10, baseVariantId: null, baseUnitQuantity: 1 },
+          { id: 11, baseVariantId: 10, baseUnitQuantity: 12 },
+        ]),
+      ),
+    } as unknown as CatalogExecutor;
+
+    expect(await stockUnits([], exec)).toEqual(new Map());
+    expect(await stockUnits([10, 11, 11], exec)).toEqual(
+      new Map([
+        [10, { stockVariantId: 10, unitsPerItem: 1 }],
+        [11, { stockVariantId: 10, unitsPerItem: 12 }],
+      ]),
+    );
   });
 });

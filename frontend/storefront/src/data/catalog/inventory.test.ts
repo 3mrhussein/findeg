@@ -33,8 +33,6 @@ const product: Product = {
   description: '',
   longDescription: '',
   isActive: true,
-  rating: 0,
-  reviewsCount: 0,
   variants: [
     {
       id: 10,

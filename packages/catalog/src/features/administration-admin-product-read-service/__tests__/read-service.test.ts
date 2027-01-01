@@ -49,7 +49,6 @@ describe('AdminProductReadService', () => {
 
     queries.getAdminProductForEditRaw.mockResolvedValueOnce({
       id: 1,
-      rating: '3',
       localizedName: { en: 'Pen', ar: 'قلم' },
       localizedDescription: { en: '', ar: '' },
       localizedLongDescription: { en: '', ar: '' },
@@ -57,7 +56,6 @@ describe('AdminProductReadService', () => {
       tags: [],
     });
     const edit = await service.getProductForEdit(1);
-    expect(edit?.rating).toBe(3);
     expect(edit?.localizedContent?.name).toEqual({ en: 'Pen', ar: 'قلم' });
   });
 });

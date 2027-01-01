@@ -1,15 +1,15 @@
 import {
+  attributeOptions,
   attributes,
   brands,
   categories,
+  categoryAttributes,
   collections,
   collectionTags,
-  productAttributes,
   products,
   productTags,
   productVariants,
-  reviewHelpfulVotes,
-  reviews,
+  searchLogs,
   tags,
   variantAttributes,
   variantImages,
@@ -28,9 +28,9 @@ import collectionsData from './data/collections.json';
 import productTagsData from './data/product_tags.json';
 import collectionTagsData from './data/collection_tags.json';
 import attributesData from './data/attributes.json';
-import productAttributesData from './data/product_attributes.json';
-import reviewsData from './data/reviews.json';
-import reviewHelpfulVotesData from './data/review_helpful_votes.json';
+import categoryAttributesData from './data/category_attributes.json';
+import attributeOptionsData from './data/attribute_options.json';
+import searchLogsData from './data/search_logs.json';
 
 export async function seedCatalog(db: Db) {
   console.log('🌱 Seeding Catalog Domain...');
@@ -56,6 +56,23 @@ export async function seedCatalog(db: Db) {
     console.log('  - Seeding Attributes...');
     await db.insert(attributes).values(prepareSeedData(attributes, attributesData));
   }
+  if (attributeOptionsData.length > 0) {
+    console.log('  - Seeding Attribute Options...');
+    await ensureParents(db, [{ table: attributes, name: '"catalog"."attributes"' }]);
+    await db
+      .insert(attributeOptions)
+      .values(prepareSeedData(attributeOptions, attributeOptionsData));
+  }
+  if (categoryAttributesData.length > 0) {
+    console.log('  - Seeding Category Attributes...');
+    await ensureParents(db, [
+      { table: categories, name: '"catalog"."categories"' },
+      { table: attributes, name: '"catalog"."attributes"' },
+    ]);
+    await db
+      .insert(categoryAttributes)
+      .values(prepareSeedData(categoryAttributes, categoryAttributesData));
+  }
 
   // Level 2: Products (depends on brands, categories)
   if (productsData.length > 0) {
@@ -67,11 +84,18 @@ export async function seedCatalog(db: Db) {
     await db.insert(products).values(prepareSeedData(products, productsData));
   }
 
-  // Level 3: Variants & Associations
+  // Level 3: Base Variants first, then Pack Variants (self-referencing composite FK)
   if (productVariantsData.length > 0) {
     console.log('  - Seeding Product Variants...');
     await ensureParents(db, [{ table: products, name: '"catalog"."products"' }]);
-    await db.insert(productVariants).values(prepareSeedData(productVariants, productVariantsData));
+    const baseVariants = productVariantsData.filter((v) => v.baseVariantId === null);
+    const packVariants = productVariantsData.filter((v) => v.baseVariantId !== null);
+    if (baseVariants.length > 0) {
+      await db.insert(productVariants).values(prepareSeedData(productVariants, baseVariants));
+    }
+    if (packVariants.length > 0) {
+      await db.insert(productVariants).values(prepareSeedData(productVariants, packVariants));
+    }
   }
 
   if (variantImagesData.length > 0) {
@@ -109,28 +133,8 @@ export async function seedCatalog(db: Db) {
     await db.insert(collectionTags).values(prepareSeedData(collectionTags, collectionTagsData));
   }
 
-  if (productAttributesData.length > 0) {
-    console.log('  - Seeding Product Attributes...');
-    await ensureParents(db, [
-      { table: products, name: '"catalog"."products"' },
-      { table: attributes, name: '"catalog"."attributes"' },
-    ]);
-    await db
-      .insert(productAttributes)
-      .values(prepareSeedData(productAttributes, productAttributesData));
-  }
-
-  if (reviewsData.length > 0) {
-    console.log('  - Seeding Reviews...');
-    await ensureParents(db, [{ table: products, name: '"catalog"."products"' }]);
-    await db.insert(reviews).values(prepareSeedData(reviews, reviewsData));
-  }
-
-  if (reviewHelpfulVotesData.length > 0) {
-    console.log('  - Seeding Review Helpful Votes...');
-    await ensureParents(db, [{ table: reviews, name: '"catalog"."reviews"' }]);
-    await db
-      .insert(reviewHelpfulVotes)
-      .values(prepareSeedData(reviewHelpfulVotes, reviewHelpfulVotesData));
+  if (searchLogsData.length > 0) {
+    console.log('  - Seeding Search Logs...');
+    await db.insert(searchLogs).values(prepareSeedData(searchLogs, searchLogsData));
   }
 }

@@ -31,7 +31,7 @@ describe('Product listing (PLP) on real Postgres', () => {
       .insert(categories)
       .values({
         slug: `listing-cat-${String(sequence)}`,
-        localizedName: { en: `Cat ${String(sequence)}` },
+        localizedName: { en: `Cat ${String(sequence)}`, ar: `فئة ${String(sequence)}` },
       })
       .returning();
     return row;
@@ -53,8 +53,6 @@ describe('Product listing (PLP) on real Postgres', () => {
     categoryId: number;
     price: string;
     brandId?: number;
-    rating?: string;
-    reviewsCount?: number;
     createdAt?: Date;
     extraVariantPrice?: string;
   }) {
@@ -63,13 +61,12 @@ describe('Product listing (PLP) on real Postgres', () => {
       .insert(products)
       .values({
         slug: `listing-product-${String(sequence)}`,
-        localizedName: { en: `Listing ${String(sequence)}` },
-        localizedDescription: { en: '' },
-        localizedLongDescription: { en: '' },
+        localizedName: { en: `Listing ${String(sequence)}`, ar: `منتج ${String(sequence)}` },
+        localizedDescription: { en: `Desc ${String(sequence)}`, ar: `وصف ${String(sequence)}` },
+        localizedLongDescription: { en: '', ar: '' },
+        taxCategory: 'standard',
         categoryId: input.categoryId,
         brandId: input.brandId,
-        rating: input.rating,
-        reviewsCount: input.reviewsCount,
         createdAt: input.createdAt,
       })
       .returning();
@@ -134,28 +131,22 @@ describe('Product listing (PLP) on real Postgres', () => {
     expect(Number(result.products[1].variants?.[0]?.basePrice)).toBe(20);
   });
 
-  it('sorts by price, newest, rating and popularity', async () => {
+  it('sorts by price and newest', async () => {
     const cat = await category();
     const day = (n: number) => new Date(Date.UTC(2026, 0, n));
     const p1 = await product({
       categoryId: cat.id,
       price: '30',
-      rating: '4.00',
-      reviewsCount: 50,
       createdAt: day(1),
     });
     const p2 = await product({
       categoryId: cat.id,
       price: '10',
-      rating: '5.00',
-      reviewsCount: 2,
       createdAt: day(3),
     });
     const p3 = await product({
       categoryId: cat.id,
       price: '20',
-      rating: '3.00',
-      reviewsCount: 9,
       createdAt: day(2),
     });
     const list = (sort: ProductListingSort) =>
@@ -164,8 +155,6 @@ describe('Product listing (PLP) on real Postgres', () => {
     expect(await list('price_asc')).toEqual([p2.id, p3.id, p1.id]);
     expect(await list('price_desc')).toEqual([p1.id, p3.id, p2.id]);
     expect(await list('newest')).toEqual([p2.id, p3.id, p1.id]);
-    expect(await list('rating')).toEqual([p2.id, p1.id, p3.id]);
-    expect(await list('popular')).toEqual([p1.id, p3.id, p2.id]);
   });
 
   it('paginates a stable order and reports the unpaginated total', async () => {

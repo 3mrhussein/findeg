@@ -43,9 +43,10 @@ it('availability and low-stock queries match the domain across active warehouses
     .insert(products)
     .values({
       slug: 'availability-parity',
-      localizedName: { en: 'Pen' },
-      localizedDescription: { en: '' },
-      localizedLongDescription: { en: '' },
+      localizedName: { en: 'Pen', ar: 'قلم' },
+      localizedDescription: { en: 'Pen desc', ar: 'وصف قلم' },
+      localizedLongDescription: { en: '', ar: '' },
+      taxCategory: 'standard',
     })
     .returning();
   const warehouseRows = await testDb.db
@@ -124,8 +125,8 @@ it('availability and low-stock queries match the domain across active warehouses
     [
       ...new Set(
         lowStock
-          .filter((row) => variants.some((v) => v.id === row.variant.id))
-          .map((row) => row.variant.id),
+          .filter((row) => variants.some((v) => v.id === row.variantId))
+          .map((row) => row.variantId),
       ),
     ].sort(),
   ).toEqual(

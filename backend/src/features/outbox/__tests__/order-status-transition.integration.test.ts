@@ -47,15 +47,19 @@ describe('transitionOrderStatus on real Postgres', () => {
     sequence += 1;
     const [category] = await testDb.db
       .insert(categories)
-      .values({ slug: `transition-category-${sequence}` })
+      .values({
+        slug: `transition-category-${sequence}`,
+        localizedName: { en: 'Notebooks', ar: 'كشاكيل' },
+      })
       .returning();
     const [product] = await testDb.db
       .insert(products)
       .values({
         slug: `transition-product-${sequence}`,
         localizedName: { en: 'Notebook', ar: 'كشكول' },
-        localizedDescription: { en: '' },
-        localizedLongDescription: { en: '' },
+        localizedDescription: { en: 'Notebook desc', ar: 'وصف كشكول' },
+        localizedLongDescription: { en: '', ar: '' },
+        taxCategory: 'standard',
         categoryId: category.id,
       })
       .returning();

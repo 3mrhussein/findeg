@@ -17,12 +17,16 @@ import {
   text,
   integer,
   decimal,
+  numeric,
   boolean,
   timestamp,
+  unique,
   uniqueIndex,
   index,
   primaryKey,
   jsonb,
+  check,
+  foreignKey,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { products } from './products';
@@ -65,6 +69,14 @@ export const productVariants = catalogSchema.table(
     /** Whether this variant is visible and purchasable */
     isActive: boolean('is_active').default(true).notNull(),
 
+    // ─── Pack / Base Variant Link ───────────────────────────────────────
+
+    /** Base variant in the same product that holds stock for this pack (null for base variants) */
+    baseVariantId: integer('base_variant_id'),
+
+    /** Number of base units drawn per unit sold (1 for base variants, >= 2 for packs) */
+    baseUnitQuantity: integer('base_unit_quantity').default(1).notNull(),
+
     // ─── Pricing (B2C sticker price at EA level) ────────────────────────
 
     /** Base B2C price per EA (sticker price) */
@@ -91,10 +103,24 @@ export const productVariants = catalogSchema.table(
 
     // ─── Timestamps ─────────────────────────────────────────────────────
 
+    firstActivatedAt: timestamp('first_activated_at', { withTimezone: true }),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => [
+    /** Supports same-product composite FK for pack -> base variant links */
+    unique('uq_variant_product_id_id').on(table.productId, table.id),
+    /** Pack base variant must belong to the same product */
+    foreignKey({
+      name: 'fk_product_variants_base_same_product',
+      columns: [table.productId, table.baseVariantId],
+      foreignColumns: [table.productId, table.id],
+    }).onDelete('restrict'),
+    /** Base variants carry qty=1 and no base link; packs carry qty>=2 and a non-self base link */
+    check(
+      'chk_product_variants_pack',
+      sql`((${table.baseVariantId} is null and ${table.baseUnitQuantity} = 1) or (${table.baseVariantId} is not null and ${table.baseUnitQuantity} >= 2)) and (${table.baseVariantId} is null or ${table.baseVariantId} <> ${table.id})`,
+    ),
     /** Each variant_key is unique within a product */
     uniqueIndex('uq_variant_product_key').on(table.productId, table.variantKey),
     /** Ensure exactly one default variant per product */
@@ -146,8 +172,10 @@ export const variantAttributes = catalogSchema.table(
       .notNull()
       .references(() => attributes.id, { onDelete: 'cascade' }),
 
-    /** String / enum value */
+    /** Canonical string / enum value */
     valueText: text('value_text'),
+    /** Numeric value for `number` attributes */
+    valueNumber: numeric('value_number'),
   },
   (table) => [
     primaryKey({ columns: [table.variantId, table.attributeId] }),

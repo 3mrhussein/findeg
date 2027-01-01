@@ -55,7 +55,6 @@ type ProductEditInput = Omit<ProductEditRaw, 'variants'> & { variants: ProductEd
 export function mapAdminProductEditData(data: ProductEditInput): ProductEditData {
   return {
     ...data,
-    rating: Number(data.rating),
     // The product form reads its bilingual fields from `localizedContent`.
     localizedContent: {
       name: data.localizedName,

@@ -16,6 +16,8 @@ export interface EligibilityItem {
   variantId: number;
   exactItem: boolean;
   specification: ItemSpecification | null;
+  /** Base units per default variant (defaults to 1). */
+  defaultBaseUnitQuantity?: number;
 }
 
 export interface EligibilityCandidate {
@@ -27,12 +29,15 @@ export interface EligibilityCandidate {
   categoryId: number | null;
   /** Attribute key → string value. */
   attributes: Record<string, string>;
+  /** Base units per candidate variant (defaults to 1). */
+  baseUnitQuantity?: number;
 }
 
 /** Maps the existing application projection to the domain eligibility contract. */
 export function toEligibilityItem(item: EligibilityItem): DomainEligibilityItem {
   return {
     defaultVariantId: domainId<'ProductVariant'>(item.variantId),
+    defaultBaseUnitQuantity: item.defaultBaseUnitQuantity,
     specification:
       item.exactItem || !item.specification
         ? null
@@ -47,6 +52,7 @@ export function toCandidateVariant(candidate: EligibilityCandidate): CandidateVa
   return {
     id: domainId<'ProductVariant'>(candidate.variantId),
     attributes: candidate.attributes,
+    baseUnitQuantity: candidate.baseUnitQuantity,
     status: candidate.variantActive === false ? 'inactive' : 'active',
     product: {
       // A missing category cannot match a specification; Exact Items do not inspect it.

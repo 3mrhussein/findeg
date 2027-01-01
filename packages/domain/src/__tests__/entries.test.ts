@@ -86,6 +86,7 @@ const ROOT_RUNTIME_EXPORTS = [
   'SUPPLY_LIST_STATUS_TRANSITIONS',
   'SupplyListError',
   'TAG_SCOPES',
+  'TAX_CATEGORIES',
   'ZERO_MONEY',
   'acceptOrder',
   'acceptPartnerInvitation',
@@ -97,9 +98,12 @@ const ROOT_RUNTIME_EXPORTS = [
   'archiveSupplyList',
   'assertDraftEditable',
   'assertStaffListAuthoring',
+  'availablePackQuantity',
   'availableStock',
   'businessDateOf',
   'businessMonthOf',
+  'canActivateCategory',
+  'canActivateProduct',
   'canManagePartnerMembers',
   'canReadPartnerReport',
   'cart',
@@ -179,6 +183,7 @@ const ROOT_RUNTIME_EXPORTS = [
   'subtractMoney',
   'sumMoney',
   'supplyListItem',
+  'validatePackLink',
 ];
 
 describe('root runtime entry', () => {

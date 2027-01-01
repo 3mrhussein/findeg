@@ -31,12 +31,16 @@ export interface CandidateVariant {
   attributes: Readonly<Record<string, string>>;
   status: ActiveStatus;
   product: { categoryId: CategoryId; status: ActiveStatus };
+  /** Base units per purchasable variant (1 for single/base, >=2 for packs). */
+  baseUnitQuantity?: number;
 }
 
 /** The parts of a School Supply List Item that decide which variants it accepts. */
 export interface EligibilityItem {
   defaultVariantId: VariantId | null;
   specification: ItemSpecification | null;
+  /** Base units per default variant (defaults to 1). Alternatives must match exactly. */
+  defaultBaseUnitQuantity?: number;
 }
 
 const isActive = (candidate: CandidateVariant) =>
@@ -56,6 +60,7 @@ function matchesSpecification(candidate: CandidateVariant, specification: ItemSp
 export function isEligibleVariant(item: EligibilityItem, candidate: CandidateVariant): boolean {
   if (!isActive(candidate)) return false;
   if (item.specification === null) return candidate.id === item.defaultVariantId;
+  if ((candidate.baseUnitQuantity ?? 1) !== (item.defaultBaseUnitQuantity ?? 1)) return false;
   return matchesSpecification(candidate, item.specification);
 }
 

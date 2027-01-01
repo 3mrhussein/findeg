@@ -97,7 +97,6 @@ export async function getShopPlpViewModel(
     facetCounts: {
       categories: {},
       brands: {},
-      ratings: {},
       discounts: {
         onSale: 0,
         bundleDeals: 0,
@@ -144,10 +143,7 @@ export async function getSearchPageViewModel(
   const offset = (listing.page - 1) * listing.perPage;
   const inStockOnly = query.inStock === 'true';
   const brandId = listing.brandIds.length > 0 ? listing.brandIds[0] : undefined;
-  const searchSort =
-    listing.backendSort === 'popular'
-      ? 'relevance'
-      : (listing.backendSort as import('@findeg/catalog').SearchParams['sort']);
+  const searchSort = listing.backendSort as import('@findeg/catalog').SearchParams['sort'];
 
   const result = await searchService.search({
     query: rawQuery,
@@ -179,7 +175,6 @@ export async function getSearchPageViewModel(
     facetCounts: {
       categories: {},
       brands: {},
-      ratings: {},
       discounts: {
         onSale: 0,
         bundleDeals: 0,
@@ -273,14 +268,6 @@ export async function getProductPdp(
     brand,
     categories,
     relatedProducts: mappedRelated,
-    reviewSummary: {
-      averageRating: 0,
-      totalReviews: 0,
-      verifiedReviews: 0,
-      histogram: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
-    },
-    initialReviews: [],
-    reviewTotal: 0,
     shouldRedirect: false,
     canonicalPath: `/shop/products/${slug}`,
     stockSnapshot: {
@@ -319,14 +306,6 @@ export async function getProductDetailPageData(
   return {
     product: (await mapProductsWithInventory([product], locale))[0]!,
     relatedProducts: mappedRelated,
-    reviewSummary: {
-      averageRating: product.rating || 0,
-      totalReviews: product.reviewsCount || 0,
-      verifiedReviews: 0,
-      histogram: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
-    },
-    initialReviews: [],
-    reviewTotal: product.reviewsCount || 0,
   };
 }
 
@@ -446,7 +425,6 @@ export async function getCollectionPageViewModel(
     facetCounts: {
       categories: {},
       brands: {},
-      ratings: {},
       discounts: {
         onSale: 0,
         bundleDeals: 0,

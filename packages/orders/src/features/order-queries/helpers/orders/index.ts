@@ -324,6 +324,8 @@ export interface CreateOrderInput {
   items?: Array<{
     productId: number;
     variantId?: number;
+    stockVariantId?: number;
+    unitsPerItem?: number;
     quantity: number;
     uomCode?: string;
     unitPriceSnapshot?: string;
@@ -409,6 +411,8 @@ export async function create(
             orderId: insertedOrderId,
             productId: item.productId,
             variantId: item.variantId,
+            stockVariantId: item.stockVariantId ?? item.variantId,
+            unitsPerItem: item.unitsPerItem ?? 1,
             quantity: item.quantity,
             unitPriceSnapshot: item.unitPriceSnapshot,
             totalPrice: item.totalPrice,

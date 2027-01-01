@@ -16,6 +16,7 @@ export interface VariantCandidateRow {
   variantId: number;
   categoryId: number | null;
   attributes: Record<string, string>;
+  baseUnitQuantity: number;
 }
 
 export interface VariantCandidateFilter {
@@ -42,9 +43,15 @@ export interface VariantDisplayDetail {
   productId: number;
   sku: string;
   price: string;
+  baseUnitQuantity: number;
   productName: typeof products.$inferSelect.localizedName;
   variantLabel: typeof productVariants.$inferSelect.localizedLabel;
   brandName: typeof brands.$inferSelect.localizedName | null;
+}
+
+export interface StockUnitMapping {
+  stockVariantId: number;
+  unitsPerItem: number;
 }
 
 function toStringArray(value: unknown): string[] | null {
@@ -66,6 +73,7 @@ export async function findVariantCandidatesForCategory(
     .select({
       variantId: productVariants.id,
       categoryId: products.categoryId,
+      baseUnitQuantity: productVariants.baseUnitQuantity,
       attributeKey: attributes.key,
       value: variantAttributes.valueText,
     })
@@ -83,20 +91,28 @@ export async function findVariantCandidatesForCategory(
     )
     .orderBy(asc(productVariants.id));
 
-  const byVariant = new Map<number, { categoryId: number | null; entries: [string, string][] }>();
+  const byVariant = new Map<
+    number,
+    { categoryId: number | null; baseUnitQuantity: number; entries: [string, string][] }
+  >();
   for (const row of rows) {
     let candidate = byVariant.get(row.variantId);
     if (!candidate) {
-      candidate = { categoryId: row.categoryId, entries: [] };
+      candidate = {
+        categoryId: row.categoryId,
+        baseUnitQuantity: row.baseUnitQuantity,
+        entries: [],
+      };
       byVariant.set(row.variantId, candidate);
     }
     if (row.attributeKey !== null && row.value !== null) {
       candidate.entries.push([row.attributeKey, row.value]);
     }
   }
-  return [...byVariant.entries()].map(([variantId, { categoryId, entries }]) => ({
+  return [...byVariant.entries()].map(([variantId, { categoryId, baseUnitQuantity, entries }]) => ({
     variantId,
     categoryId,
+    baseUnitQuantity,
     attributes: Object.fromEntries(entries),
   }));
 }
@@ -187,6 +203,7 @@ export async function getVariantDisplayDetails(
       productId: productVariants.productId,
       sku: productVariants.sku,
       price: productVariants.basePrice,
+      baseUnitQuantity: productVariants.baseUnitQuantity,
       productName: products.localizedName,
       variantLabel: productVariants.localizedLabel,
       brandName: brands.localizedName,
@@ -195,4 +212,36 @@ export async function getVariantDisplayDetails(
     .innerJoin(products, eq(products.id, productVariants.productId))
     .leftJoin(brands, eq(brands.id, products.brandId))
     .where(inArray(productVariants.id, variantIds));
+}
+
+/**
+ * Resolves each variant ID to its stock-holding base variant and base-unit multiplier.
+ * Base variants map to `{ stockVariantId: id, unitsPerItem: 1 }`;
+ * packs map to `{ stockVariantId: baseVariantId, unitsPerItem: baseUnitQuantity }`.
+ */
+export async function stockUnits(
+  variantIds: readonly number[],
+  executor?: CatalogExecutor,
+): Promise<Map<number, StockUnitMapping>> {
+  const uniqueIds = [...new Set(variantIds)];
+  if (uniqueIds.length === 0) return new Map();
+
+  const exec = await resolveCatalogExecutor(executor);
+  const rows = await exec
+    .select({
+      id: productVariants.id,
+      baseVariantId: productVariants.baseVariantId,
+      baseUnitQuantity: productVariants.baseUnitQuantity,
+    })
+    .from(productVariants)
+    .where(inArray(productVariants.id, uniqueIds));
+
+  const map = new Map<number, StockUnitMapping>();
+  for (const row of rows) {
+    map.set(row.id, {
+      stockVariantId: row.baseVariantId ?? row.id,
+      unitsPerItem: row.baseVariantId !== null ? row.baseUnitQuantity : 1,
+    });
+  }
+  return map;
 }

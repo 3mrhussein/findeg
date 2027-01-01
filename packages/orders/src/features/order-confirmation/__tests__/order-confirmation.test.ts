@@ -152,7 +152,7 @@ describe('orders.confirmOrder', () => {
     vi.mocked(reserve).mockResolvedValueOnce(err('INVENTORY_INSUFFICIENT_STOCK', { shortfalls }));
     const fake = confirmDatabase(
       [storedOrder({ id: 9, status: 'pending' })],
-      [{ variantId: 10, quantity: 3 }],
+      [{ variantId: 10, stockVariantId: 10, unitsPerItem: 1, quantity: 3 }],
     );
     const api = createOrders({ db: fake.db as never, now: () => now });
 
@@ -169,8 +169,8 @@ describe('orders.confirmOrder', () => {
     const fake = confirmDatabase(
       [storedOrder({ id: 9, status: 'pending' })],
       [
-        { variantId: 10, quantity: 2 },
-        { variantId: 11, quantity: 1 },
+        { variantId: 10, stockVariantId: 10, unitsPerItem: 1, quantity: 2 },
+        { variantId: 11, stockVariantId: 11, unitsPerItem: 1, quantity: 1 },
       ],
     );
     const api = createOrders({ db: fake.db as never, now: () => now });

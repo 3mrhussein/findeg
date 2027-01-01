@@ -10,7 +10,7 @@ export interface SearchParams {
   minPrice?: number;
   maxPrice?: number;
   inStockOnly?: boolean;
-  sort?: 'relevance' | 'price_asc' | 'price_desc' | 'newest' | 'rating';
+  sort?: 'relevance' | 'price_asc' | 'price_desc' | 'newest';
   limit?: number;
   offset?: number;
   page?: number;

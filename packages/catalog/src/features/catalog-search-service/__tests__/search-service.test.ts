@@ -13,7 +13,7 @@ const {
   searchLogsRecord: vi.fn(),
   getFilteredProducts: vi.fn(),
 }));
-vi.mock('@findeg/platform', () => ({
+vi.mock('../../catalog-search-logs', () => ({
   searchLogs: { record: searchLogsRecord },
 }));
 vi.mock('../../catalog-queries', () => ({

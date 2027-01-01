@@ -125,12 +125,12 @@ describe('catalog product queries', () => {
           brandIds: [2],
           minPrice: 5,
           maxPrice: 20,
-          sort: 'rating',
+          sort: 'newest',
         },
         exec,
       ),
     ).toEqual({ products: [product], total: 1 });
-    for (const sort of ['price_asc', 'price_desc', 'popular', 'newest'] as const) {
+    for (const sort of ['price_asc', 'price_desc', 'newest'] as const) {
       await getFiltered({ sort }, {
         selectDistinctOn: vi.fn().mockReturnValue(chain({})),
         select: vi

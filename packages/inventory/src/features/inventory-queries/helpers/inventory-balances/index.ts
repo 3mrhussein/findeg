@@ -254,7 +254,7 @@ export async function releaseReservation(
 
 /**
  * Low stock is measured per variant across active warehouses using `inventory.*` tables only.
- * Variant metadata is batch-hydrated through `@findeg/catalog`'s public `getVariantsByIds`.
+ * Callers hydrate product/variant metadata at the app seam using `@findeg/catalog`.
  */
 export async function getLowStock(threshold = LOW_STOCK_MAX_UNITS, executor?: InventoryExecutor) {
   const exec = await resolveInventoryExecutor(executor);
@@ -280,40 +280,27 @@ export async function getLowStock(threshold = LOW_STOCK_MAX_UNITS, executor?: In
     )
     .orderBy(desc(inventoryBalances.variantId), inventoryBalances.warehouseId);
 
-  if (rows.length === 0) return [];
-
-  const uniqueVariantIds = [...new Set(rows.map((row) => row.variantId))];
-  const { getVariantsByIds } = await import('@findeg/catalog');
-  const variantRows = await getVariantsByIds(uniqueVariantIds);
-  const variantById = new Map(variantRows.map((variant) => [variant.id, variant]));
-
-  return rows
-    .map((row) => {
-      const variant = variantById.get(row.variantId);
-      if (!variant) return null;
-      return {
-        variant,
-        available: row.available,
-        balance: {
-          variantId: row.balance.variantId,
-          warehouseId: row.balance.warehouseId,
-          warehouseCode: row.warehouseCode,
-          isActive: row.isActive,
-          onHand: row.balance.onHand,
-          reserved: row.balance.reserved,
-          available: availableStock(
-            domainId<'ProductVariant'>(row.balance.variantId),
-            [mapStockBalance(row.balance)],
-            [
-              mapWarehouse({
-                id: row.balance.warehouseId,
-                name: row.warehouseName,
-                isActive: row.isActive,
-              }),
-            ],
-          ),
-        },
-      };
-    })
-    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+  return rows.map((row) => ({
+    variantId: row.variantId,
+    available: row.available,
+    balance: {
+      variantId: row.balance.variantId,
+      warehouseId: row.balance.warehouseId,
+      warehouseCode: row.warehouseCode,
+      isActive: row.isActive,
+      onHand: row.balance.onHand,
+      reserved: row.balance.reserved,
+      available: availableStock(
+        domainId<'ProductVariant'>(row.balance.variantId),
+        [mapStockBalance(row.balance)],
+        [
+          mapWarehouse({
+            id: row.balance.warehouseId,
+            name: row.warehouseName,
+            isActive: row.isActive,
+          }),
+        ],
+      ),
+    },
+  }));
 }

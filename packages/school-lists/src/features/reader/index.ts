@@ -100,7 +100,11 @@ export class SchoolSupplyListReader implements ISchoolSupplyListReader {
             !item.exactItem && item.specification
               ? (pools.get(item.specification.categoryId) ?? [])
               : [...defaults.values()];
-          return { item, eligible: eligibleVariants(item, pool) };
+          const defaultBaseUnitQuantity = defaults.get(item.variantId)?.baseUnitQuantity;
+          return {
+            item,
+            eligible: eligibleVariants({ ...item, defaultBaseUnitQuantity }, pool),
+          };
         });
 
         const variantIds = [

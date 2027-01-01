@@ -36,10 +36,9 @@ interface ActiveChip {
   onRemove: () => void;
 }
 
-type SortOptionMessageKey = 'SortPopular' | 'SortNewest' | 'SortPriceLowHigh' | 'SortPriceHighLow';
+type SortOptionMessageKey = 'SortNewest' | 'SortPriceLowHigh' | 'SortPriceHighLow';
 
 const SORT_OPTIONS: Array<{ value: ShopPlpSort; key: SortOptionMessageKey }> = [
-  { value: 'popular', key: 'SortPopular' },
   { value: 'newest', key: 'SortNewest' },
   { value: 'price-low-high', key: 'SortPriceLowHigh' },
   { value: 'price-high-low', key: 'SortPriceHighLow' },

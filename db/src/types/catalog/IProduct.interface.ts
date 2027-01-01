@@ -40,6 +40,4 @@ export interface IProduct {
     zoom?: object | undefined;
     original?: object | undefined;
   } | null;
-  rating: string | null;
-  reviewsCount: number | null;
 }

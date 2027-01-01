@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { getVariantDisplayDetails, lockVariantsForShare } from '@findeg/catalog';
+import { getVariantDisplayDetails, lockVariantsForShare, stockUnits } from '@findeg/catalog';
 import type { CheckoutIdempotency } from '@findeg/db/schema/orders';
 import {
   acceptOrder,
@@ -451,28 +451,53 @@ export class CheckoutService implements ICheckoutService {
     });
     const accepted = acceptance.order;
 
-    // Unlocked availability check across active warehouses; refuses short orders and rolls back
-    // the idempotency claim without writing any inventory.* row.
-    const requestedByVariant = new Map<number, number>();
+    // Resolve pack -> base-unit mappings once inside the acceptance transaction and freeze
+    // `stockVariantId` / `unitsPerItem` on every created order item (ADR-0028, #653 §6).
+    const orderedVariantIds = [...new Set(accepted.lines.map((line) => line.variantId))].sort(
+      (a, b) => a - b,
+    );
+    const stockUnitByVariant = await stockUnits(orderedVariantIds, tx);
+    const requestedByStockVariant = new Map<number, number>();
+    const lineVariantsByStockVariant = new Map<number, number[]>();
     for (const line of accepted.lines) {
-      requestedByVariant.set(
-        line.variantId,
-        (requestedByVariant.get(line.variantId) ?? 0) + line.quantity,
+      const mapping = stockUnitByVariant.get(line.variantId);
+      assertInvariant(
+        mapping !== undefined,
+        `Stock unit mapping missing for variant ${String(line.variantId)}`,
       );
+      const baseUnits = line.quantity * mapping.unitsPerItem;
+      requestedByStockVariant.set(
+        mapping.stockVariantId,
+        (requestedByStockVariant.get(mapping.stockVariantId) ?? 0) + baseUnits,
+      );
+      const lineVariants = lineVariantsByStockVariant.get(mapping.stockVariantId) ?? [];
+      if (!lineVariants.includes(line.variantId)) lineVariants.push(line.variantId);
+      lineVariantsByStockVariant.set(mapping.stockVariantId, lineVariants);
     }
-    const variantIds = [...requestedByVariant.keys()].sort((a, b) => a - b);
+
+    // Unlocked availability check in base units across active warehouses; refuses short orders
+    // and rolls back the idempotency claim without writing any inventory.* row.
+    const stockVariantIds = [...requestedByStockVariant.keys()].sort((a, b) => a - b);
     const inventory = await loadInventory();
-    const availableByVariant = await inventory.getAvailableQuantitiesByVariantIds(variantIds, tx);
+    const availableByStockVariant = await inventory.getAvailableQuantitiesByVariantIds(
+      stockVariantIds,
+      tx,
+    );
     const shortfalls: StockShortfall[] = [];
-    for (const variantId of variantIds) {
-      const requested = requestedByVariant.get(variantId) ?? 0;
-      const available = availableByVariant.get(variantId) ?? 0;
+    for (const stockVariantId of stockVariantIds) {
+      const requested = requestedByStockVariant.get(stockVariantId) ?? 0;
+      const available = availableByStockVariant.get(stockVariantId) ?? 0;
       if (available < requested) {
-        shortfalls.push({
-          variantId: domainId<'ProductVariant'>(variantId),
-          requested,
-          available,
-        });
+        const affectedLineVariants = lineVariantsByStockVariant.get(stockVariantId) ?? [
+          stockVariantId,
+        ];
+        for (const variantId of affectedLineVariants) {
+          shortfalls.push({
+            variantId: domainId<'ProductVariant'>(variantId),
+            requested,
+            available,
+          });
+        }
       }
     }
     if (shortfalls.length > 0) {
@@ -502,13 +527,16 @@ export class CheckoutService implements ICheckoutService {
           shippingAddressSnapshot: { ...accepted.shippingAddress, phone: accepted.contactPhone },
           items: accepted.lines.map((line) => {
             const meta = variantMap.get(line.variantId);
+            const mapping = stockUnitByVariant.get(line.variantId);
             assertInvariant(
-              meta && meta.productId && meta.sku,
+              meta && meta.productId && meta.sku && mapping,
               `Catalog metadata missing or incomplete for variant ${String(line.variantId)}`,
             );
             return {
               productId: meta.productId,
               variantId: line.variantId,
+              stockVariantId: mapping.stockVariantId,
+              unitsPerItem: mapping.unitsPerItem,
               quantity: line.quantity,
               unitPriceSnapshot: moneyToDecimal(line.unitPrice),
               totalPrice: moneyToDecimal(line.lineTotal),

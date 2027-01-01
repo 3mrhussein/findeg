@@ -28,7 +28,10 @@ describe('School Supply List catalog queries', () => {
     sequence += 1;
     const [row] = await testDb.db
       .insert(categories)
-      .values({ slug: `sl-category-${String(sequence)}` })
+      .values({
+        slug: `sl-category-${String(sequence)}`,
+        localizedName: { en: 'Cat', ar: 'فئة' },
+      })
       .returning();
     return row.id;
   }
@@ -39,7 +42,7 @@ describe('School Supply List catalog queries', () => {
       .insert(attributes)
       .values({
         key: `sl-${label}-${String(sequence)}`,
-        dataType: 'text',
+        dataType: enumValues ? 'enum' : 'string',
         localizedLabel: { en: label },
         enumValues,
       })
@@ -57,9 +60,10 @@ describe('School Supply List catalog queries', () => {
       .insert(products)
       .values({
         slug: `sl-product-${String(sequence)}`,
-        localizedName: { en: `Product ${String(sequence)}` },
-        localizedDescription: { en: 'Description' },
-        localizedLongDescription: { en: 'Description' },
+        localizedName: { en: `Product ${String(sequence)}`, ar: `منتج ${String(sequence)}` },
+        localizedDescription: { en: 'Description', ar: 'وصف' },
+        localizedLongDescription: { en: 'Description', ar: 'وصف' },
+        taxCategory: 'standard',
         categoryId,
         isActive: options.productActive ?? true,
       })
@@ -97,7 +101,12 @@ describe('School Supply List catalog queries', () => {
       const candidates = await findVariantCandidatesForCategory({ categoryId: cat }, testDb.db);
 
       expect(candidates).toEqual([
-        { variantId: active, categoryId: cat, attributes: { [color.key]: 'blue' } },
+        {
+          variantId: active,
+          categoryId: cat,
+          baseUnitQuantity: 1,
+          attributes: { [color.key]: 'blue' },
+        },
       ]);
     });
 

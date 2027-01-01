@@ -39,7 +39,7 @@ describe('Checkout quote expiry and idempotency Exit Criterion #4 on real Postgr
     const category = (
       await testDb.db
         .insert(categories)
-        .values({ slug: `cqe-cat-${tag}` })
+        .values({ slug: `cqe-cat-${tag}`, localizedName: { en: 'Staplers', ar: 'دباسات' } })
         .returning()
     ).at(0);
     if (!category) throw new Error('Failed to seed category');
@@ -50,8 +50,9 @@ describe('Checkout quote expiry and idempotency Exit Criterion #4 on real Postgr
         .values({
           slug: `cqe-product-${tag}`,
           localizedName: { en: 'Stapler', ar: 'دباسة' },
-          localizedDescription: { en: '' },
-          localizedLongDescription: { en: '' },
+          localizedDescription: { en: 'Stapler desc', ar: 'وصف دباسة' },
+          localizedLongDescription: { en: '', ar: '' },
+          taxCategory: 'standard',
           categoryId: category.id,
         })
         .returning()
