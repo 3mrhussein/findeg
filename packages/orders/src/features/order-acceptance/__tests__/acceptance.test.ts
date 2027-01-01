@@ -57,10 +57,10 @@ vi.mock('@findeg/db/queries', () => ({
     recordSuccess: storage.record,
     isScopeKeyConflict: () => false,
   },
+}));
+vi.mock('@findeg/inventory', () => ({
   lockOrderStock: storage.lock,
   persistOrderStock: storage.persist,
-  reserveOrderStock: vi.fn(),
-  InsufficientStockError: class extends Error {},
 }));
 
 import { db } from '@findeg/db/connection';

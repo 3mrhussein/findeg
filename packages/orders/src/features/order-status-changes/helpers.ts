@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { auditLog, orders } from '@findeg/db/schema';
 import { enqueue } from '@findeg/db/queries/outbox';
-import { consumeOrderStock, releaseOrderStock } from '@findeg/db/queries/stock-reservations';
+
+const loadInventory = () => import('@findeg/inventory');
 import {
   changeOrderStatus,
   changePaymentStatus,
@@ -42,8 +43,13 @@ export function createOrderStatusChanges({
       }
       if (!progress.changed)
         return { changed: false, previousStatus: order.status, status: order.status };
-      if (progress.stockSettlement === 'consume') await consumeOrderStock(id, tx);
-      else if (progress.stockSettlement === 'release') await releaseOrderStock(id, tx);
+      if (progress.stockSettlement === 'consume') {
+        const { consumeOrderStock } = await loadInventory();
+        await consumeOrderStock(id, tx);
+      } else if (progress.stockSettlement === 'release') {
+        const { releaseOrderStock } = await loadInventory();
+        await releaseOrderStock(id, tx);
+      }
       const oldValues: Record<string, unknown> = { status: order.status };
       const newValues: Record<string, unknown> = { status: update.status };
       if (progress.paymentStatus !== order.paymentStatus) {
