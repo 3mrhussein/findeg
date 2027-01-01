@@ -3,7 +3,6 @@ import { LIST_OFFER_MIN_BASIS_POINTS, LIST_OFFER_MAX_BASIS_POINTS } from '@finde
 import { sqlLiteral } from '../sql-values';
 import { check, integer, timestamp } from 'drizzle-orm/pg-core';
 import { salesSchema } from '../schemas';
-import { schoolSupplyLists } from '../school-engine/school-supply-lists';
 
 /**
  * A List Offer: a percentage discount on one School Supply List (ADR-0007).
@@ -13,9 +12,7 @@ import { schoolSupplyLists } from '../school-engine/school-supply-lists';
 export const listOffers = salesSchema.table(
   'list_offers',
   {
-    listId: integer('list_id')
-      .primaryKey()
-      .references(() => schoolSupplyLists.id, { onDelete: 'cascade' }),
+    listId: integer('list_id').primaryKey(),
     /** Discount in basis points, 0 to 10000 (100%). */
     basisPoints: integer('basis_points').notNull(),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),

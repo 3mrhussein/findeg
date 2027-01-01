@@ -19,7 +19,7 @@ This project uses Docker to run a PostgreSQL database for development.
 3. **Run database migrations:**
 
    ```bash
-   npm run db:push
+   npm run db:migrate
    ```
 
 4. **(Optional) Seed the database:**
@@ -41,7 +41,6 @@ seed command exit unsuccessfully after closing its database connection.
 - `npm run db:reset` - Reset the database (⚠️ deletes all data)
 - `npm run db:logs` - View database container logs
 - `npm run db:studio` - Open Drizzle Studio to browse the database
-- `npm run db:push` - Push schema changes to the database
 - `npm run db:generate` - Generate migration files
 - `npm run db:migrate` - Run migrations
 

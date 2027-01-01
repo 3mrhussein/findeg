@@ -14,9 +14,7 @@ export const notifications = systemSchema.table(
   'notifications',
   {
     id: serial('id').primaryKey(),
-    userId: integer('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    userId: integer('user_id').notNull(),
 
     /** Notification Titles */
     titleEn: text('title_en').notNull(),

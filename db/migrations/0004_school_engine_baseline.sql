@@ -1,3 +1,5 @@
+CREATE SCHEMA IF NOT EXISTS "school_engine";
+--> statement-breakpoint
 CREATE TABLE "school_engine"."partner_school_profiles" (
 	"business_partner_id" integer PRIMARY KEY NOT NULL,
 	"governorate" text,
@@ -50,15 +52,18 @@ CREATE TABLE "school_engine"."school_supply_lists" (
         or ("school_engine"."school_supply_lists"."status" = 'archived' and "school_engine"."school_supply_lists"."public_code" ~ '^[0-9a-f]{32}$' and "school_engine"."school_supply_lists"."public_code" is not null and "school_engine"."school_supply_lists"."published_at" is not null and "school_engine"."school_supply_lists"."archived_at" is not null))
 );
 --> statement-breakpoint
-ALTER TABLE "school_engine"."partner_school_profiles" ADD CONSTRAINT "partner_school_profiles_business_partner_id_business_partners_id_fk" FOREIGN KEY ("business_partner_id") REFERENCES "identity"."business_partners"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "school_engine"."school_supply_list_items" ADD CONSTRAINT "school_supply_list_items_list_id_school_supply_lists_id_fk" FOREIGN KEY ("list_id") REFERENCES "school_engine"."school_supply_lists"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "school_engine"."school_supply_list_items" ADD CONSTRAINT "school_supply_list_items_variant_id_product_variants_id_fk" FOREIGN KEY ("variant_id") REFERENCES "catalog"."product_variants"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "school_engine"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_business_partner_id_business_partners_id_fk" FOREIGN KEY ("business_partner_id") REFERENCES "identity"."business_partners"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "school_engine"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_source_list_id_school_supply_lists_id_fk" FOREIGN KEY ("source_list_id") REFERENCES "school_engine"."school_supply_lists"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "school_engine"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_replaces_list_id_school_supply_lists_id_fk" FOREIGN KEY ("replaces_list_id") REFERENCES "school_engine"."school_supply_lists"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "school_engine"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_replaced_by_id_school_supply_lists_id_fk" FOREIGN KEY ("replaced_by_id") REFERENCES "school_engine"."school_supply_lists"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "idx_supply_list_item_list" ON "school_engine"."school_supply_list_items" USING btree ("list_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "uq_supply_list_published_slot" ON "school_engine"."school_supply_lists" USING btree ("business_partner_id","academic_year","grade") WHERE "school_engine"."school_supply_lists"."status" = 'published';--> statement-breakpoint
+ALTER TABLE "school_engine"."school_supply_list_items" ADD CONSTRAINT "school_supply_list_items_list_id_school_supply_lists_id_fk" FOREIGN KEY ("list_id") REFERENCES "school_engine"."school_supply_lists"("id") ON DELETE cascade ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "school_engine"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_source_list_id_school_supply_lists_id_fk" FOREIGN KEY ("source_list_id") REFERENCES "school_engine"."school_supply_lists"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "school_engine"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_replaces_list_id_school_supply_lists_id_fk" FOREIGN KEY ("replaces_list_id") REFERENCES "school_engine"."school_supply_lists"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "school_engine"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_replaced_by_id_school_supply_lists_id_fk" FOREIGN KEY ("replaced_by_id") REFERENCES "school_engine"."school_supply_lists"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+CREATE INDEX "idx_supply_list_item_list" ON "school_engine"."school_supply_list_items" USING btree ("list_id");
+--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_supply_list_published_slot" ON "school_engine"."school_supply_lists" USING btree ("business_partner_id","academic_year","grade") WHERE "school_engine"."school_supply_lists"."status" = 'published';
+--> statement-breakpoint
 CREATE INDEX "idx_supply_list_partner" ON "school_engine"."school_supply_lists" USING btree ("business_partner_id");
 --> statement-breakpoint
 -- The service gives readable errors; these triggers protect every SQL writer.
