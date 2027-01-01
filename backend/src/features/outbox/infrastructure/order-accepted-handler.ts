@@ -68,8 +68,8 @@ export function createOrderAcceptedHandler(emailProvider: EmailProvider): Outbox
       to: order.customerEmail,
       subject:
         locale === 'ar'
-          ? `تأكيد طلبك ${order.orderReference}`
-          : `Order Confirmation ${order.orderReference}`,
+          ? `تم استلام طلبك ${order.orderReference}`
+          : `Order Received ${order.orderReference}`,
       react,
       idempotencyKey: rowId,
       meta: {
