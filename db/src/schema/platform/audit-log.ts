@@ -7,12 +7,12 @@
 import { serial, text, integer, jsonb, timestamp } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { users } from '../identity/users';
-import { systemSchema } from '../schemas';
+import { platformSchema } from '../schemas';
 
 /**
  * Audit Log Table
  */
-export const auditLog = systemSchema.table('audit_log', {
+export const auditLog = platformSchema.table('audit_log', {
   id: serial('id').primaryKey(),
   adminUserId: integer('admin_user_id'),
   entityType: text('entity_type').notNull(), // e.g., "Product", "Order"

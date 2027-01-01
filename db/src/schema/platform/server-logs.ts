@@ -3,12 +3,12 @@
  */
 
 import { serial, text, varchar, timestamp, jsonb, integer } from 'drizzle-orm/pg-core';
-import { systemSchema } from '../schemas';
+import { platformSchema } from '../schemas';
 
 /**
  * server_logs
  */
-export const serverLogs = systemSchema.table('server_logs', {
+export const serverLogs = platformSchema.table('server_logs', {
   id: serial('id').primaryKey(),
 
   requestId: varchar('request_id', { length: 50 }).notNull(),

@@ -87,14 +87,14 @@ export const partnerFixtureTasks = {
       const status = options.status ?? 'onboarding';
 
       const [partner] = await sql<CreatedTestPartner[]>`
-        insert into identity.business_partners (code, name_en, name_ar, status)
+        insert into partners.business_partners (code, name_en, name_ar, status)
         values (${code}, ${nameEn}, ${nameAr}, ${status})
         returning id, code, name_en as "nameEn", name_ar as "nameAr", status
       `;
 
       if (options.profile) {
         await sql`
-          insert into school_engine.partner_school_profiles
+          insert into school_lists.partner_school_profiles
             (business_partner_id, governorate, area, school_type, academic_system, logo_url)
           values (
             ${partner.id},
@@ -131,7 +131,7 @@ export const partnerFixtureTasks = {
 
       // Partner memberships require an invitation_id in schema
       const [invitation] = await sql<{ id: number }[]>`
-        insert into identity.partner_invitations
+        insert into partners.partner_invitations
           (business_partner_id, email, roles, status, invited_by_user_id, expires_at)
         values (
           ${options.partnerId},
@@ -145,7 +145,7 @@ export const partnerFixtureTasks = {
       `;
 
       const [member] = await sql<{ id: number }[]>`
-        insert into identity.partner_memberships
+        insert into partners.partner_memberships
           (business_partner_id, user_id, invitation_id, roles, status)
         values (
           ${options.partnerId},
@@ -173,7 +173,7 @@ export const partnerFixtureTasks = {
       const [adminUser] = await sql<{ id: number }[]>`select id from identity.users limit 1`;
 
       const [invitation] = await sql<{ id: number }[]>`
-        insert into identity.partner_invitations
+        insert into partners.partner_invitations
           (business_partner_id, email, roles, status, invited_by_user_id, expires_at)
         values (
           ${options.partnerId},
@@ -188,7 +188,7 @@ export const partnerFixtureTasks = {
 
       const digest = randomBytes(32).toString('hex');
       await sql`
-        insert into identity.partner_invitation_tokens (invitation_id, token_digest)
+        insert into partners.partner_invitation_tokens (invitation_id, token_digest)
         values (${invitation.id}, ${digest})
       `;
 
@@ -213,7 +213,7 @@ export const partnerFixtureTasks = {
 
       // Insert school supply list
       const [list] = await sql<{ id: number; publicCode: string; publishedAt: string }[]>`
-        insert into school_engine.school_supply_lists
+        insert into school_lists.school_supply_lists
           (business_partner_id, grade, academic_year, localized_title, status, public_code, published_at)
         values (
           ${options.partnerId},
@@ -282,7 +282,7 @@ export const partnerFixtureTasks = {
   }): Promise<{ success: boolean }> {
     return withSql(async (sql) => {
       await sql`
-        update identity.business_partners
+        update partners.business_partners
         set status = ${options.status}
         where id = ${options.partnerId}
       `;
@@ -309,7 +309,7 @@ export const partnerFixtureTasks = {
       const sourceListId = options.sourceListId ?? null;
 
       const [row] = await sql<{ id: number }[]>`
-        insert into school_engine.school_supply_lists
+        insert into school_lists.school_supply_lists
           (business_partner_id, grade, academic_year, status, localized_title, public_code, published_at, source_list_id)
         values (
           ${options.partnerId},
@@ -348,7 +348,7 @@ export const partnerFixtureTasks = {
       const specification = options.specification ? sql.json(options.specification) : null;
 
       const [row] = await sql<{ id: number }[]>`
-        insert into school_engine.school_supply_list_items
+        insert into school_lists.school_supply_list_items
           (list_id, localized_label, quantity, required, exact_item, variant_id, specification)
         values (
           ${options.listId},
@@ -431,7 +431,7 @@ export const partnerFixtureTasks = {
       >`
         select id, status, public_code as "publicCode", source_list_id as "sourceListId",
                replaces_list_id as "replacesListId", replaced_by_id as "replacedById"
-        from school_engine.school_supply_lists
+        from school_lists.school_supply_lists
         where id = ${options.listId}
       `;
       return list ?? null;
@@ -478,7 +478,7 @@ export const partnerFixtureTasks = {
     return withSql(async (sql) => {
       const publicCode = options.status === 'published' ? randomBytes(16).toString('hex') : null;
       await sql`
-        update school_engine.school_supply_lists
+        update school_lists.school_supply_lists
         set
           status = ${options.status},
           public_code = case when ${options.status} = 'published' and public_code is null then ${publicCode} else public_code end,

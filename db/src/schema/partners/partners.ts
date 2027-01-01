@@ -23,8 +23,7 @@ import {
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { identitySchema } from '../schemas';
-import { users } from './users';
+import { partnersSchema } from '../schemas';
 
 export const PARTNER_ACTOR_KINDS = ['staff', 'partner', 'self'] as const;
 export type PartnerActorKind = (typeof PARTNER_ACTOR_KINDS)[number];
@@ -50,7 +49,7 @@ export type PartnerAccessAction = (typeof PARTNER_ACCESS_ACTIONS)[number];
  * `code` is the URL segment of its workspace; the service only lets it change
  * while the partner is `onboarding`.
  */
-export const businessPartners = identitySchema.table(
+export const businessPartners = partnersSchema.table(
   'business_partners',
   {
     id: serial('id').primaryKey(),
@@ -76,7 +75,7 @@ export const businessPartners = identitySchema.table(
  * migration) rejects UPDATE and DELETE.
  * `membershipId` becomes a foreign key when memberships exist.
  */
-export const partnerAccessHistory = identitySchema.table(
+export const partnerAccessHistory = partnersSchema.table(
   'partner_access_history',
   {
     id: serial('id').primaryKey(),
@@ -89,9 +88,7 @@ export const partnerAccessHistory = identitySchema.table(
     invitationId: integer('invitation_id').references(() => partnerInvitations.id, {
       onDelete: 'restrict',
     }),
-    actorUserId: integer('actor_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'restrict' }),
+    actorUserId: integer('actor_user_id').notNull(),
     actorKind: varchar('actor_kind', { length: 20 }).$type<PartnerActorKind>().notNull(),
     action: varchar('action', { length: 40 }).$type<PartnerAccessAction>().notNull(),
     before: jsonb('before'),
@@ -116,7 +113,7 @@ export const partnerAccessHistory = identitySchema.table(
  * Partner Roles. `email` is stored trimmed and lowercased. Only one invitation
  * per (partner, email) may be pending at a time.
  */
-export const partnerInvitations = identitySchema.table(
+export const partnerInvitations = partnersSchema.table(
   'partner_invitations',
   {
     id: serial('id').primaryKey(),
@@ -129,9 +126,7 @@ export const partnerInvitations = identitySchema.table(
       .$type<PartnerInvitationStatus>()
       .notNull()
       .default('pending'),
-    invitedByUserId: integer('invited_by_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'restrict' }),
+    invitedByUserId: integer('invited_by_user_id').notNull(),
     expiresAt: timestamp('expires_at').notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
@@ -155,7 +150,7 @@ export const partnerInvitations = identitySchema.table(
  * fresh secret). Raw tokens are never stored. A token is valid only while its
  * invitation is pending and unexpired.
  */
-export const partnerInvitationTokens = identitySchema.table('partner_invitation_tokens', {
+export const partnerInvitationTokens = partnersSchema.table('partner_invitation_tokens', {
   id: serial('id').primaryKey(),
   invitationId: integer('invitation_id')
     .notNull()
@@ -168,16 +163,14 @@ export const partnerInvitationTokens = identitySchema.table('partner_invitation_
  * A user's access to one Business Partner. Ended memberships remain as history;
  * a later invitation always creates a new membership row.
  */
-export const partnerMemberships = identitySchema.table(
+export const partnerMemberships = partnersSchema.table(
   'partner_memberships',
   {
     id: serial('id').primaryKey(),
     businessPartnerId: integer('business_partner_id')
       .notNull()
       .references(() => businessPartners.id, { onDelete: 'restrict' }),
-    userId: integer('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'restrict' }),
+    userId: integer('user_id').notNull(),
     invitationId: integer('invitation_id')
       .notNull()
       .unique()

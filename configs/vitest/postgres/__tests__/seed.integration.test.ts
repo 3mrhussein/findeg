@@ -14,9 +14,11 @@ const schemas = [
   'catalog',
   'orders',
   'pricing',
+  'payments',
   'inventory',
-  'school_engine',
-  'system',
+  'partners',
+  'school_lists',
+  'platform',
 ];
 
 describe('seeded database generated IDs', () => {

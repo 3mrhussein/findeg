@@ -1,6 +1,6 @@
-CREATE SCHEMA IF NOT EXISTS "system";
+CREATE SCHEMA IF NOT EXISTS "platform";
 --> statement-breakpoint
-CREATE TABLE "system"."audit_log" (
+CREATE TABLE "platform"."audit_log" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"admin_user_id" integer,
 	"entity_type" text NOT NULL,
@@ -13,7 +13,7 @@ CREATE TABLE "system"."audit_log" (
 	"created_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "system"."server_logs" (
+CREATE TABLE "platform"."server_logs" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"request_id" varchar(50) NOT NULL,
 	"user_id" integer,
@@ -30,7 +30,7 @@ CREATE TABLE "system"."server_logs" (
 	"created_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "system"."search_logs" (
+CREATE TABLE "platform"."search_logs" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"query" text NOT NULL,
 	"locale" text NOT NULL,
@@ -41,7 +41,7 @@ CREATE TABLE "system"."search_logs" (
 	"created_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "system"."notifications" (
+CREATE TABLE "platform"."notifications" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"user_id" integer NOT NULL,
 	"title_en" text NOT NULL,
@@ -54,7 +54,7 @@ CREATE TABLE "system"."notifications" (
 	"created_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "system"."outbox" (
+CREATE TABLE "platform"."outbox" (
 	"id" text PRIMARY KEY NOT NULL,
 	"kind" text NOT NULL,
 	"payload" jsonb NOT NULL,
@@ -66,9 +66,9 @@ CREATE TABLE "system"."outbox" (
 	"last_error" text,
 	"delivered_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "ck_outbox_status" CHECK ("system"."outbox"."status" in ('pending', 'processing', 'delivered', 'exhausted', 'expired'))
+	CONSTRAINT "ck_outbox_status" CHECK ("platform"."outbox"."status" in ('pending', 'processing', 'delivered', 'exhausted', 'expired'))
 );
 --> statement-breakpoint
-CREATE INDEX "notifications_user_id_idx" ON "system"."notifications" USING btree ("user_id");
+CREATE INDEX "notifications_user_id_idx" ON "platform"."notifications" USING btree ("user_id");
 --> statement-breakpoint
-CREATE INDEX "idx_outbox_due" ON "system"."outbox" USING btree ("status","next_attempt_at");
+CREATE INDEX "idx_outbox_due" ON "platform"."outbox" USING btree ("status","next_attempt_at");

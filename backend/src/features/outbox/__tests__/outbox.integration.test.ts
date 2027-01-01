@@ -196,7 +196,7 @@ describe('Outbox on real Postgres', () => {
         expect(row.attempts).toBe(attempt);
         const [{ delay }] = await testDb.sql<{ delay: number }[]>`
           select extract(epoch from (next_attempt_at - now()))::float as delay
-          from system.outbox where id = 'doomed'`;
+          from platform.outbox where id = 'doomed'`;
         expect(delay).toBeGreaterThan(backoffSeconds(attempt) - 5);
         expect(delay).toBeLessThanOrEqual(backoffSeconds(attempt));
         // not due yet: a drain right now must skip it

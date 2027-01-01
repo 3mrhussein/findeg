@@ -5,50 +5,64 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1798790258110,
+      "when": 1798790300000,
       "tag": "0000_identity_baseline",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1798790259110,
+      "when": 1798790301000,
       "tag": "0001_catalog_baseline",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
-      "when": 1798790260110,
+      "when": 1798790302000,
       "tag": "0002_orders_baseline",
       "breakpoints": true
     },
     {
       "idx": 3,
       "version": "7",
-      "when": 1798790261110,
+      "when": 1798790303000,
       "tag": "0003_pricing_baseline",
       "breakpoints": true
     },
     {
       "idx": 4,
       "version": "7",
-      "when": 1798790262110,
-      "tag": "0004_inventory_baseline",
+      "when": 1798790304000,
+      "tag": "0004_payments_baseline",
       "breakpoints": true
     },
     {
       "idx": 5,
       "version": "7",
-      "when": 1798790263110,
-      "tag": "0005_school_engine_baseline",
+      "when": 1798790305000,
+      "tag": "0005_inventory_baseline",
       "breakpoints": true
     },
     {
       "idx": 6,
       "version": "7",
-      "when": 1798790264110,
-      "tag": "0006_system_baseline",
+      "when": 1798790306000,
+      "tag": "0006_partners_baseline",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798790307000,
+      "tag": "0007_school_lists_baseline",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798790308000,
+      "tag": "0008_platform_baseline",
       "breakpoints": true
     }
   ]
