@@ -1,6 +1,6 @@
 /**
- * Account service: Customer and Staff profiles, admin user operations and the "My Account"
- * read model. Order history comes from the Orders package; catalogue data is not read here.
+ * Account service: Customer and Staff profiles and admin user operations.
+ * Order history and catalogue data are not read here.
  */
 import bcrypt from 'bcryptjs';
 import {
@@ -11,7 +11,6 @@ import {
   updateAdminUserRaw,
   userQueries,
 } from '@findeg/db/queries';
-import { createOrders, type Order } from '@findeg/orders';
 import { ResourceNotFoundError } from '@findeg/domain-errors';
 import type {
   AdminUser,
@@ -86,19 +85,6 @@ export class UserService implements IUserService {
     const user = await userQueries.getById(userId);
     if (!user) throw new ResourceNotFoundError('User', userId);
     return user;
-  }
-
-  /** Retrieves profile and order summary for "My Account". */
-  async getProfileData(userId: number): Promise<{ user: User; orders: Order[] }> {
-    const orders = createOrders();
-    const [user, userOrders] = await Promise.all([
-      userQueries.getById(userId),
-      orders.listForCustomer(userId),
-    ]);
-
-    if (!user) throw new ResourceNotFoundError('User', userId);
-
-    return { user: user, orders: userOrders };
   }
 
   private async fetchAdminUsers(userIds: number[]): Promise<AdminUser[]> {

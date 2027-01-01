@@ -9,7 +9,10 @@ import { pgSchema } from 'drizzle-orm/pg-core';
 
 export const identitySchema = pgSchema('identity');
 export const catalogSchema = pgSchema('catalog');
-export const salesSchema = pgSchema('sales');
+export const ordersSchema = pgSchema('orders');
+export const pricingSchema = pgSchema('pricing');
+export const paymentsSchema = pgSchema('payments');
 export const inventorySchema = pgSchema('inventory');
-export const schoolEngineSchema = pgSchema('school_engine');
-export const systemSchema = pgSchema('system');
+export const partnersSchema = pgSchema('partners');
+export const schoolListsSchema = pgSchema('school_lists');
+export const platformSchema = pgSchema('platform');

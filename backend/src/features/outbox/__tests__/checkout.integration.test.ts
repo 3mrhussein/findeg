@@ -817,26 +817,26 @@ describe('Checkout feature integration tests on real Postgres', () => {
 
       // Attempting to update frozen snapshot columns (e.g. subtotal) triggers database trigger
       await expect(
-        testDb.sql`update sales.orders set subtotal = '999.00' where id = ${orderId}`,
+        testDb.sql`update orders.orders set subtotal = '999.00' where id = ${orderId}`,
       ).rejects.toThrow(/Order snapshot columns are frozen/);
 
       // Attempting to update order reference triggers error
       await expect(
-        testDb.sql`update sales.orders set order_reference = 'FE-999999' where id = ${orderId}`,
+        testDb.sql`update orders.orders set order_reference = 'FE-999999' where id = ${orderId}`,
       ).rejects.toThrow(/Order snapshot columns are frozen/);
 
       // Attempting to update order items triggers error
       await expect(
-        testDb.sql`update sales.order_items set quantity = 10 where order_id = ${orderId}`,
+        testDb.sql`update orders.order_items set quantity = 10 where order_id = ${orderId}`,
       ).rejects.toThrow(/Order items are frozen/);
 
       // Attempting to delete order items triggers error
       await expect(
-        testDb.sql`delete from sales.order_items where order_id = ${orderId}`,
+        testDb.sql`delete from orders.order_items where order_id = ${orderId}`,
       ).rejects.toThrow(/Order items cannot be deleted/);
 
       // Attempting to delete order with items triggers error directly at order level
-      await expect(testDb.sql`delete from sales.orders where id = ${orderId}`).rejects.toThrow(
+      await expect(testDb.sql`delete from orders.orders where id = ${orderId}`).rejects.toThrow(
         /Orders cannot be deleted/,
       );
 
@@ -848,11 +848,11 @@ describe('Checkout feature integration tests on real Postgres', () => {
         totalAmount: '0.00',
       });
       await expect(
-        testDb.sql`delete from sales.orders where id = ${itemlessOrder.order.id}`,
+        testDb.sql`delete from orders.orders where id = ${itemlessOrder.order.id}`,
       ).rejects.toThrow(/Orders cannot be deleted/);
     });
 
-    it('allows ON DELETE SET NULL on user_id only through the FK action, not direct updates', async () => {
+    it('preserves user_id when the user is deleted and rejects direct updates to frozen links', async () => {
       sequence += 1;
       const [testUser] = await testDb.db
         .insert(users)
@@ -885,19 +885,25 @@ describe('Checkout feature integration tests on real Postgres', () => {
 
       const orderId = acceptResult.data.order.id;
 
-      // Deleting the user triggers ON DELETE SET NULL on orders.user_id
+      // Cross-schema FK orders.orders.user_id -> identity.users.id was dropped in Phase 2a (#673),
+      // so deleting the user leaves orders.user_id intact with totals unchanged.
       await testDb.db.delete(users).where(eq(users.id, testUser.id));
 
       const [orderAfterUserDelete] = await testDb.db
         .select()
         .from(orders)
         .where(eq(orders.id, orderId));
-      expect(orderAfterUserDelete.userId).toBeNull();
+      expect(orderAfterUserDelete.userId).toBe(testUser.id);
       expect(orderAfterUserDelete.totalAmount).toBe('65.00');
 
-      // Direct UPDATEs of identity/catalog links are rejected; only FK actions may null them
+      // Direct UPDATEs to orders.user_id are rejected by orders.freeze_order_snapshots()
       await expect(
-        testDb.sql`update sales.order_items set variant_id = null where order_id = ${orderId}`,
+        testDb.sql`update orders.orders set user_id = null where id = ${orderId}`,
+      ).rejects.toThrow(/Order snapshot columns are frozen/);
+
+      // Direct UPDATEs of catalog links on order_items are rejected
+      await expect(
+        testDb.sql`update orders.order_items set variant_id = null where order_id = ${orderId}`,
       ).rejects.toThrow(/Order items are frozen/);
 
       const [itemAfterUserDelete] = await testDb.db
@@ -909,7 +915,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
 
       // Attempting to change variant_id to a new non-null ID is blocked
       await expect(
-        testDb.sql`update sales.order_items set variant_id = 999 where order_id = ${orderId}`,
+        testDb.sql`update orders.order_items set variant_id = 999 where order_id = ${orderId}`,
       ).rejects.toThrow(/Order items are frozen/);
     });
 
@@ -940,12 +946,12 @@ describe('Checkout feature integration tests on real Postgres', () => {
 
       // Database CHECK rejects invalid reference format
       await expect(
-        testDb.sql`insert into sales.orders (order_reference, total_amount, subtotal) values ('INVALID-FORMAT', '50.00', '0.00')`,
+        testDb.sql`insert into orders.orders (order_reference, total_amount, subtotal) values ('INVALID-FORMAT', '50.00', '0.00')`,
       ).rejects.toThrow(/ck_orders_order_reference/);
 
       // Database UNIQUE rejects duplicate reference
       await expect(
-        testDb.sql`insert into sales.orders (order_reference, total_amount, subtotal) values (${ref}, '50.00', '0.00')`,
+        testDb.sql`insert into orders.orders (order_reference, total_amount, subtotal) values (${ref}, '50.00', '0.00')`,
       ).rejects.toThrow(/uq_orders_order_reference/);
     });
   });
@@ -1241,7 +1247,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(failedAttempt.status).toBe(409);
       expect(failedAttempt.error.code).toBe('insufficient-stock');
 
-      // Verify no row persisted in sales.checkout_idempotency
+      // Verify no row persisted in orders.checkout_idempotency
       const rows = await testDb.db
         .select()
         .from(checkoutIdempotency)
@@ -1271,7 +1277,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       if (!retryResult.success) return;
       expect(retryResult.status).toBe(201);
 
-      // Now exactly one row exists in sales.checkout_idempotency
+      // Now exactly one row exists in orders.checkout_idempotency
       const savedRows = await testDb.db
         .select()
         .from(checkoutIdempotency)
@@ -1315,7 +1321,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(reconfResult.status).toBe(409);
       expect(reconfResult.error.code).toBe('reconfirmation-required');
 
-      // Verify no row in sales.checkout_idempotency
+      // Verify no row in orders.checkout_idempotency
       const rows = await testDb.db
         .select()
         .from(checkoutIdempotency)

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import {
+  auditLog,
   categories,
   inventoryBalances,
   orders,
@@ -352,6 +353,25 @@ describe('transitionOrderStatus on real Postgres', () => {
     expect(result.total).toBe(1);
     expect(result.orders).toEqual([expect.objectContaining({ id: orderId, orderReference })]);
   });
+  async function withAuditFailure<T>(
+    action: string,
+    entityId: number,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    const id = String(entityId);
+    await testDb.db.execute(sql`create function public.reject_audit_test() returns trigger
+      language plpgsql as $$ begin raise exception 'injected audit failure'; end; $$`);
+    await testDb.db.execute(sql`create trigger reject_audit_test before insert on ${auditLog}
+      for each row when (NEW.action = ${sql.raw(`'${action}'`)} and NEW.entity_id = ${sql.raw(`'${id}'`)})
+      execute function public.reject_audit_test()`);
+    try {
+      return await run();
+    } finally {
+      await testDb.db.execute(sql`drop trigger reject_audit_test on ${auditLog}`);
+      await testDb.db.execute(sql`drop function public.reject_audit_test()`);
+    }
+  }
+
   it('audit failure rolls back consumed stock, metadata, and the notification', async () => {
     const { orderId, variantId, orderReference } = await acceptOrder();
     const api = createOrders({ db: testDb.db });
@@ -360,12 +380,16 @@ describe('transitionOrderStatus on real Postgres', () => {
     }
     const before = await api.detail(orderId);
     const stockBefore = await stockEffect(orderId, variantId);
-    await expect(
-      api.changeStatus({ ...writer, userId: 2_000_000_000 }, orderId, {
-        status: 'delivered',
-        trackingNumber: 'rolled-back',
-      }),
-    ).rejects.toThrow();
+    await withAuditFailure('update_status', orderId, async () => {
+      await expect(
+        api.changeStatus(writer, orderId, {
+          status: 'delivered',
+          trackingNumber: 'rolled-back',
+        }),
+      ).rejects.toMatchObject({
+        cause: { message: 'injected audit failure' },
+      });
+    });
     expect(await api.detail(orderId)).toEqual(before);
     expect(await stockEffect(orderId, variantId)).toEqual(stockBefore);
     expect(
@@ -382,18 +406,18 @@ describe('transitionOrderStatus on real Postgres', () => {
     const before = await api.detail(orderId);
     const stockBefore = await stockEffect(orderId, variantId);
     await testDb.db
-      .execute(sql`create function system.reject_test_status_email() returns trigger language plpgsql as $$
+      .execute(sql`create function platform.reject_test_status_email() returns trigger language plpgsql as $$
       begin if NEW.kind = 'order-status' then raise exception 'test enqueue failure'; end if; return NEW; end; $$`);
     await testDb.db
-      .execute(sql`create trigger reject_test_status_email before insert on system.outbox
-      for each row execute function system.reject_test_status_email()`);
+      .execute(sql`create trigger reject_test_status_email before insert on platform.outbox
+      for each row execute function platform.reject_test_status_email()`);
     try {
       await expect(api.changeStatus(writer, orderId, { status: 'cancelled' })).rejects.toThrow();
       expect(await api.detail(orderId)).toEqual(before);
       expect(await stockEffect(orderId, variantId)).toEqual(stockBefore);
     } finally {
-      await testDb.db.execute(sql`drop trigger reject_test_status_email on system.outbox`);
-      await testDb.db.execute(sql`drop function system.reject_test_status_email()`);
+      await testDb.db.execute(sql`drop trigger reject_test_status_email on platform.outbox`);
+      await testDb.db.execute(sql`drop function platform.reject_test_status_email()`);
     }
   });
 

@@ -1,11 +1,12 @@
 import type { InventoryAuditPort } from './types';
-import type { Product } from '@findeg/catalog';
-import { createProductService } from '@findeg/catalog';
+import type { Product, createProductService } from '@findeg/catalog';
 import type { InventoryUpdate } from '../inventory-update';
 import type { IAdminInventoryService } from './types';
-import { adjustStock, getLowStock, productQueries, withTransaction } from '@findeg/db/queries';
 import { inventoryBalances, warehouses } from '@findeg/db/schema';
 import { and, eq } from 'drizzle-orm';
+
+const loadQueries = () => import('@findeg/db/queries');
+const loadCatalog = () => import('@findeg/catalog');
 
 /**
  * Admin Inventory Service
@@ -15,12 +16,17 @@ import { and, eq } from 'drizzle-orm';
  * Logs all stock changes to the audit trail.
  */
 export class AdminInventoryService implements IAdminInventoryService {
-  private readonly productService = createProductService();
+  private productService: ReturnType<typeof createProductService> | undefined;
 
   /**
    * Creates an instance of AdminInventoryService.
    */
   constructor(private auditLogService: InventoryAuditPort) {}
+
+  private async getProductService() {
+    this.productService ??= (await loadCatalog()).createProductService();
+    return this.productService;
+  }
 
   /**
    * Retrieves a paginated list of products and their current inventory status.
@@ -35,13 +41,15 @@ export class AdminInventoryService implements IAdminInventoryService {
     limit: number = 50,
     offset: number = 0,
   ): Promise<{ products: Product[]; total: number }> {
+    const productService = await this.getProductService();
     if (lowStockOnly) {
+      const { getLowStock } = await loadQueries();
       const lowStockResults = await getLowStock();
       const productIds = Array.from(new Set(lowStockResults.map((r) => r.variant.productId)));
       const paginatedProductIds = productIds.slice(offset, offset + limit);
 
       const products = await Promise.all(
-        paginatedProductIds.map((id) => this.productService.getById(id)),
+        paginatedProductIds.map((id) => productService.getById(id)),
       );
 
       return {
@@ -50,7 +58,7 @@ export class AdminInventoryService implements IAdminInventoryService {
       };
     }
 
-    return this.productService.getFilteredProducts({ limit, offset, sort: 'newest' });
+    return productService.getFilteredProducts({ limit, offset, sort: 'newest' });
   }
 
   /**
@@ -63,6 +71,7 @@ export class AdminInventoryService implements IAdminInventoryService {
    * @throws Error if the variant is not found.
    */
   async updateStock(update: InventoryUpdate): Promise<void> {
+    const { adjustStock, productQueries, withTransaction } = await loadQueries();
     const variant = (await productQueries.getVariantsByIds([update.variantId])).at(0);
     if (!variant) throw new Error(`Variant #${String(update.variantId)} not found`);
 
@@ -165,10 +174,14 @@ export class AdminInventoryService implements IAdminInventoryService {
    * @returns List of products requiring restock attention.
    */
   async getLowStockAlerts(threshold?: number): Promise<Product[]> {
+    const [{ getLowStock }, productService] = await Promise.all([
+      loadQueries(),
+      this.getProductService(),
+    ]);
     const lowStockResults = await getLowStock(threshold);
     const productIds = Array.from(new Set(lowStockResults.map((r) => r.variant.productId)));
 
-    const products = await Promise.all(productIds.map((id) => this.productService.getById(id)));
+    const products = await Promise.all(productIds.map((id) => productService.getById(id)));
 
     return products.filter((p): p is Product => p !== null);
   }

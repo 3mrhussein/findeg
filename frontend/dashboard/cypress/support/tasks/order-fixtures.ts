@@ -69,7 +69,7 @@ function setOrderState(
   { id, status }: { id: number; status: OrderStatus | PaymentStatus },
 ): Promise<null> {
   return withSql(async (sql) => {
-    await sql`update sales.orders set ${sql(column)} = ${status}::${sql(`sales.${enumType}`)} where id = ${id}`;
+    await sql`update orders.orders set ${sql(column)} = ${status}::${sql(`orders.${enumType}`)} where id = ${id}`;
     return null;
   });
 }
@@ -84,7 +84,7 @@ export const orderFixtureTasks = {
     return withSql(async (sql) => {
       const reference = orderReference();
       const [row] = await sql<{ id: number }[]>`
-        insert into sales.orders
+        insert into orders.orders
           (order_reference, guest_email, status, payment_status, subtotal, total_amount, currency,
            shipping_address_snapshot)
         values
@@ -119,7 +119,7 @@ export const orderFixtureTasks = {
     trackingNumber: string;
   }): Promise<null> {
     return withSql(async (sql) => {
-      await sql`update sales.orders set tracking_number = ${trackingNumber} where id = ${id}`;
+      await sql`update orders.orders set tracking_number = ${trackingNumber} where id = ${id}`;
       return null;
     });
   },

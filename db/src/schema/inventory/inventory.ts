@@ -23,7 +23,7 @@ import { relations, sql } from 'drizzle-orm';
 import { inventorySchema } from '../schemas';
 import { productVariants } from '../catalog/product-variants';
 import { users } from '../identity/users';
-import { orders } from '../sales/orders';
+import { orders } from '../orders/orders';
 
 // ─── Warehouses ──────────────────────────────────────────────────────────────
 
@@ -56,9 +56,7 @@ export const inventoryBalances = inventorySchema.table(
     id: serial('id').primaryKey(),
 
     /** Which SKU */
-    variantId: integer('variant_id')
-      .notNull()
-      .references(() => productVariants.id, { onDelete: 'cascade' }),
+    variantId: integer('variant_id').notNull(),
 
     /** Which warehouse */
     warehouseId: integer('warehouse_id')
@@ -95,9 +93,7 @@ export const stockMovements = inventorySchema.table(
   {
     id: serial('id').primaryKey(),
 
-    variantId: integer('variant_id')
-      .notNull()
-      .references(() => productVariants.id, { onDelete: 'cascade' }),
+    variantId: integer('variant_id').notNull(),
 
     warehouseId: integer('warehouse_id')
       .notNull()
@@ -119,7 +115,7 @@ export const stockMovements = inventorySchema.table(
     notes: text('notes'),
 
     /** Who performed the action */
-    createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdBy: integer('created_by'),
 
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
@@ -148,13 +144,9 @@ export const stockReservations = inventorySchema.table(
   {
     id: serial('id').primaryKey(),
 
-    orderId: integer('order_id')
-      .notNull()
-      .references(() => orders.id, { onDelete: 'restrict' }),
+    orderId: integer('order_id').notNull(),
 
-    variantId: integer('variant_id')
-      .notNull()
-      .references(() => productVariants.id, { onDelete: 'restrict' }),
+    variantId: integer('variant_id').notNull(),
 
     warehouseId: integer('warehouse_id')
       .notNull()

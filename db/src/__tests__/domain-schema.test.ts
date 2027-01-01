@@ -45,20 +45,20 @@ it('domain-derived CHECKs retain the existing PostgreSQL SQL including the list 
     .map((check) => [check.name, dialect.sqlToQuery(check.value).sql]);
   expect(Object.fromEntries(checks)).toMatchObject({
     ck_orders_order_reference:
-      '"sales"."orders"."order_reference" ~ \'^FE-[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$\'',
+      '"orders"."orders"."order_reference" ~ \'^FE-[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$\'',
     ck_business_partners_status:
-      "\"identity\".\"business_partners\".\"status\" in ('onboarding', 'active', 'suspended', 'closed')",
+      "\"partners\".\"business_partners\".\"status\" in ('onboarding', 'active', 'suspended', 'closed')",
     ck_partner_invitations_status:
-      '"identity"."partner_invitations"."status" in (\'pending\', \'accepted\', \'revoked\')',
+      '"partners"."partner_invitations"."status" in (\'pending\', \'accepted\', \'revoked\')',
     ck_partner_memberships_status:
-      '"identity"."partner_memberships"."status" in (\'active\', \'suspended\', \'ended\')',
+      '"partners"."partner_memberships"."status" in (\'active\', \'suspended\', \'ended\')',
     ck_supply_list_status:
-      '"school_engine"."school_supply_lists"."status" in (\'draft\', \'published\', \'archived\')',
+      '"school_lists"."school_supply_lists"."status" in (\'draft\', \'published\', \'archived\')',
     ck_supply_list_item_quantity:
-      '"school_engine"."school_supply_list_items"."quantity" between 1 and 999',
-    ck_list_offers_basis_points: '"sales"."list_offers"."basis_points" between 0 and 10000',
+      '"school_lists"."school_supply_list_items"."quantity" between 1 and 999',
+    ck_list_offers_basis_points: '"pricing"."list_offers"."basis_points" between 0 and 10000',
     ck_outbox_status:
-      "\"system\".\"outbox\".\"status\" in ('pending', 'processing', 'delivered', 'exhausted', 'expired')",
+      "\"platform\".\"outbox\".\"status\" in ('pending', 'processing', 'delivered', 'exhausted', 'expired')",
   });
 });
 

@@ -6,7 +6,6 @@ import {
   getCurrentPartnerMembership,
   getPartnerInvitationByTokenDigest,
   getPartnerMembershipById,
-  getPartnerUserById,
   insertPartnerAccessHistory,
   insertPartnerMembership,
   listActivePartnerMembershipsForUser,
@@ -14,13 +13,13 @@ import {
   lockBusinessPartnerById,
   setPartnerInvitationStatus,
   updatePartnerMembership,
-  verifyUserEmailIfUnset,
   type PartnerDatabase,
   type PartnerExecutor,
   type PartnerMembershipRow,
   type PartnerTransaction,
 } from '@findeg/db/queries/partners';
 import type { BusinessPartnerRow } from '@findeg/db/queries/partners';
+import { getPartnerUserById, verifyUserEmailIfUnset } from '@findeg/identity';
 import {
   acceptPartnerInvitation,
   changePartnerMembership,

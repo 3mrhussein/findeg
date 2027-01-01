@@ -11,6 +11,8 @@ import {
   createProductWithVariantsInDb,
   duplicateProductWithVariants,
   updateProductWithVariantsInDb,
+  type BeforeVariantsDelete,
+  type DbTransaction,
 } from '@findeg/db/queries';
 import {
   assertCatalogueWriteRules,
@@ -20,6 +22,8 @@ import {
   getExistingProductOrThrow,
   type CatalogueWriteRow,
 } from '../administration-admin-product.validation/index';
+
+export type { BeforeVariantsDelete, DbTransaction };
 
 /** The SKU and price fields a write sets on each variant, with shared pricing applied. */
 function priceRowsOf(input: {
@@ -38,6 +42,7 @@ function priceRowsOf(input: {
 
 interface AdminProductMutationDependencies {
   auditLogService?: IAuditLogService;
+  beforeVariantsDelete?: BeforeVariantsDelete;
 }
 
 /**
@@ -74,6 +79,12 @@ export class AdminProductMutationService {
     return { productId };
   }
 
+  private variantDeleteArgs(): [] | [{ beforeVariantsDelete: BeforeVariantsDelete }] {
+    return this.dependencies.beforeVariantsDelete
+      ? [{ beforeVariantsDelete: this.dependencies.beforeVariantsDelete }]
+      : [];
+  }
+
   /**
    * Updates an existing product and its variants after validating catalogue domain rules.
    */
@@ -86,7 +97,9 @@ export class AdminProductMutationService {
     assertCatalogueWriteRules(priceRowsOf(input));
     await ensureCategoryExists(input.categoryId);
 
-    await updateProductWithVariantsInDb(id, input).catch(rethrowCatalogueWriteError);
+    await updateProductWithVariantsInDb(id, input, ...this.variantDeleteArgs()).catch(
+      rethrowCatalogueWriteError,
+    );
 
     await this.dependencies.auditLogService?.logAction({
       entityType: 'product',
@@ -142,7 +155,7 @@ export class AdminProductMutationService {
   async bulkDelete(ids: number[], adminUserId?: number): Promise<void> {
     if (!ids.length) return;
 
-    await bulkDeleteProducts(ids);
+    await bulkDeleteProducts(ids, ...this.variantDeleteArgs());
 
     await this.dependencies.auditLogService?.logAction({
       entityType: 'product',
@@ -156,7 +169,7 @@ export class AdminProductMutationService {
   async deleteProduct(id: ID, adminUserId?: number): Promise<void> {
     await getExistingProductOrThrow(id);
 
-    await bulkDeleteProducts([id]);
+    await bulkDeleteProducts([id], ...this.variantDeleteArgs());
 
     await this.dependencies.auditLogService?.logAction({
       entityType: 'product',
