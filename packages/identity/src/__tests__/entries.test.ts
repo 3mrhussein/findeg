@@ -12,7 +12,7 @@ describe('@findeg/identity entries', () => {
   it('root entry publishes the services, facades and contracts', () => {
     expect(typeof root.createIdentityServices).toBe('function');
     expect(typeof root.login).toBe('function');
-    expect(typeof root.getMyAccountData).toBe('function');
+    expect(root).not.toHaveProperty('getMyAccountData');
     expect(root.PERMISSION_CODES.ADMIN_PORTAL).toBeDefined();
     expect(typeof root.createUserVO).toBe('function');
   });

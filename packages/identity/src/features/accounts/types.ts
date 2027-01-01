@@ -6,7 +6,6 @@ import type {
   RoleId,
   SavedPaymentMethod,
 } from '@findeg/db';
-import type { Order } from '@findeg/orders';
 import type {
   AdminUser,
   CreateAdminInput,
@@ -89,6 +88,4 @@ export interface IUserService {
     userId: number,
     input: { firstName?: string; lastName?: string; phone?: string },
   ): Promise<void>;
-  /** Profile and order summary for "My Account". */
-  getProfileData(userId: number): Promise<{ user: User; orders: Order[] }>;
 }
