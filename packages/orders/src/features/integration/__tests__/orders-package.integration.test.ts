@@ -328,12 +328,14 @@ describe('public injected Orders package on PostgreSQL', () => {
         .from(outbox)
         .where(eq(outbox.id, `order-status:${row.orderReference}:delivered`)),
     ).toEqual([]);
-    await withAuditFailure('update_payment_status', row.id, async () => {
-      await expect(api().changePaymentStatus(writer, row.id, 'paid')).rejects.toMatchObject({
+    const delivered = await seed('delivered');
+    const deliveredBefore = await api().detail(delivered.id);
+    await withAuditFailure('update_payment_status', delivered.id, async () => {
+      await expect(api().changePaymentStatus(writer, delivered.id, 'paid')).rejects.toMatchObject({
         cause: { message: 'injected audit failure' },
       });
     });
-    expect(await api().detail(row.id)).toEqual(before);
+    expect(await api().detail(delivered.id)).toEqual(deliveredBefore);
   });
   it('serializes concurrent commands with exactly one audit and notification', async () => {
     const row = await seed();
