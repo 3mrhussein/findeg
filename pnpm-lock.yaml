@@ -997,6 +997,9 @@ importers:
       '@findeg/domain-errors':
         specifier: workspace:*
         version: link:../domain-errors
+      '@findeg/inventory':
+        specifier: workspace:*
+        version: link:../inventory
       '@findeg/school-lists':
         specifier: workspace:*
         version: link:../school-lists

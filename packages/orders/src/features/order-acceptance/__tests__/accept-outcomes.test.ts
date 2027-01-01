@@ -58,6 +58,9 @@ vi.mock('@findeg/db/queries', () => ({
     recordSuccess: (...args: unknown[]) => storage.record(...args),
     isScopeKeyConflict: () => storage.scopeConflict.value,
   },
+}));
+
+vi.mock('@findeg/inventory', () => ({
   lockOrderStock: (...args: unknown[]) => storage.lock(...args),
   persistOrderStock: (...args: unknown[]) => storage.persist(...args),
 }));

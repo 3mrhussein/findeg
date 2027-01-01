@@ -7,6 +7,7 @@
 export { createInventoryService } from './features/inventory-read/index';
 export { createAdminInventoryService } from './features/admin-inventory-service/index';
 export * from './features/inventory-update/index';
+export * from './features/order-stock/index';
 export type * from './features/inventory-ports/types';
 export type * from './features/admin-inventory-service/types';
 
