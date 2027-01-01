@@ -6,6 +6,8 @@ packages:
   - 'packages/catalog'
   - 'packages/partners'
   - 'packages/inventory'
+  - 'packages/pricing'
+  - 'packages/payments'
   - 'packages/domain-errors'
   - 'packages/identity'
   - 'packages/domain'
