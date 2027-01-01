@@ -7,4 +7,4 @@ and session payload contracts. Catalog owns locale/translation adapters.
 
 Core no longer publishes Domain or schema compatibility facades. Consumers import
 context contracts from their owning package. Infrastructure entries are listed in
-[ADR-0020](../../../../docs/adr/0020-domain-single-source-and-bounded-context-packages.md).
+[ADR-0022](../../../../docs/adr/0022-bounded-contexts-data-ownership-and-platform-spine.md).

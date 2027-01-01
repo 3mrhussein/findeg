@@ -10,7 +10,7 @@ Branch: `feat/business-domain-schema` (renamed from `claude/funny-hamilton-euzia
 - It holds only business vocabulary: value sets (`as const`), inferred types, transition tables, and invariant constants. It depends on `zod` only, with no Drizzle, no workspace packages and no Node built-ins (enforced by its ESLint config).
 - Modules: `common` (locale, money in piasters), `identity` (portal role, actor type, partner status, membership, roles, invitations), `sales` (order and payment status with transitions, payment method, order reference, attribution, List Offer), `school` (supply list status and transitions, public projection, governorates, school types, academic systems), `system` (outbox statuses).
 - Tests pin the business values and check the invariants: transitions only target declared statuses, a refund follows only delivery, public list statuses exclude `draft`, and the order reference pattern matches the ADR example. 12 tests pass; type-check and lint are clean.
-- Glossary term **Business Domain Schema** added to `GLOSSARY.md`; boundary decision recorded in `docs/adr/0017-business-domain-schema-package.md`.
+- Glossary term **Business Domain Schema** added to `GLOSSARY.md`; boundary decision recorded in ADR-0018, which superseded ADR-0017.
 
 Not in this change, by design: no consumer (db, packages, backend, frontends) imports the package yet, and the database enums and checks are unchanged. Switching them needs migrations and is the next step (see Open decisions).
 

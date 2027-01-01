@@ -26,4 +26,4 @@ The Domain package supplied by PR #433 is the library baseline. Spec #399 owns a
 
 ## Relationship to existing decisions
 
-The accepted [ADR-0020](0020-domain-single-source-and-bounded-context-packages.md) supersedes conflicting Backend topology and Orders export decisions. Existing entries remain transitional until the coordinated consumer migration; acceptance does not remove them. ADR-0018 supersedes ADR-0017 and establishes Domain as the pure, rich business domain. Its business ownership, purity, and dependency contract remain unchanged by these standards.
+The accepted [ADR-0022](0022-bounded-contexts-data-ownership-and-platform-spine.md) supersedes conflicting Backend topology and Orders export decisions. Existing entries remain transitional until the coordinated consumer migration; acceptance does not remove them. ADR-0018 supersedes ADR-0017 and establishes Domain as the pure, rich business domain. Its business ownership, purity, and dependency contract remain unchanged by these standards.

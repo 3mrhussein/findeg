@@ -176,7 +176,7 @@ flowchart TD
 
 ## 4. Domain-Driven Design (DDD) Bounded Context Map
 
-Relationships and boundaries between FindEg's 7 core bounded contexts. Following **ADR-0016**, all cross-boundary relationships are linked strictly by identifiers (`id` or `orderReference`), never by object references.
+Relationships and boundaries between FindEg's 7 core bounded contexts. Following **ADR-0022**, all cross-boundary relationships are linked strictly by identifiers (`id` or `orderReference`), never by object references.
 
 ```mermaid
 flowchart LR

@@ -252,7 +252,7 @@ Contains Global RTL logical CSS mapping, unified utility functions, and foundati
 
 ### 5. Decisions & Guides
 
-- [Architecture Decision Records](./docs/adr/) · [Glossary](./GLOSSARY-MAP.md) · [Architecture](./docs/architecture/) · [Development standards](./docs/development/) · [Releases](./docs/operations/releases.md)
+- [Architecture Decision Records](./docs/adr/README.md) · [Glossary](./GLOSSARY-MAP.md) · [Architecture](./docs/architecture/) · [Development standards](./docs/development/) · [Releases](./docs/operations/releases.md)
 
 ---
 

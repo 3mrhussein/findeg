@@ -2,7 +2,7 @@
 
 Bounded context for Customer and Staff identity: authentication, permissions, Current Session
 payloads, and account administration. Every business value comes from `@findeg/domain` through
-`@findeg/db` identity types (ADR-0020).
+`@findeg/db` identity types (ADR-0022).
 
 ## Entries
 
