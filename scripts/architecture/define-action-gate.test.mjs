@@ -48,8 +48,31 @@ function hasUseServerDirective(statements) {
   );
 }
 
-function isDefineActionCall(expr) {
-  if (!expr) return false;
+const DEFINE_ACTION_MODULE_RE = /(?:^|\/)_shared\/define-action(?:\.[cm]?[jt]s)?$/;
+
+function collectDefineActionNames(sourceFile) {
+  const names = new Set();
+  for (const stmt of sourceFile.statements) {
+    if (!ts.isImportDeclaration(stmt) || stmt.isTypeOnly) continue;
+    if (!ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+    const spec = stmt.moduleSpecifier.text.replace(/\\/g, '/');
+    if (!DEFINE_ACTION_MODULE_RE.test(spec)) continue;
+    const clause = stmt.importClause;
+    if (!clause || clause.isTypeOnly || !clause.namedBindings) continue;
+    if (!ts.isNamedImports(clause.namedBindings)) continue;
+    for (const el of clause.namedBindings.elements) {
+      if (el.isTypeOnly) continue;
+      const importedName = (el.propertyName ?? el.name).text;
+      if (importedName === 'defineAction') {
+        names.add(el.name.text);
+      }
+    }
+  }
+  return names;
+}
+
+function isDefineActionCall(expr, defineActionNames) {
+  if (!expr || defineActionNames.size === 0) return false;
   let current = expr;
   while (
     ts.isParenthesizedExpression(current) ||
@@ -61,7 +84,7 @@ function isDefineActionCall(expr) {
   return (
     ts.isCallExpression(current) &&
     ts.isIdentifier(current.expression) &&
-    current.expression.text === 'defineAction'
+    defineActionNames.has(current.expression.text)
   );
 }
 
@@ -74,6 +97,7 @@ export function inspectUseServerSource(sourceText, relPath) {
   const sourceFile = ts.createSourceFile(relPath, sourceText, ts.ScriptTarget.Latest, true, kind);
 
   if (hasUseServerDirective(sourceFile.statements)) {
+    const defineActionNames = collectDefineActionNames(sourceFile);
     const wrapped = [];
     const unwrapped = [];
     for (const stmt of sourceFile.statements) {
@@ -85,18 +109,24 @@ export function inspectUseServerSource(sourceText, relPath) {
       } else if (ts.isVariableStatement(stmt) && exported) {
         for (const decl of stmt.declarationList.declarations) {
           if (ts.isIdentifier(decl.name)) {
-            if (isDefineActionCall(decl.initializer)) wrapped.push(decl.name.text);
+            if (isDefineActionCall(decl.initializer, defineActionNames))
+              wrapped.push(decl.name.text);
             else unwrapped.push(decl.name.text);
           }
         }
-      } else if (
-        ts.isExportDeclaration(stmt) &&
-        stmt.exportClause &&
-        ts.isNamedExports(stmt.exportClause) &&
-        !stmt.isTypeOnly
-      ) {
-        for (const el of stmt.exportClause.elements) {
-          if (!el.isTypeOnly) unwrapped.push(el.name.text);
+      } else if (ts.isExportDeclaration(stmt) && !stmt.isTypeOnly) {
+        if (!stmt.exportClause) {
+          const target =
+            stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier)
+              ? stmt.moduleSpecifier.text
+              : '<unknown>';
+          unwrapped.push(`* from ${target}`);
+        } else if (ts.isNamespaceExport(stmt.exportClause)) {
+          unwrapped.push(`* as ${stmt.exportClause.name.text}`);
+        } else if (ts.isNamedExports(stmt.exportClause)) {
+          for (const el of stmt.exportClause.elements) {
+            if (!el.isTypeOnly) unwrapped.push(el.name.text);
+          }
         }
       } else if (ts.isExportAssignment(stmt)) {
         unwrapped.push('default');
@@ -240,4 +270,52 @@ test('seeded unwrapped export fails closed, defineAction passes, and stale allow
     },
   );
   assert.equal(staleViolations.length, 2);
+
+  const starExport = inspectUseServerSource(
+    `'use server';\nexport * from './other';\n`,
+    'frontend/storefront/src/data/star/actions.ts',
+  );
+  assert.equal(
+    evaluateDefineActionGate(
+      { 'frontend/storefront/src/data/star/actions.ts': starExport },
+      { fileLevelExports: {}, inlineUseServerFiles: [] },
+    ).length,
+    1,
+  );
+
+  const shadowed = inspectUseServerSource(
+    `'use server';\nconst defineAction = (x: unknown) => x;\nexport const fakeAction = defineAction({ realm: 'public' });\n`,
+    'frontend/storefront/src/data/shadow/actions.ts',
+  );
+  assert.equal(
+    evaluateDefineActionGate(
+      { 'frontend/storefront/src/data/shadow/actions.ts': shadowed },
+      { fileLevelExports: {}, inlineUseServerFiles: [] },
+    ).length,
+    1,
+  );
+
+  const wrongModule = inspectUseServerSource(
+    `'use server';\nimport { defineAction } from './local-helper';\nexport const fakeAction = defineAction({ realm: 'public' });\n`,
+    'frontend/storefront/src/data/wrong/actions.ts',
+  );
+  assert.equal(
+    evaluateDefineActionGate(
+      { 'frontend/storefront/src/data/wrong/actions.ts': wrongModule },
+      { fileLevelExports: {}, inlineUseServerFiles: [] },
+    ).length,
+    1,
+  );
+
+  const aliased = inspectUseServerSource(
+    `'use server';\nimport { defineAction as wrapAction } from '../_shared/define-action';\nexport const goodAliasedAction = wrapAction({ realm: 'public', input: schema, handler: async () => true });\n`,
+    'frontend/storefront/src/data/aliased/actions.ts',
+  );
+  assert.deepEqual(
+    evaluateDefineActionGate(
+      { 'frontend/storefront/src/data/aliased/actions.ts': aliased },
+      { fileLevelExports: {}, inlineUseServerFiles: [] },
+    ),
+    [],
+  );
 });

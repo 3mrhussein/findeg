@@ -69,7 +69,7 @@ describe('storefront defineAction and reference action', () => {
     expect(mocks.getFlag).toHaveBeenCalledWith('checkout.v2');
   });
 
-  it('returns AUTH_UNAUTHENTICATED when a protected realm has no session', async () => {
+  it('returns AUTH_UNAUTHENTICATED when a protected realm has no session even with invalid input', async () => {
     mocks.getSession.mockResolvedValue(null);
 
     const customerAction = defineAction({
@@ -78,13 +78,13 @@ describe('storefront defineAction and reference action', () => {
       handler: ({ input }) => ok(input.id),
     });
 
-    expect(await customerAction({ id: 1 })).toEqual({
+    expect(await customerAction({ id: 'not-a-number' as unknown as number })).toEqual({
       ok: false,
       error: { code: 'AUTH_UNAUTHENTICATED' },
     });
   });
 
-  it('returns AUTH_FORBIDDEN on wrong realm or missing staff permission', async () => {
+  it('returns AUTH_FORBIDDEN on wrong realm or missing staff permission even with invalid input', async () => {
     const staffAction = defineAction({
       realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_ROLES_WRITE },
       input: z.object({ ok: z.boolean() }),
@@ -92,42 +92,42 @@ describe('storefront defineAction and reference action', () => {
     });
     const customerAction = defineAction({
       realm: { realm: 'customer' },
-      input: z.object({}),
+      input: z.object({ required: z.string().min(3) }),
       handler: ({ actor }) => ok(actor.userId),
     });
     const partnerAction = defineAction({
       realm: { realm: 'partner' },
-      input: z.object({}),
+      input: z.object({ required: z.string().min(3) }),
       handler: ({ actor }) => ok(actor.email),
     });
     const guestAction = defineAction({
       realm: { realm: 'guest-order' },
-      input: z.object({}),
+      input: z.object({ required: z.string().min(3) }),
       handler: ({ actor }) => ok(actor.subjectId ?? null),
     });
 
     mocks.getSession.mockResolvedValueOnce(
       makeSession({ portalRole: 'staff', permissionCodes: [PERMISSION_CODES.ADMIN_ROLES_READ] }),
     );
-    expect(await staffAction({ ok: true })).toEqual({
+    expect(await staffAction({ ok: 'invalid' as unknown as boolean })).toEqual({
       ok: false,
       error: { code: 'AUTH_FORBIDDEN' },
     });
 
     mocks.getSession.mockResolvedValueOnce(makeSession({ actorType: 'guest' }));
-    expect(await customerAction({})).toEqual({
+    expect(await customerAction({ required: '' })).toEqual({
       ok: false,
       error: { code: 'AUTH_FORBIDDEN' },
     });
 
     mocks.getSession.mockResolvedValueOnce(makeSession({ actorType: 'guest' }));
-    expect(await partnerAction({})).toEqual({
+    expect(await partnerAction({ required: '' })).toEqual({
       ok: false,
       error: { code: 'AUTH_FORBIDDEN' },
     });
 
     mocks.getSession.mockResolvedValueOnce(makeSession({ actorType: 'user' }));
-    expect(await guestAction({})).toEqual({
+    expect(await guestAction({ required: '' })).toEqual({
       ok: false,
       error: { code: 'AUTH_FORBIDDEN' },
     });

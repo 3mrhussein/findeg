@@ -124,7 +124,7 @@ test('ESLint findeg/no-context-throw fails closed on seeded raw throws and allow
   assert.equal(domainError[0].messageId, 'forbidden');
 
   const exceeds = await lintSnippet(
-    'packages/platform/src/helpers.ts',
+    'packages/pricing/src/features/list-offers/index.ts',
     "export function run() { throw new Error('one'); throw new Error('two'); }",
   );
   assert.equal(exceeds.length, 1);

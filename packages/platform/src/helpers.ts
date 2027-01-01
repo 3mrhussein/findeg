@@ -1,3 +1,4 @@
+import { assertInvariant } from '@findeg/domain-errors';
 import { OUTBOX_BACKOFF_BASE_SECONDS, OUTBOX_BACKOFF_CAP_SECONDS } from './constants';
 import type { PlatformDatabase, PlatformExecutor, PlatformTransaction } from './types';
 
@@ -40,9 +41,7 @@ export async function withTransaction<T>(
     return database.transaction((tx) => executorOrFn(tx));
   }
   const fn = maybeFn;
-  if (!fn) {
-    throw new TypeError('withTransaction requires a callback function');
-  }
+  assertInvariant(fn, 'withTransaction requires a callback function');
   if (isPlatformTransaction(executorOrFn)) {
     return fn(executorOrFn);
   }

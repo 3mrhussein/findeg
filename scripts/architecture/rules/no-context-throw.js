@@ -6,7 +6,7 @@ const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const allowlistPath = fileURLToPath(new URL('../no-context-throw-allowlist.json', import.meta.url));
 
 const CONTEXT_PACKAGE_RE =
-  /^packages\/(?:catalog|identity|inventory|orders|partners|payments|pricing|school-lists|platform)\/src\/.+\.ts$/;
+  /^packages\/(?:catalog|identity|inventory|orders|partners|payments|pricing|school-lists|platform)\/src\/.+\.tsx?$/;
 const TEST_FILE_RE = /(?:\/__tests__\/|\.(?:test|spec)\.tsx?$)/;
 
 /**

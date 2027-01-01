@@ -32,5 +32,5 @@ export const connection = postgres(env.DATABASE_URL!, {
   },
 });
 
-export const db = drizzle(connection, { logger: true });
+export const db = drizzle(connection, { logger: false });
 export type Db = typeof db;

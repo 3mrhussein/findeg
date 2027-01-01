@@ -59,9 +59,7 @@ export async function record(tx: PlatformTransaction, input: AuditRecordInput): 
     })
     .returning();
   const entry = rows.at(0);
-  if (!entry) {
-    throw new Error('Failed to insert platform.audit_log record');
-  }
+  assertInvariant(entry, 'Failed to insert platform.audit_log record');
   return entry;
 }
 

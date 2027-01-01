@@ -1,5 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import { featureFlags, type FeatureFlagRow } from '@findeg/db/schema/platform';
+import { assertInvariant } from '@findeg/domain-errors';
 import { resolveExecutor } from '../../helpers';
 import type { PlatformExecutor } from '../../types';
 
@@ -53,9 +54,7 @@ export async function set(
     })
     .returning();
   const row = rows.at(0);
-  if (!row) {
-    throw new Error(`Failed to upsert feature flag "${input.key}"`);
-  }
+  assertInvariant(row, `Failed to upsert feature flag "${input.key}"`);
   return row;
 }
 

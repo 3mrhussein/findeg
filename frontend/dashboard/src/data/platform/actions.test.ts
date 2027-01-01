@@ -63,7 +63,9 @@ describe('dashboard defineAction and reference action', () => {
     );
   });
 
-  it('rejects invalid input with VALIDATION_INVALID_INPUT', async () => {
+  it('rejects invalid input with VALIDATION_INVALID_INPUT for an authorized staff caller', async () => {
+    mocks.getSession.mockResolvedValueOnce(makeStaffSession());
+
     const result = await setFeatureFlagAction({ key: '', enabled: true });
 
     expect(result.ok).toBe(false);
@@ -74,10 +76,10 @@ describe('dashboard defineAction and reference action', () => {
     expect(mocks.setFlag).not.toHaveBeenCalled();
   });
 
-  it('returns AUTH_UNAUTHENTICATED when no staff session exists', async () => {
+  it('returns AUTH_UNAUTHENTICATED when no staff session exists even with invalid input', async () => {
     mocks.getSession.mockResolvedValueOnce(null);
 
-    const result = await setFeatureFlagAction({ key: 'checkout.v2', enabled: true });
+    const result = await setFeatureFlagAction({ key: '', enabled: true });
 
     expect(result).toEqual({
       ok: false,
@@ -86,11 +88,11 @@ describe('dashboard defineAction and reference action', () => {
     expect(mocks.setFlag).not.toHaveBeenCalled();
   });
 
-  it('returns AUTH_FORBIDDEN for customer sessions or missing permission', async () => {
+  it('returns AUTH_FORBIDDEN for customer sessions or missing permission even with invalid input', async () => {
     mocks.getSession.mockResolvedValueOnce(
       makeStaffSession({ portalRole: 'customer', activeRoleIds: [], permissionCodes: [] }),
     );
-    expect(await setFeatureFlagAction({ key: 'checkout.v2', enabled: true })).toEqual({
+    expect(await setFeatureFlagAction({ key: '', enabled: true })).toEqual({
       ok: false,
       error: { code: 'AUTH_FORBIDDEN' },
     });
@@ -98,7 +100,7 @@ describe('dashboard defineAction and reference action', () => {
     mocks.getSession.mockResolvedValueOnce(
       makeStaffSession({ permissionCodes: [PERMISSION_CODES.ADMIN_ROLES_READ] }),
     );
-    expect(await setFeatureFlagAction({ key: 'checkout.v2', enabled: true })).toEqual({
+    expect(await setFeatureFlagAction({ key: '', enabled: true })).toEqual({
       ok: false,
       error: { code: 'AUTH_FORBIDDEN' },
     });

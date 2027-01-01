@@ -28,7 +28,7 @@ Sources: [#631](https://github.com/3mrhussein/findeg/issues/631), [#637](https:/
 - **Typed Drizzle ORM query standard.** All data access standardizes on Drizzle's typed query builder (`tx.select()`, `tx.insert()`, `tx.update()`, `tx.delete()` and typed operators). Drizzle's `.query.*` relational API is forbidden because it relies on a global merged schema object and weakens per-context schema isolation. `sql\`...\`` template literals are restricted strictly to typed column/expression fragments (e.g., JSONB `->>`, `COALESCE`, `SUM`, `count(*)`) referencing typed Drizzle column objects; raw `FROM` / `JOIN` table names in `sql\`...\`` strings are forbidden.
 - **Existing features keep working.** Existing tables move into their context's schema in one pass, converting cross-schema `CASCADE`/`SET NULL` foreign keys to `ON DELETE RESTRICT` and dropping the three outgoing `platform` foreign keys. Every existing feature keeps working in every phase. Each later phase rebuilds its own context and deletes the code it replaces.
 - **7-layer mechanical CI enforcement.**
-  1. Live Postgres integrity introspection (`db:check-integrity`: 52-table map, zero cross-schema `CASCADE`/`SET NULL`, zero outgoing `platform` FKs, acyclic schema FK DAG).
+  1. Live Postgres integrity introspection (`db:check-integrity`: 54-table map, zero cross-schema `CASCADE`/`SET NULL`, zero outgoing `platform` FKs, acyclic schema FK DAG).
   2. `dependency-cruiser` enforcing the acyclic context code DAG and `@findeg/db/schema/<ctx>` scoping.
   3. Static raw-SQL cross-schema scanner.
   4. `drizzle-kit check`, clean fresh-DB apply, and zero-drift check.

@@ -128,7 +128,7 @@ async function resolveActor(realm: ActionRealm): Promise<Result<ActionActor, Pla
 }
 
 /**
- * Wraps a Next.js Server Action with Zod validation, Identity realm/permission checks,
+ * Wraps a Next.js Server Action with Identity realm/permission checks, Zod validation,
  * typed `Result` returns, and `redirect`/`notFound` control-flow passthrough (ADR-0023).
  */
 export function defineAction<
@@ -140,6 +140,11 @@ export function defineAction<
   return async (
     rawInput: z.input<TSchema>,
   ): Promise<Result<TOutput, TError | PlatformErrorCode>> => {
+    const actorResult = await resolveActor(config.realm);
+    if (!actorResult.ok) {
+      return actorResult;
+    }
+
     const parsed = config.input.safeParse(rawInput);
     if (!parsed.success) {
       return err(PLATFORM_ERROR_CODES.VALIDATION_INVALID_INPUT, {
@@ -148,11 +153,6 @@ export function defineAction<
           message: issue.message,
         })),
       });
-    }
-
-    const actorResult = await resolveActor(config.realm);
-    if (!actorResult.ok) {
-      return actorResult;
     }
 
     try {

@@ -127,12 +127,6 @@ export function createOrderStatusChanges({
       return db.transaction(async (tx) => {
         const order = (await tx.select().from(orders).where(eq(orders.id, id)).for('update')).at(0);
         if (!order) throw new OrderNotFoundError(id);
-        await getOrderPaymentStatus(tx, {
-          orderId: order.id,
-          orderStatus: order.status,
-          orderTotalPiasters: moneyFromDecimal(order.totalAmount),
-          legacyPaymentStatus: order.paymentStatus,
-        });
         let progress;
         try {
           progress = changePaymentStatus(order, status);
