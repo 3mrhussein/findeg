@@ -28,12 +28,14 @@ const ROOT_RUNTIME_EXPORTS = [
   'ListUnavailableError',
   'NotAuthorizedError',
   'ORDER_ACCEPTED_KIND',
+  'ORDER_CONFIRMED_KIND',
   'ORDER_STATUS_KIND',
   'ORDER_SUCCESS_MESSAGES',
   'OrderNotFoundError',
   'OrderStatusSchema',
   'OrderStatusUpdateSchema',
   'PaymentStatusSchema',
+  'QUOTE_TOKEN_TTL_MS',
   'SelectionInvalidError',
   'ShippingAddressSchema',
   'UnavailableVariantError',
@@ -55,9 +57,13 @@ const ROOT_RUNTIME_EXPORTS = [
   'listAttributedSalesRows',
   'mintCode',
   'orderAcceptedId',
+  'orderConfirmedId',
   'orderQueries',
   'orderStatusId',
   'readOrderPaymentStatus',
+  'signQuoteToken',
+  'toSignedCheckoutQuote',
+  'verifyQuoteToken',
 ];
 
 describe('root runtime entry', () => {

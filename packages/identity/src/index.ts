@@ -119,3 +119,22 @@ export type {
 
 export { getUserById, getUsersByIds } from './features/user-queries';
 export type { UserRow } from './features/user-queries';
+
+export {
+  SESSION_REALMS,
+  SESSION_TOKEN_BYTES,
+  STAFF_SESSION_TTL_MS,
+  STAFF_SESSION_TTL_SECONDS,
+  createSession,
+  generateSessionToken,
+  hashSessionToken,
+  resolveSession,
+  revokeAllPrincipalSessions,
+  revokeSession,
+} from './features/sessions';
+export type {
+  CreateSessionInput,
+  CreatedSession,
+  ResolveSessionOptions,
+  SessionRealm,
+} from './features/sessions';

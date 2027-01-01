@@ -8,7 +8,7 @@ const repoRoot = resolve(dbDir, '..');
 const require = createRequire(import.meta.url);
 
 /**
- * Architecture v2 nine-schema, 54-table ownership map (Spec #684 / docs/agents/architecture-guardrails.md).
+ * Architecture v2 nine-schema, 56-table ownership map (Spec #684, #699, #702 / docs/agents/architecture-guardrails.md).
  */
 export const EXPECTED_SCHEMA_TABLES = Object.freeze({
   platform: Object.freeze([
@@ -19,6 +19,7 @@ export const EXPECTED_SCHEMA_TABLES = Object.freeze({
     'server_logs',
     'timers',
     'feature_flags',
+    'synthetic_data_marker',
   ]),
   identity: Object.freeze([
     'users',
@@ -33,6 +34,7 @@ export const EXPECTED_SCHEMA_TABLES = Object.freeze({
     'organization_memberships',
     'guest_principals',
     'addresses',
+    'sessions',
   ]),
   catalog: Object.freeze([
     'brands',
@@ -174,7 +176,7 @@ function findSchemaCycles(adjacency) {
 
 /**
  * Introspects Postgres system catalogs and checks:
- * 1. Exact 54-table, 9-schema ownership map (no missing, extra, or misplaced tables).
+ * 1. Exact 56-table, 9-schema ownership map (no missing, extra, or misplaced tables).
  * 2. Every cross-schema FK uses ON DELETE RESTRICT (confdeltype = 'r').
  * 3. Zero outgoing cross-schema FKs from `platform`.
  * 4. Strictly acyclic schema-level FK DAG.
@@ -211,7 +213,7 @@ export async function checkDatabaseIntegrity(sql) {
       } else {
         violations.push({
           kind: 'extra_table',
-          message: `Unexpected table ${qualified} is not in the 54-table ownership map.`,
+          message: `Unexpected table ${qualified} is not in the 56-table ownership map.`,
         });
       }
     }

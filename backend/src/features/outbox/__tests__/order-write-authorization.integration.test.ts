@@ -14,7 +14,11 @@ import { connectToTestDatabase, type TestDatabase } from '../../../../../configs
 
 /** Acceptance with the backend outbox port; tests pass only what they vary. */
 const createCheckoutService = (options: Partial<CheckoutServiceOptions> = {}) =>
-  createOrderCheckoutService({ enqueue, ...options });
+  createOrderCheckoutService({
+    enqueue,
+    quoteSecret: 'test-checkout-quote-secret-at-least-32-chars',
+    ...options,
+  });
 
 const notAuthorized = { code: 'NOT_AUTHORIZED', message: 'Not authorized to change orders' };
 
@@ -76,6 +80,7 @@ describe('Staff authorization for Dashboard order writes', () => {
         source: 'cart',
         lines,
         confirmation: quote.data.confirmation,
+        quoteToken: quote.data.quoteToken,
         paymentMethod: 'cod',
         guestEmail: `authz-${sequence}@example.com`,
         address: {
@@ -154,7 +159,7 @@ describe('Staff authorization for Dashboard order writes', () => {
     const after = await orderFootprint(orderId, orderReference, variantId);
     expect(after).toEqual(before);
     expect(after.order).toEqual({ status: 'pending', paymentStatus: 'unpaid' });
-    expect(after.balance).toEqual({ onHand: 10, reserved: 2 });
+    expect(after.balance).toEqual({ onHand: 10, reserved: 0 });
   });
 
   it('refuses delivering a paid Order for Staff without order-write permission', async () => {
@@ -240,10 +245,13 @@ describe('Staff authorization for Dashboard order writes', () => {
     const { orderId } = await acceptOrder();
     const ordersApi = createOrders({ db: testDb.db });
 
-    await ordersApi.changeStatus(writer, orderId, { status: 'confirmed' });
+    await ordersApi.confirmOrder(writer, orderId);
 
-    expect((await ordersApi.detail(orderId))!.activity).toEqual([
-      expect.objectContaining({ action: 'update_status', adminId: writer.userId }),
-    ]);
+    expect((await ordersApi.detail(orderId))!.activity).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'update_status', adminId: writer.userId }),
+        expect.objectContaining({ action: 'order_accepted', adminId: undefined }),
+      ]),
+    );
   });
 });

@@ -1,4 +1,3 @@
-import { allocateStock } from '../../../inventory';
 import { OrderError } from '../../helpers';
 import type { AcceptedOrder } from '../../types';
 import { confirmQuote } from '../confirmation';
@@ -19,9 +18,9 @@ export function acceptedPaymentMethod(method: string): PaymentMethod {
 }
 
 /**
- * Order Acceptance (CO-4, CO-10, ADR-0005): turns a confirmed Quote into a pending, unpaid
- * Order. It needs an accepted payment method, the same terms the Customer confirmed (or they
- * reconfirm), and stock for every line, allocated all-or-nothing. The Order's snapshot of
+ * Order Acceptance (ADR-0024): turns a confirmed Quote into a pending, unpaid Order. It holds no
+ * stock — Stock Reservation starts when staff confirm the Order. It needs an accepted payment
+ * method and the same terms the Customer confirmed (or they reconfirm). The Order's snapshot of
  * lines, prices and totals is frozen: it never changes afterwards.
  */
 export function acceptOrder(request: OrderAcceptanceRequest): OrderAcceptance {
@@ -30,11 +29,6 @@ export function acceptOrder(request: OrderAcceptanceRequest): OrderAcceptance {
   const contactPhone = egyptianMobile(request.contactPhone);
   const address = shippingAddress(request.shippingAddress);
   const quote = confirmQuote(request.quote, request.confirmation, request.digestTerms);
-  const stock = allocateStock(
-    quote.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
-    request.stock.balances,
-    request.stock.warehouses,
-  );
   const order: AcceptedOrder = deepFreeze({
     reference: request.reference,
     buyer: { ...buyer },
@@ -51,7 +45,7 @@ export function acceptOrder(request: OrderAcceptanceRequest): OrderAcceptance {
     paymentStatus: 'unpaid',
     currency: quote.currency,
   });
-  return { order, stock };
+  return { order };
 }
 
 function deepFreeze<T>(value: T): T {

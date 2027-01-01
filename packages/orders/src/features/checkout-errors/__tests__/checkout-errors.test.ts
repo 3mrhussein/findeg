@@ -33,14 +33,14 @@ describe('checkout errors', () => {
     });
   });
 
-  it('maps insufficient stock to a 409 with its shortfalls', () => {
+  it('maps insufficient stock to a 409 with ORDERS_INSUFFICIENT_STOCK and its shortfalls', () => {
     const error = new InsufficientStockError([
       { variantId: 1, requested: 6, available: 5 },
     ] as never);
     expect(mapDomainError(error)).toMatchObject({
       status: 409,
       error: {
-        code: 'insufficient-stock',
+        code: 'ORDERS_INSUFFICIENT_STOCK',
         shortfalls: [{ variantId: 1, requested: 6, available: 5 }],
       },
     });

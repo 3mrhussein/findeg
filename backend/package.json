@@ -16,6 +16,9 @@
     "./lib/sanitize-html": "./src/lib/sanitize-html.ts"
   },
   "scripts": {
+    "dev": "tsx watch src/worker/index.ts",
+    "worker:dev": "tsx watch src/worker/index.ts",
+    "worker:start": "tsx src/worker/index.ts",
     "type-check": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest --run",

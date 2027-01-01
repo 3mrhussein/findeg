@@ -55,9 +55,11 @@ import {
   markFailed as markTimerFailed,
   schedule as scheduleTimer,
 } from './features/timers';
+import { assertSyntheticDataMarker } from './features/synthetic-guard';
 
 export { PLATFORM_ERROR_CODES } from './constants';
 export { withTransaction } from './helpers';
+export { assertSyntheticDataMarker };
 
 export const outbox = {
   OUTBOX_LEASE_SECONDS,

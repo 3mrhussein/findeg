@@ -4,29 +4,38 @@ import { OutboxService } from './OutboxService';
 import {
   GUEST_ACCESS_KIND,
   ORDER_ACCEPTED_KIND,
+  ORDER_CONFIRMED_KIND,
   ORDER_STATUS_KIND,
   PARTNER_INVITATION_KIND,
   type OutboxHandlers,
 } from '../domain/types';
-import { ResendEmailProvider, type EmailProvider } from '../infrastructure/EmailProvider';
+import {
+  createDefaultEmailProvider,
+  type EmailProvider,
+  type StructuredLogWriter,
+} from '../infrastructure/EmailProvider';
 import { createGuestAccessHandler } from '../infrastructure/guest-access-handler';
 import { createPartnerInvitationHandler } from '../infrastructure/partner-invitation-handler';
 import { createOrderStatusHandler } from '../infrastructure/order-status-handler';
 import { createOrderAcceptedHandler } from '../infrastructure/order-accepted-handler';
+import { createOrderConfirmedHandler } from '../infrastructure/order-confirmed-handler';
 
 export interface OutboxOptions {
-  /** Defaults to Resend; tests pass a fake. */
+  /** Defaults to logging adapter in staging/`MAIL_ADAPTER=log`, Resend otherwise. */
   emailProvider?: EmailProvider;
+  /** Structured log writer for `order.confirmed` and the logging mail adapter. */
+  writeLog?: StructuredLogWriter;
   /** Partner Invitation source; defaults to the shared database. Tests inject their own. */
   invitations?: IInvitationService;
   /** Extra or overriding handlers, keyed by row kind. */
   handlers?: OutboxHandlers;
 }
 
-export function createOutbox(options: OutboxOptions = {}): OutboxService {
-  const emailProvider = options.emailProvider ?? new ResendEmailProvider();
-  return new OutboxService({
+export function createOutboxHandlers(options: OutboxOptions = {}): OutboxHandlers {
+  const emailProvider = options.emailProvider ?? createDefaultEmailProvider(options.writeLog);
+  return {
     [ORDER_ACCEPTED_KIND]: createOrderAcceptedHandler(emailProvider),
+    [ORDER_CONFIRMED_KIND]: createOrderConfirmedHandler(options.writeLog),
     [ORDER_STATUS_KIND]: createOrderStatusHandler(emailProvider),
     [GUEST_ACCESS_KIND]: createGuestAccessHandler(emailProvider),
     [PARTNER_INVITATION_KIND]: createPartnerInvitationHandler(
@@ -34,17 +43,11 @@ export function createOutbox(options: OutboxOptions = {}): OutboxService {
       () => options.invitations ?? createPartnerMembershipServices().invitations,
     ),
     ...options.handlers,
-  });
+  };
 }
 
-/** Drains due rows with the default (Resend) provider. */
-export function drainOutbox(options?: { limit?: number }) {
-  return createOutbox().drain(options);
-}
-
-/** Drain, purge and report: the once-a-minute sweeper body. */
-export function sweepOutbox(options?: { limit?: number }) {
-  return createOutbox().sweep(options);
+export function createOutbox(options: OutboxOptions = {}): OutboxService {
+  return new OutboxService(createOutboxHandlers(options));
 }
 
 /** Exhausted rows (delivery gave up), newest first, for the Dashboard. */

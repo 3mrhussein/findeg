@@ -23,7 +23,15 @@ describe('transitionOrderStatus on real Postgres', () => {
     id: number,
     update: Parameters<ReturnType<typeof createOrders>['changeStatus']>[2],
   ) => createOrders({ db: testDb.db }).changeStatus(writer, id, update);
-  const checkout = createOrderCheckoutService({ enqueue });
+  const confirmOrder = async (id: number, actor: OrderStaffActor = writer) => {
+    const result = await createOrders({ db: testDb.db }).confirmOrder(actor, id);
+    if (!result.ok) throw new Error(`Confirm failed: ${result.error.code}`);
+    return result.data;
+  };
+  const checkout = createOrderCheckoutService({
+    enqueue,
+    quoteSecret: 'test-checkout-quote-secret-at-least-32-chars',
+  });
 
   beforeAll(async () => {
     testDb = connectToTestDatabase();
@@ -79,6 +87,7 @@ describe('transitionOrderStatus on real Postgres', () => {
         source: 'cart',
         lines,
         confirmation: quote.data.confirmation,
+        quoteToken: quote.data.quoteToken,
         paymentMethod: 'cod',
         guestEmail: `transition-${sequence}@example.com`,
         address: {
@@ -129,7 +138,7 @@ describe('transitionOrderStatus on real Postgres', () => {
   it('delivering consumes the reservation exactly once', async () => {
     const { orderId, variantId } = await acceptOrder(2);
 
-    await transitionOrderStatus(orderId, { status: 'confirmed' });
+    await confirmOrder(orderId);
     await transitionOrderStatus(orderId, { status: 'processing' });
     await transitionOrderStatus(orderId, { status: 'shipped' });
     expect(await transitionOrderStatus(orderId, { status: 'delivered' })).toMatchObject({
@@ -161,37 +170,41 @@ describe('transitionOrderStatus on real Postgres', () => {
     ]);
   });
 
-  it('cancelling before delivery releases the reservation exactly once', async () => {
-    const { orderId, variantId } = await acceptOrder(3);
+  it('cancelling a pending order has zero stock effect and cancelling after confirmation releases once', async () => {
+    const pending = await acceptOrder(3);
 
-    expect(await transitionOrderStatus(orderId, { status: 'cancelled' })).toMatchObject({
+    expect(await transitionOrderStatus(pending.orderId, { status: 'cancelled' })).toMatchObject({
       changed: true,
       previousStatus: 'pending',
       status: 'cancelled',
     });
-    expect(await transitionOrderStatus(orderId, { status: 'cancelled' })).toMatchObject({
+    expect(await transitionOrderStatus(pending.orderId, { status: 'cancelled' })).toMatchObject({
       changed: false,
     });
+    expect(await stockEffect(pending.orderId, pending.variantId)).toMatchObject({
+      balance: { onHand: 10, reserved: 0 },
+      movementTypes: [],
+    });
 
-    const [balance] = await testDb.db
-      .select()
-      .from(inventoryBalances)
-      .where(eq(inventoryBalances.variantId, variantId));
-    const movements = await testDb.db
-      .select({ movementType: stockMovements.movementType })
-      .from(stockMovements)
-      .where(eq(stockMovements.referenceId, String(orderId)));
-
-    expect(balance).toMatchObject({ onHand: 10, reserved: 0 });
-    expect(movements.map((movement) => movement.movementType).sort()).toEqual([
-      'release',
-      'reserve',
-    ]);
+    const confirmed = await acceptOrder(3);
+    await confirmOrder(confirmed.orderId);
+    expect(await transitionOrderStatus(confirmed.orderId, { status: 'cancelled' })).toMatchObject({
+      changed: true,
+      previousStatus: 'confirmed',
+      status: 'cancelled',
+    });
+    expect(await transitionOrderStatus(confirmed.orderId, { status: 'cancelled' })).toMatchObject({
+      changed: false,
+    });
+    expect(await stockEffect(confirmed.orderId, confirmed.variantId)).toMatchObject({
+      balance: { onHand: 10, reserved: 0 },
+      movementTypes: ['release', 'reserve'],
+    });
   });
 
   it('is idempotent per order and transition, even when repeated concurrently', async () => {
     const { orderId, variantId } = await acceptOrder(2);
-    await transitionOrderStatus(orderId, { status: 'confirmed' });
+    await confirmOrder(orderId);
     await transitionOrderStatus(orderId, { status: 'processing' });
     await transitionOrderStatus(orderId, { status: 'shipped' });
 
@@ -228,7 +241,10 @@ describe('transitionOrderStatus on real Postgres', () => {
     ['shipped', ['confirmed', 'processing', 'shipped']],
   ] as const)('refuses to refund a %s Order before delivery', async (from, path) => {
     const { orderId } = await acceptOrder();
-    for (const step of path) await transitionOrderStatus(orderId, { status: step });
+    for (const step of path) {
+      if (step === 'confirmed') await confirmOrder(orderId);
+      else await transitionOrderStatus(orderId, { status: step });
+    }
 
     const refund = transitionOrderStatus(orderId, { status: 'refunded' });
     await expect(refund).rejects.toBeInstanceOf(InvalidOrderStatusTransitionError);
@@ -245,7 +261,8 @@ describe('transitionOrderStatus on real Postgres', () => {
 
   it('refuses shipped cancellation until Staff assert the parcel is back', async () => {
     const { orderId, variantId } = await acceptOrder();
-    for (const status of ['confirmed', 'processing', 'shipped'] as const)
+    await confirmOrder(orderId);
+    for (const status of ['processing', 'shipped'] as const)
       await transitionOrderStatus(orderId, { status });
     const api = createOrders({ db: testDb.db });
     const before = await api.detail(orderId);
@@ -259,7 +276,7 @@ describe('transitionOrderStatus on real Postgres', () => {
 
   it('cancelling a shipped Order releases the reservation exactly once', async () => {
     const { orderId, variantId } = await acceptOrder(2);
-    await transitionOrderStatus(orderId, { status: 'confirmed' });
+    await confirmOrder(orderId);
     await transitionOrderStatus(orderId, { status: 'processing' });
     await transitionOrderStatus(orderId, { status: 'shipped' });
 
@@ -284,7 +301,8 @@ describe('transitionOrderStatus on real Postgres', () => {
 
   it('refunding a delivered Order has no automatic stock effect', async () => {
     const { orderId, variantId } = await acceptOrder(2);
-    for (const step of ['confirmed', 'processing', 'shipped', 'delivered'] as const) {
+    await confirmOrder(orderId);
+    for (const step of ['processing', 'shipped', 'delivered'] as const) {
       await transitionOrderStatus(orderId, { status: step });
     }
 
@@ -301,7 +319,7 @@ describe('transitionOrderStatus on real Postgres', () => {
     expect(movementTypes).toEqual(['consume', 'reserve']);
   });
 
-  it('routes Admin status updates through the transition and retains the audit log', async () => {
+  it('routes Admin confirmation through confirmOrder and retains the audit log', async () => {
     const { orderId } = await acceptOrder();
     const ordersApi = createOrders({ db: testDb.db });
     const [admin] = await testDb.db
@@ -314,25 +332,20 @@ describe('transitionOrderStatus on real Postgres', () => {
       activeRoleIds: ['system_admin'],
     };
 
-    await ordersApi.changeStatus(systemAdministrator, orderId, {
-      status: 'confirmed',
-      adminNotes: 'Confirmed in the Dashboard',
-    });
+    await confirmOrder(orderId, systemAdministrator);
 
     const order = await ordersApi.get(orderId);
     const auditEntries = (await ordersApi.detail(orderId))!.activity;
-    expect(order).toMatchObject({
-      status: 'confirmed',
-      adminNotes: 'Confirmed in the Dashboard',
-    });
+    expect(order).toMatchObject({ status: 'confirmed' });
     expect(auditEntries).toEqual([
       expect.objectContaining({
         action: 'update_status',
-        oldValues: expect.objectContaining({ status: 'pending', adminNotes: null }),
-        newValues: expect.objectContaining({
-          status: 'confirmed',
-          adminNotes: 'Confirmed in the Dashboard',
-        }),
+        oldValues: expect.objectContaining({ status: 'pending' }),
+        newValues: expect.objectContaining({ status: 'confirmed' }),
+      }),
+      expect.objectContaining({
+        action: 'order_accepted',
+        adminId: undefined,
       }),
     ]);
   });
@@ -349,7 +362,8 @@ describe('transitionOrderStatus on real Postgres', () => {
   it('audit failure rolls back consumed stock, metadata, and the notification', async () => {
     const { orderId, variantId, orderReference } = await acceptOrder();
     const api = createOrders({ db: testDb.db });
-    for (const status of ['confirmed', 'processing', 'shipped'] as const) {
+    await confirmOrder(orderId);
+    for (const status of ['processing', 'shipped'] as const) {
       await api.changeStatus(writer, orderId, { status });
     }
     const before = await api.detail(orderId);
@@ -429,7 +443,10 @@ describe('transitionOrderStatus on real Postgres', () => {
       'sends exactly one %s email even when the transition is repeated',
       async (status, path) => {
         const { orderId, orderReference } = await acceptOrder();
-        for (const step of path) await transitionOrderStatus(orderId, { status: step });
+        for (const step of path) {
+          if (step === 'confirmed') await confirmOrder(orderId);
+          else await transitionOrderStatus(orderId, { status: step });
+        }
         await transitionOrderStatus(orderId, { status });
         await Promise.all([
           transitionOrderStatus(orderId, { status }),
@@ -451,7 +468,7 @@ describe('transitionOrderStatus on real Postgres', () => {
 
     it('does not email for statuses that are not customer-facing', async () => {
       const { orderId, orderReference } = await acceptOrder();
-      await transitionOrderStatus(orderId, { status: 'confirmed' });
+      await confirmOrder(orderId);
       await transitionOrderStatus(orderId, { status: 'processing' });
       expect(await statusRowsFor(orderReference)).toHaveLength(0);
     });

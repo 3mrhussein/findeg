@@ -137,19 +137,11 @@ describe('Customer storefront journeys', () => {
     cy.get('#city').parent().should('contain.text', 'Please enter your city.');
   });
 
-  it('accepts a real guest COD order after obtaining a Quote', () => {
-    cy.intercept('POST', '/api/v1/checkout/validate').as('quote');
-    cy.intercept('POST', '/api/v1/checkout/order').as('accept');
+  it('accepts a real guest COD order via Server Actions after obtaining a Quote', () => {
     visitCheckoutWithItem();
     fillCheckoutRequiredFields();
     cy.get('button[type="submit"]').click();
-    cy.wait('@quote').its('response.statusCode').should('eq', 200);
-    cy.wait('@accept').then(({ request, response }) => {
-      expect(request.headers['idempotency-key']).to.be.a('string').and.to.have.length.greaterThan(0);
-      expect(request.body.confirmation).to.be.a('string').and.to.have.length.greaterThan(0);
-      expect(request.body.lines[0].variantId).to.be.a('number');
-      expect(response?.statusCode).to.eq(201);
-    });
+    cy.contains('h2', /Order Received|تم استلام الطلب/, { timeout: 30000 }).should('be.visible');
     cy.contains(/FE-[A-Z0-9]+/, { timeout: 30000 }).should('be.visible');
   });
 
@@ -274,29 +266,36 @@ describe('Customer storefront journeys', () => {
   });
 
   it("lists a signed-in Customer's order and keeps it private from other Customers", () => {
-    cy.intercept('POST', '/api/v1/checkout/order').as('accept');
     registerUserThroughUi(buildE2EUser());
     visitCheckoutWithItem();
     fillCheckoutRequiredFields();
     cy.get('button[type="submit"]').click();
-    cy.wait('@accept')
-      .its('response.body.data.order.id')
-      .then((orderId) => {
+    cy.contains('h2', /Order Received|تم استلام الطلب/, { timeout: 30000 }).should('be.visible');
+    cy.contains(/FE-[A-Z0-9]+/, { timeout: 30000 })
+      .invoke('text')
+      .then((text) => {
+        const match = text.match(/FE-[A-Z0-9]+/);
+        expect(Boolean(match)).to.equal(true);
+        const reference = match![0];
         cy.visit('/en/my-account/orders');
-        cy.get(`a[href="/en/my-account/orders/${orderId}"]`)
-          .should('contain.text', `#${orderId}`)
-          .click();
-        cy.get('[data-testid="my-account-order-detail-heading"]').should(
-          'contain.text',
-          `#${orderId}`,
-        );
+        cy.contains('a', reference)
+          .should('have.attr', 'href')
+          .then((href) => {
+            expect(href).to.match(/^\/en\/my-account\/orders\/\d+$/);
+            const orderId = href!.split('/').pop()!;
+            cy.visit(href!);
+            cy.get('[data-testid="my-account-order-detail-heading"]').should(
+              'contain.text',
+              `#${orderId}`,
+            );
 
-        cy.clearCookies();
-        registerUserThroughUi(buildE2EUser());
-        // The account layout streams, so the not-found page arrives with a 200 status.
-        cy.visit(`/en/my-account/orders/${orderId}`, { failOnStatusCode: false });
-        cy.contains('h1', 'Page not found').should('be.visible');
-        cy.get('[data-testid="my-account-order-detail-heading"]').should('not.exist');
+            cy.clearCookies();
+            registerUserThroughUi(buildE2EUser());
+            // The account layout streams, so the not-found page arrives with a 200 status.
+            cy.visit(`/en/my-account/orders/${orderId}`, { failOnStatusCode: false });
+            cy.contains('h1', 'Page not found').should('be.visible');
+            cy.get('[data-testid="my-account-order-detail-heading"]').should('not.exist');
+          });
       });
   });
 

@@ -14,9 +14,11 @@ import {
 import type { CheckoutServiceOptions } from '@findeg/orders/types';
 import { enqueue } from '../index';
 
+const TEST_QUOTE_SECRET = 'test-checkout-quote-secret-at-least-32-chars';
+
 /** Acceptance with the backend outbox port; tests pass only what they vary. */
 const createCheckoutService = (options: Partial<CheckoutServiceOptions> = {}) =>
-  createOrderCheckoutService({ enqueue, ...options });
+  createOrderCheckoutService({ enqueue, quoteSecret: TEST_QUOTE_SECRET, ...options });
 import { ORDER_REFERENCE_PATTERN } from '@findeg/domain';
 import { checkoutIdempotencyQueries, orderQueries } from '@findeg/orders';
 import { connectToTestDatabase, type TestDatabase } from '../../../../../configs/vitest/postgres';
@@ -363,6 +365,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
         source: 'cart' as const,
         lines,
         confirmation: quote.data.confirmation,
+        quoteToken: quote.data.quoteToken,
         paymentMethod: 'cod' as const,
         address: { ...validAddress, phone },
         guestEmail: 'phone@example.com',
@@ -375,7 +378,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
         .select()
         .from(inventoryBalances)
         .where(eq(inventoryBalances.variantId, item.variantId));
-      expect(balance.reserved).toBe(1);
+      expect(balance.reserved).toBe(0);
     });
 
     it.each([
@@ -437,6 +440,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 2 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'guest@example.com',
@@ -479,22 +483,20 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(itemRows[0].productSkuSnapshot).toMatch(/^VAR-SKU-/);
       expect(itemRows[0].variantSkuSnapshot).toMatch(/^VAR-SKU-/);
 
-      // Verify stock reservation in database
+      // Verify zero stock reservation rows written at acceptance (ADR-0024)
       const reservations = await testDb.db
         .select()
         .from(stockReservations)
         .where(eq(stockReservations.orderId, orderData.id));
-      expect(reservations).toHaveLength(1);
-      expect(reservations[0].quantity).toBe(2);
-      expect(reservations[0].variantId).toBe(item.variantId);
+      expect(reservations).toHaveLength(0);
 
-      // Verify inventory balance: reserved incremented
+      // Verify inventory balance: reserved stays 0 until staff confirmation
       const [bal] = await testDb.db
         .select()
         .from(inventoryBalances)
         .where(eq(inventoryBalances.variantId, item.variantId));
       expect(bal.onHand).toBe(10);
-      expect(bal.reserved).toBe(2);
+      expect(bal.reserved).toBe(0);
     });
 
     it('supports signed-in customers with userId', async () => {
@@ -520,6 +522,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'should-be-ignored@example.com',
@@ -551,6 +554,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
         },
@@ -575,6 +579,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
         source: 'cart',
         lines: [{ variantId: item.variantId, quantity: 1 }],
         confirmation: quote.data.confirmation,
+        quoteToken: quote.data.quoteToken,
         paymentMethod: 'cod',
         address: validAddress,
         guestEmail: 'guest@example.com',
@@ -598,6 +603,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
         source: 'cart',
         lines: [{ variantId: item.variantId, quantity: 1 }],
         confirmation: quote.data.confirmation,
+        quoteToken: quote.data.quoteToken,
         paymentMethod: 'cod',
         address: validAddress,
         guestEmail: 'guest@example.com',
@@ -630,6 +636,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'guest@example.com',
@@ -646,7 +653,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(acceptResult.error.quote?.total).toBe('125.00'); // 75 + 50
     });
 
-    it('returns 409 insufficient-stock and rolls back whole transaction when stock runs out', async () => {
+    it('returns 409 ORDERS_INSUFFICIENT_STOCK and rolls back whole transaction when stock is short', async () => {
       const item = await createVariantWithStock({ price: '30.00', onHand: 1 });
 
       const quote = await checkoutService.validate({
@@ -660,6 +667,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 2 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'stockout-guest@example.com',
@@ -670,7 +678,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(acceptResult.success).toBe(false);
       if (acceptResult.success) return;
       expect(acceptResult.status).toBe(409);
-      expect(acceptResult.error.code).toBe('insufficient-stock');
+      expect(acceptResult.error.code).toBe('ORDERS_INSUFFICIENT_STOCK');
       expect(acceptResult.error.shortfalls).toEqual([
         { variantId: item.variantId, requested: 2, available: 1 },
       ]);
@@ -702,6 +710,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'card' as unknown as 'cod',
           address: validAddress,
           guestEmail: 'guest@example.com',
@@ -734,6 +743,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'guest@example.com',
@@ -760,6 +770,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'freeze-test@example.com',
@@ -866,6 +877,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
         },
@@ -919,6 +931,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'ref-test@example.com',
@@ -962,6 +975,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 2 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'replay@example.com',
@@ -990,6 +1004,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 2 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'replay@example.com',
@@ -1038,6 +1053,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
             { variantId: itemB.variantId, quantity: 2 },
           ],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'permute@example.com',
@@ -1056,6 +1072,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
             { variantId: itemA.variantId, quantity: 1 },
           ],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'permute@example.com',
@@ -1088,6 +1105,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: itemA.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'conflict@example.com',
@@ -1102,6 +1120,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: itemB.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'conflict@example.com',
@@ -1111,7 +1130,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(variantConflict.success).toBe(false);
       if (!variantConflict.success) {
         expect(variantConflict.status).toBe(409);
-        expect(variantConflict.error.code).toBe('idempotency-conflict');
+        expect(variantConflict.error.code).toBe('ORDERS_IDEMPOTENCY_CONFLICT');
       }
 
       // 2. Conflict on different line quantity
@@ -1120,6 +1139,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: itemA.variantId, quantity: 2 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'conflict@example.com',
@@ -1129,7 +1149,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(quantityConflict.success).toBe(false);
       if (!quantityConflict.success) {
         expect(quantityConflict.status).toBe(409);
-        expect(quantityConflict.error.code).toBe('idempotency-conflict');
+        expect(quantityConflict.error.code).toBe('ORDERS_IDEMPOTENCY_CONFLICT');
       }
 
       // 2. Conflict on different address
@@ -1138,6 +1158,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: itemA.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: { ...validAddress, street: 'Different Street 99' },
           guestEmail: 'conflict@example.com',
@@ -1147,7 +1168,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(addressConflict.success).toBe(false);
       if (!addressConflict.success) {
         expect(addressConflict.status).toBe(409);
-        expect(addressConflict.error.code).toBe('idempotency-conflict');
+        expect(addressConflict.error.code).toBe('ORDERS_IDEMPOTENCY_CONFLICT');
       }
 
       // 3. Conflict on different confirmation
@@ -1165,7 +1186,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(confirmationConflict.success).toBe(false);
       if (!confirmationConflict.success) {
         expect(confirmationConflict.status).toBe(409);
-        expect(confirmationConflict.error.code).toBe('idempotency-conflict');
+        expect(confirmationConflict.error.code).toBe('ORDERS_IDEMPOTENCY_CONFLICT');
       }
 
       // 3b. Conflict on different guest email (must never replay another customer's receipt)
@@ -1174,6 +1195,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: itemA.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'someone-else@example.com',
@@ -1183,7 +1205,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(guestEmailConflict.success).toBe(false);
       if (!guestEmailConflict.success) {
         expect(guestEmailConflict.status).toBe(409);
-        expect(guestEmailConflict.error.code).toBe('idempotency-conflict');
+        expect(guestEmailConflict.error.code).toBe('ORDERS_IDEMPOTENCY_CONFLICT');
       }
 
       // 4. Conflict on different delivery method
@@ -1192,6 +1214,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: itemA.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           deliveryMethod: 'express',
           address: validAddress,
@@ -1202,7 +1225,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(deliveryMethodConflict.success).toBe(false);
       if (!deliveryMethodConflict.success) {
         expect(deliveryMethodConflict.status).toBe(409);
-        expect(deliveryMethodConflict.error.code).toBe('idempotency-conflict');
+        expect(deliveryMethodConflict.error.code).toBe('ORDERS_IDEMPOTENCY_CONFLICT');
       }
     });
 
@@ -1223,6 +1246,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 2 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'rollback-test@example.com',
@@ -1232,7 +1256,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(failedAttempt.success).toBe(false);
       if (failedAttempt.success) return;
       expect(failedAttempt.status).toBe(409);
-      expect(failedAttempt.error.code).toBe('insufficient-stock');
+      expect(failedAttempt.error.code).toBe('ORDERS_INSUFFICIENT_STOCK');
 
       // Verify no row persisted in orders.checkout_idempotency
       const rows = await testDb.db
@@ -1253,6 +1277,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 2 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'rollback-test@example.com',
@@ -1297,6 +1322,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 1 }],
           confirmation: initialQuote.data.confirmation,
+          quoteToken: initialQuote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'reconf-guest@example.com',
@@ -1322,6 +1348,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 1 }],
           confirmation: freshQuote.confirmation,
+          quoteToken: 'quoteToken' in freshQuote ? freshQuote.quoteToken : undefined,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'reconf-guest@example.com',
@@ -1349,6 +1376,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
         source: 'cart' as const,
         lines: [{ variantId: item.variantId, quantity: 1 }],
         confirmation: quote.data.confirmation,
+        quoteToken: quote.data.quoteToken,
         paymentMethod: 'cod' as const,
         address: validAddress,
         guestEmail: 'concurrent@example.com',
@@ -1379,20 +1407,19 @@ describe('Checkout feature integration tests on real Postgres', () => {
         .where(eq(orders.guestEmail, 'concurrent@example.com'));
       expect(createdOrders).toHaveLength(1);
 
-      // Exactly ONE stock reservation exists
+      // Zero stock reservations exist at acceptance (ADR-0024)
       const reservations = await testDb.db
         .select()
         .from(stockReservations)
         .where(eq(stockReservations.orderId, result1.data.order.id));
-      expect(reservations).toHaveLength(1);
-      expect(reservations[0].quantity).toBe(1);
+      expect(reservations).toHaveLength(0);
 
-      // Stock was only reserved once
+      // Stock is not reserved until staff confirmation
       const [balance] = await testDb.db
         .select()
         .from(inventoryBalances)
         .where(eq(inventoryBalances.variantId, item.variantId));
-      expect(balance.reserved).toBe(1);
+      expect(balance.reserved).toBe(0);
 
       // Exactly ONE row in checkout_idempotency
       const rows = await testDb.db
@@ -1417,6 +1444,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
         source: 'cart' as const,
         lines: [{ variantId: item.variantId, quantity: 1 }],
         confirmation: quote.data.confirmation,
+        quoteToken: quote.data.quoteToken,
         paymentMethod: 'cod' as const,
         address: validAddress,
         guestEmail: 'holder-rollback@example.com',
@@ -1495,6 +1523,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines,
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail,
@@ -1505,7 +1534,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       expect(result.success).toBe(false);
       if (result.success) return;
       expect(result.status).toBe(409);
-      expect(result.error.code).toBe('idempotency-in-progress');
+      expect(result.error.code).toBe('ORDERS_CHECKOUT_IN_PROGRESS');
 
       const createdOrders = await testDb.db
         .select()
@@ -1558,6 +1587,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
         source: 'cart' as const,
         lines: [{ variantId: item.variantId, quantity: 1 }],
         confirmation: quote.data.confirmation,
+        quoteToken: quote.data.quoteToken,
         paymentMethod: 'cod' as const,
         address: validAddress,
         guestEmail: 'expired-key@example.com',
@@ -1586,6 +1616,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
         {
           ...orderPayload,
           confirmation: secondQuote.data.confirmation,
+          quoteToken: secondQuote.data.quoteToken,
         },
         { idempotencyKey, guestId },
       );
@@ -1621,6 +1652,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'oversized@example.com',
@@ -1648,6 +1680,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: item.variantId, quantity: 1 }],
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'oversized@example.com',
@@ -1711,6 +1744,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           {
             ...input,
             confirmation: quote.data.confirmation,
+            quoteToken: quote.data.quoteToken,
             paymentMethod: 'cod',
             address: validAddress,
             guestEmail: `${status}-partner@example.com`,
@@ -1824,6 +1858,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
         {
           ...input,
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'list-customer@example.com',
@@ -1876,6 +1911,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: cartVariant.variantId, quantity: 1 }],
           confirmation: cartQuote.data.confirmation,
+          quoteToken: cartQuote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'list-customer@example.com',
@@ -1903,6 +1939,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           {
             ...input,
             confirmation: quote.data.confirmation,
+            quoteToken: quote.data.quoteToken,
             paymentMethod: 'cod',
             address: validAddress,
             guestEmail: 'list-customer@example.com',
@@ -1968,11 +2005,13 @@ describe('Checkout feature integration tests on real Postgres', () => {
       input: Awaited<ReturnType<typeof quoteList>>['input'],
       confirmation: string,
       key: string,
+      quoteToken?: string,
     ) {
       return offerService.accept(
         {
           ...input,
           confirmation,
+          quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'offer-customer@example.com',
@@ -2086,7 +2125,12 @@ describe('Checkout feature integration tests on real Postgres', () => {
 
       const changed = await quoteList(source, lines);
       await setOffer(source.list.id, 2000);
-      const afterChange = await accept(changed.input, changed.quote.confirmation, 'offer-changed');
+      const afterChange = await accept(
+        changed.input,
+        changed.quote.confirmation,
+        'offer-changed',
+        changed.quote.quoteToken,
+      );
       expect(afterChange).toMatchObject({
         success: false,
         status: 409,
@@ -2101,26 +2145,51 @@ describe('Checkout feature integration tests on real Postgres', () => {
       const noOffer = await quoteList(source, lines);
       await setOffer(source.list.id, 1000);
       expect(
-        await accept(noOffer.input, noOffer.quote.confirmation, 'offer-created'),
+        await accept(
+          noOffer.input,
+          noOffer.quote.confirmation,
+          'offer-created',
+          noOffer.quote.quoteToken,
+        ),
       ).toMatchObject({
         success: false,
         error: { code: 'reconfirmation-required' },
       });
 
-      // Ends between Quote and accept
+      // Ends between Quote and accept (within the 15-minute quote token lifetime)
+      const soonEnd = new Date(clockNow.getTime() + 60_000);
+      await setOffer(source.list.id, 1000, { endsAt: soonEnd });
       const active = await quoteList(source, lines);
-      clockNow = offerEnd;
-      expect(await accept(active.input, active.quote.confirmation, 'offer-ended')).toMatchObject({
-        success: false,
-        error: { code: 'reconfirmation-required' },
-      });
-      clockNow = new Date('2026-10-15T12:00:00.000Z');
+      try {
+        clockNow = soonEnd;
+        expect(
+          await accept(
+            active.input,
+            active.quote.confirmation,
+            'offer-ended',
+            active.quote.quoteToken,
+          ),
+        ).toMatchObject({
+          success: false,
+          error: { code: 'reconfirmation-required' },
+        });
+      } finally {
+        clockNow = new Date('2026-10-15T12:00:00.000Z');
+      }
+      await setOffer(source.list.id, 1000);
 
       // Unchanged terms still accept
       const stable = await quoteList(source, lines);
-      expect((await accept(stable.input, stable.quote.confirmation, 'offer-stable')).success).toBe(
-        true,
-      );
+      expect(
+        (
+          await accept(
+            stable.input,
+            stable.quote.confirmation,
+            'offer-stable',
+            stable.quote.quoteToken,
+          )
+        ).success,
+      ).toBe(true);
     });
 
     it('freezes the discount snapshot on the Order and its lines', async () => {
@@ -2136,7 +2205,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
         { itemIndex: 1, variantId: w.variantId, quantity: 2 },
       ]);
 
-      const accepted = await accept(input, quote.confirmation, 'offer-snapshot');
+      const accepted = await accept(input, quote.confirmation, 'offer-snapshot', quote.quoteToken);
       expect(accepted.success).toBe(true);
       if (!accepted.success) return;
 
@@ -2183,7 +2252,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
       const { input, quote } = await quoteList(source, [
         { itemIndex: 0, variantId: v.variantId, quantity: 1 },
       ]);
-      const accepted = await accept(input, quote.confirmation, 'no-offer-list');
+      const accepted = await accept(input, quote.confirmation, 'no-offer-list', quote.quoteToken);
       expect(accepted.success).toBe(true);
       if (!accepted.success) return;
       const [order] = await testDb.db
@@ -2202,6 +2271,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines: [{ variantId: v.variantId, quantity: 2 }],
           confirmation: cartQuote.data.confirmation,
+          quoteToken: cartQuote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'offer-customer@example.com',
@@ -2260,6 +2330,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
           source: 'cart',
           lines,
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'piasters@example.com',
@@ -2337,6 +2408,7 @@ describe('Checkout feature integration tests on real Postgres', () => {
         {
           ...input,
           confirmation: quote.data.confirmation,
+          quoteToken: quote.data.quoteToken,
           paymentMethod: 'cod',
           address: validAddress,
           guestEmail: 'piasters-list@example.com',

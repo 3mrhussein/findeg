@@ -39,25 +39,47 @@ describe('Order status changes', () => {
     vi.mocked(releaseOrderStock).mockClear();
   });
 
-  it('moves a pending Order to confirmed and records the audit entry', async () => {
+  it('refuses target confirmed inside changeStatus and writes nothing', async () => {
+    const fake = fakeDatabase([storedOrder({ status: 'pending' })]);
+    await expect(
+      createOrders({ db: fake.db as never, now: () => now }).changeStatus(writer, 9, {
+        status: 'confirmed',
+      }),
+    ).rejects.toMatchObject({
+      name: 'InvalidOrderStatusTransitionError',
+      from: 'pending',
+      to: 'confirmed',
+      allowedTargets: ['cancelled'],
+    });
+    expect(fake.callsTo('update')).toHaveLength(0);
+    expect(audit.record).not.toHaveBeenCalled();
+    expect(outbox.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('refuses confirmed -> confirmed inside changeStatus', async () => {
+    const fake = fakeDatabase([storedOrder({ status: 'confirmed' })]);
+    await expect(
+      createOrders({ db: fake.db as never, now: () => now }).changeStatus(writer, 9, {
+        status: 'confirmed',
+      }),
+    ).rejects.toMatchObject({
+      name: 'InvalidOrderStatusTransitionError',
+      from: 'confirmed',
+      to: 'confirmed',
+    });
+    expect(fake.callsTo('update')).toHaveLength(0);
+  });
+
+  it('cancelling a pending Order performs zero stock calls', async () => {
     const fake = fakeDatabase([storedOrder({ status: 'pending' })]);
     const result = await createOrders({ db: fake.db as never, now: () => now }).changeStatus(
       writer,
       9,
-      { status: 'confirmed' },
+      { status: 'cancelled' },
     );
-    expect(result).toEqual({ changed: true, previousStatus: 'pending', status: 'confirmed' });
-    expect(fake.callsTo('set')[0].args[0]).toMatchObject({ status: 'confirmed', updatedAt: now });
-    expect(audit.record).toHaveBeenCalledWith(fake.db, {
-      adminUserId: 1,
-      entityType: 'order',
-      entityId: '9',
-      action: 'update_status',
-      oldValues: { status: 'pending' },
-      newValues: { status: 'confirmed' },
-      createdAt: now,
-    });
-    expect(outbox.enqueue).not.toHaveBeenCalled();
+    expect(result).toEqual({ changed: true, previousStatus: 'pending', status: 'cancelled' });
+    expect(releaseOrderStock).not.toHaveBeenCalled();
+    expect(consumeOrderStock).not.toHaveBeenCalled();
   });
 
   it('enqueues the customer notification for a notified status', async () => {
@@ -90,12 +112,12 @@ describe('Order status changes', () => {
     );
   });
 
-  it('reports an unchanged status without writing', async () => {
-    const fake = fakeDatabase([storedOrder({ status: 'confirmed' })]);
+  it('reports an unchanged non-confirmed status without writing', async () => {
+    const fake = fakeDatabase([storedOrder({ status: 'processing' })]);
     const result = await createOrders({ db: fake.db as never }).changeStatus(writer, 9, {
-      status: 'confirmed',
+      status: 'processing',
     });
-    expect(result).toEqual({ changed: false, previousStatus: 'confirmed', status: 'confirmed' });
+    expect(result).toEqual({ changed: false, previousStatus: 'processing', status: 'processing' });
     expect(fake.callsTo('update')).toHaveLength(0);
   });
 
@@ -111,15 +133,32 @@ describe('Order status changes', () => {
     expect(releaseOrderStock).not.toHaveBeenCalled();
   });
 
-  it('releases reserved stock through Inventory when an Order is cancelled', async () => {
-    const fake = fakeDatabase([storedOrder({ status: 'confirmed' })]);
-    const result = await createOrders({ db: fake.db as never, now: () => now }).changeStatus(
-      writer,
-      9,
-      { status: 'cancelled' },
-    );
-    expect(result).toEqual({ changed: true, previousStatus: 'confirmed', status: 'cancelled' });
-    expect(releaseOrderStock).toHaveBeenCalledWith(9, fake.db);
+  it('releases reserved stock through Inventory when a confirmed or processing Order is cancelled', async () => {
+    const confirmedFake = fakeDatabase([storedOrder({ status: 'confirmed' })]);
+    const confirmedResult = await createOrders({
+      db: confirmedFake.db as never,
+      now: () => now,
+    }).changeStatus(writer, 9, { status: 'cancelled' });
+    expect(confirmedResult).toEqual({
+      changed: true,
+      previousStatus: 'confirmed',
+      status: 'cancelled',
+    });
+    expect(releaseOrderStock).toHaveBeenCalledWith(9, confirmedFake.db);
+    expect(consumeOrderStock).not.toHaveBeenCalled();
+
+    vi.mocked(releaseOrderStock).mockClear();
+    const processingFake = fakeDatabase([storedOrder({ status: 'processing' })]);
+    const processingResult = await createOrders({
+      db: processingFake.db as never,
+      now: () => now,
+    }).changeStatus(writer, 9, { status: 'cancelled' });
+    expect(processingResult).toEqual({
+      changed: true,
+      previousStatus: 'processing',
+      status: 'cancelled',
+    });
+    expect(releaseOrderStock).toHaveBeenCalledWith(9, processingFake.db);
     expect(consumeOrderStock).not.toHaveBeenCalled();
   });
 
@@ -209,5 +248,57 @@ describe('Order status changes', () => {
     await expect(
       createOrders({ db: fakeDatabase([]).db as never }).changePaymentStatus(writer, 404, 'paid'),
     ).rejects.toBeInstanceOf(OrderNotFoundError);
+  });
+
+  it('updates tracking number on an already-confirmed order without changing status or calling confirmOrder', async () => {
+    const fake = fakeDatabase([storedOrder({ status: 'confirmed', trackingNumber: null })]);
+    const result = await createOrders({
+      db: fake.db as never,
+      now: () => now,
+    }).updateTrackingNumber(writer, 9, 'AWB-999');
+    expect(result).toEqual({ ok: true, data: { changed: true, trackingNumber: 'AWB-999' } });
+    expect(fake.callsTo('set')[0].args[0]).toEqual({
+      trackingNumber: 'AWB-999',
+      updatedAt: now,
+    });
+    expect(audit.record).toHaveBeenCalledWith(
+      fake.db,
+      expect.objectContaining({
+        action: 'update_tracking_number',
+        oldValues: { trackingNumber: null },
+        newValues: { trackingNumber: 'AWB-999' },
+      }),
+    );
+    expect(outbox.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('returns typed errors for unauthorized, invalid, blank, or missing tracking number updates', async () => {
+    const orders = createOrders({ db: fakeDatabase([]).db as never, now: () => now });
+    expect(
+      await orders.updateTrackingNumber({ kind: 'staff', userId: 2, permissionCodes: [] }, 9, 'A1'),
+    ).toEqual({ ok: false, error: { code: 'ORDERS_NOT_AUTHORIZED' } });
+    expect(await orders.updateTrackingNumber(writer, 0, 'A1')).toEqual({
+      ok: false,
+      error: { code: 'ORDERS_INVALID_ORDER_ID', details: { orderId: 0 } },
+    });
+    expect(await orders.updateTrackingNumber(writer, 9, '   ')).toEqual({
+      ok: false,
+      error: { code: 'ORDERS_INVALID_TRACKING_NUMBER' },
+    });
+    expect(await orders.updateTrackingNumber(writer, 404, 'A1')).toEqual({
+      ok: false,
+      error: { code: 'ORDERS_NOT_FOUND', details: { orderId: 404 } },
+    });
+  });
+
+  it('treats an unchanged tracking number as a zero-write no-op', async () => {
+    const fake = fakeDatabase([storedOrder({ status: 'confirmed', trackingNumber: 'AWB-999' })]);
+    const result = await createOrders({
+      db: fake.db as never,
+      now: () => now,
+    }).updateTrackingNumber(writer, 9, 'AWB-999');
+    expect(result).toEqual({ ok: true, data: { changed: false, trackingNumber: 'AWB-999' } });
+    expect(fake.callsTo('update')).toHaveLength(0);
+    expect(audit.record).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,11 @@
 import { DomainError, InsufficientStockError, ReconfirmationRequiredError } from '@findeg/domain';
-import { toCheckoutQuote } from '../checkout-quote/helpers';
+import { toCheckoutQuote, toSignedCheckoutQuote } from '../checkout-quote/helpers';
 import type { CheckoutAcceptFailure } from '../order-acceptance/types';
+
+export interface QuoteSigningContext {
+  secret: string;
+  now: Date;
+}
 
 export class UnavailableVariantError extends Error {
   constructor(message = 'One or more requested variants are inactive or unavailable') {
@@ -24,7 +29,10 @@ export class SelectionInvalidError extends Error {
 }
 
 /** The single feature boundary from Domain failures to checkout's HTTP contract. */
-export function mapDomainError(error: unknown): CheckoutAcceptFailure | undefined {
+export function mapDomainError(
+  error: unknown,
+  quoteSigning?: QuoteSigningContext,
+): CheckoutAcceptFailure | undefined {
   if (!(error instanceof DomainError)) return;
   if (error instanceof ReconfirmationRequiredError) {
     return {
@@ -33,7 +41,9 @@ export function mapDomainError(error: unknown): CheckoutAcceptFailure | undefine
       error: {
         code: 'reconfirmation-required',
         message: 'Quote terms have changed; reconfirmation required',
-        quote: toCheckoutQuote(error.quote),
+        quote: quoteSigning
+          ? toSignedCheckoutQuote(error.quote, quoteSigning.secret, quoteSigning.now)
+          : toCheckoutQuote(error.quote),
       },
     };
   }
@@ -42,7 +52,7 @@ export function mapDomainError(error: unknown): CheckoutAcceptFailure | undefine
       success: false,
       status: 409,
       error: {
-        code: 'insufficient-stock',
+        code: 'ORDERS_INSUFFICIENT_STOCK',
         message: 'Insufficient stock for requested items',
         shortfalls: [...error.shortfalls],
       },

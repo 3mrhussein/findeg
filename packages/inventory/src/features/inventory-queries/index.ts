@@ -21,14 +21,12 @@ export {
 } from './helpers/inventory-balances';
 export {
   consumeOrderStock,
-  InsufficientStockError,
-  lockOrderStock,
-  persistOrderStock,
   releaseOrderStock,
-  reserveOrderStock,
+  reserve,
   StockReservationStateError,
   type ReservationLine,
   type ReservedStock,
+  type ReserveStockErrorCode,
   type StockShortfall,
 } from './helpers/stock-reservations';
 export { sellableUnitsSql } from './helpers/stock-sql';

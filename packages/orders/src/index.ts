@@ -38,8 +38,25 @@ export type {
   ShippingAddress,
   VariantSnapshot,
 } from './features/input-schemas';
-export { ORDER_STATUS_KIND, orderStatusId } from './features/order-events';
-export type { NotifiedOrderStatus, OrderStatusPayload } from './features/order-events';
+export {
+  ORDER_ACCEPTED_KIND,
+  ORDER_CONFIRMED_KIND,
+  ORDER_STATUS_KIND,
+  orderAcceptedId,
+  orderConfirmedId,
+  orderStatusId,
+} from './features/order-events';
+export type {
+  NotifiedOrderStatus,
+  OrderAcceptedPayload,
+  OrderConfirmedPayload,
+  OrderStatusPayload,
+} from './features/order-events';
+export type { ConfirmOrderErrorCode } from './features/order-confirmation';
+export type {
+  UpdateTrackingErrorCode,
+  UpdateTrackingResult,
+} from './features/order-status-changes';
 export {
   InvalidOrderStatusTransitionError,
   InvalidPaymentStatusTransitionError,
@@ -61,11 +78,17 @@ export {
   ListCheckoutLineSchema,
 } from './features/checkout-input';
 export {
+  QUOTE_TOKEN_TTL_MS,
+  signQuoteToken,
+  toSignedCheckoutQuote,
+  verifyQuoteToken,
+} from './features/checkout-quote';
+export type { QuoteTokenVerification } from './features/checkout-quote';
+export type { SignedCheckoutQuote } from './features/checkout-input';
+export {
   CheckoutService,
-  ORDER_ACCEPTED_KIND,
   ORDER_SUCCESS_MESSAGES,
   createCheckoutService,
-  orderAcceptedId,
 } from './features/order-acceptance';
 export { computeOrderFingerprint } from './features/checkout-idempotency';
 export {

@@ -3,7 +3,7 @@ import { orderQueries } from '@findeg/orders';
 import { moneyFromDecimal, moneyToDecimal } from '@findeg/domain';
 import { DEFAULT_LOCALE } from '@findeg/catalog';
 import { OrderConfirmationEmail } from '../../notifications';
-import type { OutboxHandler } from '../domain/types';
+import { ORDER_ACCEPTED_KIND, type OutboxHandler } from '../domain/types';
 import type { EmailProvider } from './EmailProvider';
 
 /** Exact `xx.xx` text from a stored decimal, validated by the domain and never a float. */
@@ -38,7 +38,7 @@ const formatCurrency = (amount: string, currency: string, locale: string): strin
     .join('');
 };
 
-/** Renders the confirmation at send time from the Order; the payload carries only `{ orderId }`. */
+/** Renders the order-received email at send time from the Order; payload holds non-PII v1 fields. */
 export function createOrderAcceptedHandler(emailProvider: EmailProvider): OutboxHandler {
   return async (payload, { rowId }) => {
     const orderId = Number(payload.orderId);
@@ -68,10 +68,15 @@ export function createOrderAcceptedHandler(emailProvider: EmailProvider): Outbox
       to: order.customerEmail,
       subject:
         locale === 'ar'
-          ? `تأكيد طلبك ${order.orderReference}`
-          : `Order Confirmation ${order.orderReference}`,
+          ? `تم استلام طلبك ${order.orderReference}`
+          : `Order Received ${order.orderReference}`,
       react,
       idempotencyKey: rowId,
+      meta: {
+        eventId: rowId,
+        kind: ORDER_ACCEPTED_KIND,
+        orderId: order.id,
+      },
     });
     return 'delivered';
   };

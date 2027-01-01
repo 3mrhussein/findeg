@@ -2,8 +2,9 @@ import * as constants from './constants';
 
 /**
  * Where an Order's Stock Reservation stands. It is never stored: it follows from the Order
- * status (ADR-0005). It is held from Order Acceptance, consumed on delivery (the units leave
- * the warehouse) and released on cancellation (the units can be sold again).
+ * status (ADR-0024). It is `none` while `pending`, `held` from staff confirmation, `consumed`
+ * on delivery (the units leave the warehouse), and `released` on cancellation after confirmation
+ * (the units can be sold again).
  */
 export type ReservationState = (typeof constants.RESERVATION_STATES)[number];
 

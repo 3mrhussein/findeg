@@ -15,6 +15,20 @@
       "when": 1798807273083,
       "tag": "0001_gray_gertrude_yorkes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798825278543,
+      "tag": "0002_dizzy_lilith",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798827877310,
+      "tag": "0003_jittery_lake",
+      "breakpoints": true
     }
   ]
 }

@@ -46,14 +46,12 @@ export type {
 } from './helpers/database';
 export {
   consumeOrderStock,
-  InsufficientStockError,
-  lockOrderStock,
-  persistOrderStock,
   releaseOrderStock,
-  reserveOrderStock,
+  reserve,
   StockReservationStateError,
   type ReservationLine,
   type ReservedStock,
+  type ReserveStockErrorCode,
   type StockShortfall,
 } from './features/order-stock/index';
 export {

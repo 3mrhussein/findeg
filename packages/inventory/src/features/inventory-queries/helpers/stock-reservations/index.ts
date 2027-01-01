@@ -1,10 +1,11 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import {
-  availableStock,
-  freeUnits,
+  allocateStock,
+  InsufficientStockError as DomainInsufficientStockError,
   RESERVATION_SETTLEMENTS,
   type ReservationSettlement,
 } from '@findeg/domain';
+import { assertInvariant, err, ok, type Result } from '@findeg/domain-errors';
 import {
   inventoryBalances,
   stockMovements,
@@ -35,20 +36,7 @@ export interface StockShortfall {
   available: number;
 }
 
-/** Thrown when a reservation cannot be filled in full; nothing is written. */
-export class InsufficientStockError extends Error {
-  constructor(readonly shortfalls: StockShortfall[]) {
-    super(
-      `Insufficient stock: ${shortfalls
-        .map(
-          (s) =>
-            `variant ${String(s.variantId)} requested ${String(s.requested)}, available ${String(s.available)}`,
-        )
-        .join('; ')}`,
-    );
-    this.name = 'InsufficientStockError';
-  }
-}
+export type ReserveStockErrorCode = 'INVENTORY_INSUFFICIENT_STOCK';
 
 /** Thrown when an order's reservation was already settled the other way. */
 export class StockReservationStateError extends Error {
@@ -64,11 +52,10 @@ export class StockReservationStateError extends Error {
 function aggregate(lines: ReservationLine[]): ReservationLine[] {
   const totals = new Map<number, number>();
   for (const { variantId, quantity } of lines) {
-    if (!Number.isInteger(quantity) || quantity <= 0) {
-      throw new RangeError(
-        `Reservation quantity must be a positive integer, got ${String(quantity)}`,
-      );
-    }
+    assertInvariant(
+      Number.isInteger(quantity) && quantity > 0,
+      `Reservation quantity must be a positive integer, got ${String(quantity)}`,
+    );
     totals.set(variantId, (totals.get(variantId) ?? 0) + quantity);
   }
   return [...totals]
@@ -77,7 +64,7 @@ function aggregate(lines: ReservationLine[]): ReservationLine[] {
 }
 
 /** Locks authoritative balances in deterministic variant → warehouse order. */
-export async function lockOrderStock(variantIds: number[], tx: InventoryQueryTransaction) {
+async function lockBalancesForUpdate(variantIds: number[], tx: InventoryQueryTransaction) {
   return tx
     .select({
       variantId: inventoryBalances.variantId,
@@ -100,7 +87,7 @@ export async function lockOrderStock(variantIds: number[], tx: InventoryQueryTra
 }
 
 /** Persists the allocation decided by Domain under the caller's balance locks. */
-export async function persistOrderStock(
+async function persistReservation(
   orderId: number,
   reservedLines: ReservedStock[],
   tx: InventoryQueryTransaction,
@@ -132,50 +119,70 @@ export async function persistOrderStock(
 }
 
 /**
- * Reserves `lines` for `orderId` greedily across active warehouses in warehouse order.
+ * Reserves `lines` for `orderId` inside the caller's transaction (ADR-0024).
+ * Locks active warehouse balances in variant → warehouse order (`FOR UPDATE`), delegates
+ * allocation exclusively to domain `allocateStock`, writes nothing on shortage, and returns
+ * `err('INVENTORY_INSUFFICIENT_STOCK', { shortfalls })` when any variant falls short.
  */
-export async function reserveOrderStock(
+export async function reserve(
+  tx: InventoryQueryTransaction,
   orderId: number,
   lines: ReservationLine[],
-  tx?: InventoryExecutor,
-): Promise<ReservedStock[]> {
+): Promise<Result<ReservedStock[], ReserveStockErrorCode>> {
   const wanted = aggregate(lines);
-  if (wanted.length === 0) return [];
+  if (wanted.length === 0) return ok([]);
 
-  return withInventoryTransaction(tx, async (activeTx) => {
-    const balances = await lockOrderStock(
-      wanted.map((line) => line.variantId),
-      activeTx,
+  const existing = await tx
+    .select({ id: stockReservations.id })
+    .from(stockReservations)
+    .where(eq(stockReservations.orderId, orderId))
+    .limit(1);
+  assertInvariant(
+    existing.length === 0,
+    `Stock reservations already exist for order ${String(orderId)}`,
+  );
+
+  const balances = await lockBalancesForUpdate(
+    wanted.map((line) => line.variantId),
+    tx,
+  );
+  const activeWarehouses = [...new Set(balances.map((balance) => balance.warehouseId))].map(
+    (id) => ({
+      id: domainId<'Warehouse'>(id),
+      name: '',
+      status: 'active' as const,
+    }),
+  );
+
+  let allocated;
+  try {
+    allocated = allocateStock(
+      wanted.map((line) => ({
+        variantId: domainId<'ProductVariant'>(line.variantId),
+        quantity: line.quantity,
+      })),
+      balances.map(mapStockBalance),
+      activeWarehouses,
     );
-    const reservedLines: ReservedStock[] = [];
-    const shortfalls: StockShortfall[] = [];
-    for (const { variantId, quantity } of wanted) {
-      let remaining = quantity;
-      const variantBalances = balances.filter((balance) => balance.variantId === variantId);
-      const available = availableStock(
-        domainId<'ProductVariant'>(variantId),
-        variantBalances.map(mapStockBalance),
-        variantBalances.map((balance) => ({
-          id: domainId<'Warehouse'>(balance.warehouseId),
-          name: '',
-          status: 'active',
-        })),
-      );
-      for (const balance of variantBalances) {
-        const free = freeUnits(balance);
-        const take = Math.min(free, remaining);
-        if (take > 0) {
-          reservedLines.push({ variantId, warehouseId: balance.warehouseId, quantity: take });
-          remaining -= take;
-        }
-      }
-      if (remaining > 0) shortfalls.push({ variantId, requested: quantity, available });
+  } catch (error) {
+    if (error instanceof DomainInsufficientStockError) {
+      const shortfalls: StockShortfall[] = error.shortfalls.map((s) => ({
+        variantId: Number(s.variantId),
+        requested: s.requested,
+        available: s.available,
+      }));
+      return err('INVENTORY_INSUFFICIENT_STOCK', { shortfalls });
     }
-    if (shortfalls.length > 0) throw new InsufficientStockError(shortfalls);
+    assertInvariant(false, error instanceof Error ? error.message : String(error));
+  }
 
-    await persistOrderStock(orderId, reservedLines, activeTx);
-    return reservedLines;
-  });
+  const reservedLines: ReservedStock[] = allocated.map((allocation) => ({
+    variantId: Number(allocation.variantId),
+    warehouseId: Number(allocation.warehouseId),
+    quantity: allocation.quantity,
+  }));
+  await persistReservation(orderId, reservedLines, tx);
+  return ok(reservedLines);
 }
 
 async function settleOrderStock(

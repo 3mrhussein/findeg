@@ -21,7 +21,7 @@ vi.mock('@findeg/db/connection', () => {
 });
 
 const statusTargets: Record<OrderStatus, readonly OrderStatus[]> = {
-  pending: ['confirmed', 'cancelled'],
+  pending: ['cancelled'],
   confirmed: ['processing', 'cancelled'],
   processing: ['shipped', 'cancelled'],
   shipped: ['delivered', 'cancelled'],
@@ -125,7 +125,7 @@ describe('public injected Orders package on PostgreSQL', () => {
       from,
       from === 'refunded' ? 'refunded' : from === 'delivered' ? 'paid' : 'unpaid',
     );
-    if (from !== to && !statusTargets[from].includes(to)) {
+    if (to === 'confirmed' || (from !== to && !statusTargets[from].includes(to))) {
       await expect(
         api().changeStatus(writer, row.id, { status: to, parcelBackInWarehouse: true }),
       ).rejects.toBeInstanceOf(InvalidOrderStatusTransitionError);
@@ -232,9 +232,9 @@ describe('public injected Orders package on PostgreSQL', () => {
   });
 
   it('maps canonical snapshots exactly, retains deleted products and Staff identity', async () => {
-    const row = await seed();
+    const row = await seed('confirmed');
     await api().changeStatus(writer, row.id, {
-      status: 'confirmed',
+      status: 'processing',
       trackingNumber: 'new-tracking',
       adminNotes: 'new-notes',
     });
@@ -257,8 +257,8 @@ describe('public injected Orders package on PostgreSQL', () => {
       adminId: writer.userId,
       adminName: 'Mona Saleh',
       createdAt: instant,
-      oldValues: { status: 'pending', trackingNumber: 'old-tracking', adminNotes: 'old-notes' },
-      newValues: { status: 'confirmed', trackingNumber: 'new-tracking', adminNotes: 'new-notes' },
+      oldValues: { status: 'confirmed', trackingNumber: 'old-tracking', adminNotes: 'old-notes' },
+      newValues: { status: 'processing', trackingNumber: 'new-tracking', adminNotes: 'new-notes' },
     });
     expect(await api().latestShippingAddress(writer.userId)).toMatchObject({ city: 'Cairo' });
     expect((await api().list({ search: row.orderReference, limit: 1 })).total).toBe(1);

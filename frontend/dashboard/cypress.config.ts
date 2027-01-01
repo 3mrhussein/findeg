@@ -31,7 +31,7 @@ export default defineConfig({
   },
   env: {
     LOCALE: DEFAULT_LOCALE,
-    ADMIN_EMAIL: 'admin@findeg.com',
+    ADMIN_EMAIL: 'admin@example.com',
     ADMIN_PASSWORD: 'password123',
   },
 });

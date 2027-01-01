@@ -20,6 +20,11 @@ const cart = vi.hoisted(() => ({
   ],
 }));
 
+const actions = vi.hoisted(() => ({
+  quoteCheckout: vi.fn(),
+  placeOrder: vi.fn(),
+}));
+
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
@@ -35,6 +40,10 @@ vi.mock('@i18n/navigation', () => ({
     <a href={href}>{children}</a>
   ),
   useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock('@/data/orders/actions', () => ({
+  quoteCheckout: actions.quoteCheckout,
+  placeOrder: actions.placeOrder,
 }));
 
 import { CheckoutClient } from './CheckoutClient';
@@ -59,6 +68,12 @@ const originalQuote = {
   total: '60.00',
   currency: 'EGP' as const,
   confirmation: 'confirmation-original',
+  quoteToken: 'token-original',
+};
+
+const refreshedSameTermsQuote = {
+  ...originalQuote,
+  quoteToken: 'token-refreshed-same',
 };
 
 const changedQuote = {
@@ -75,6 +90,7 @@ const changedQuote = {
   shipping: '55.00',
   total: '65.00',
   confirmation: 'confirmation-changed',
+  quoteToken: 'token-changed',
 };
 
 const supplyList: PublicSupplyList = {
@@ -123,17 +139,11 @@ const supplyList: PublicSupplyList = {
   ],
 };
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-describe('CheckoutClient hydration and acceptance failures', () => {
+describe('CheckoutClient Server Actions, hydration, and acceptance failures', () => {
   const loadedCartItems = cart.cartItems;
 
   beforeEach(() => {
+    vi.clearAllMocks();
     vi.stubGlobal('crypto', {
       randomUUID: vi.fn().mockReturnValueOnce('guest-id').mockReturnValue('key'),
     });
@@ -267,33 +277,26 @@ describe('CheckoutClient hydration and acceptance failures', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows a changed Quote and resubmits its new Confirmation only after the Customer confirms', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: originalQuote }))
-      .mockResolvedValueOnce(
-        jsonResponse(
-          {
-            success: false,
-            error: {
-              code: 'reconfirmation-required',
-              message: 'Quote terms have changed; reconfirmation required',
-              quote: changedQuote,
-            },
+  it('shows a changed Quote and resubmits its new digest and token only after the Customer confirms', async () => {
+    actions.quoteCheckout.mockResolvedValueOnce({ ok: true, data: originalQuote });
+    actions.placeOrder
+      .mockResolvedValueOnce({
+        ok: false,
+        error: {
+          code: 'reconfirmation-required',
+          details: {
+            message: 'Quote terms have changed; reconfirmation required',
+            quote: changedQuote,
           },
-          409,
-        ),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          success: true,
-          data: {
-            order: { id: 22, orderReference: 'FE-ABC123' },
-            message: 'Checkout accepted successfully',
-          },
-        }),
-      );
-    vi.stubGlobal('fetch', fetchMock);
+        },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          order: { id: 22, orderReference: 'FE-ABC123' },
+          message: 'Order received',
+        },
+      });
 
     render(<CheckoutClient initialPrefill={initialPrefill} />);
     fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
@@ -308,35 +311,142 @@ describe('CheckoutClient hydration and acceptance failures', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('EGP 50.00 → EGP 55.00')).toBeInTheDocument();
     expect(screen.getByText('EGP 60.00 → EGP 65.00')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(actions.placeOrder).toHaveBeenCalledTimes(1);
     expect(cart.clearCart).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.ConfirmUpdatedQuote' }));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
-    const confirmedRequest = JSON.parse(fetchMock.mock.calls[2][1]?.body as string);
-    expect(confirmedRequest.confirmation).toBe('confirmation-changed');
+    await waitFor(() => expect(actions.placeOrder).toHaveBeenCalledTimes(2));
+    expect(actions.placeOrder.mock.calls[1]?.[0]).toMatchObject({
+      confirmation: 'confirmation-changed',
+      quoteToken: 'token-changed',
+    });
     await waitFor(() => expect(cart.clearCart).toHaveBeenCalledOnce());
   });
 
-  it('names short items and their available quantities while keeping the Cart', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: originalQuote }))
-      .mockResolvedValueOnce(
-        jsonResponse(
-          {
-            success: false,
-            error: {
-              code: 'insufficient-stock',
-              message: 'Insufficient stock for requested items',
-              shortfalls: [{ variantId: 101, requested: 3, available: 1 }],
-            },
+  it('auto-resubmits once with a fresh checkout key on ORDERS_QUOTE_EXPIRED when terms match', async () => {
+    vi.stubGlobal('crypto', {
+      randomUUID: vi
+        .fn()
+        .mockReturnValueOnce('guest-id')
+        .mockReturnValueOnce('key-1')
+        .mockReturnValueOnce('key-2'),
+    });
+    actions.quoteCheckout.mockResolvedValueOnce({ ok: true, data: originalQuote });
+    actions.placeOrder
+      .mockResolvedValueOnce({
+        ok: false,
+        error: {
+          code: 'ORDERS_QUOTE_EXPIRED',
+          details: {
+            message: 'Quote expired',
+            quote: refreshedSameTermsQuote,
           },
-          409,
-        ),
-      );
-    vi.stubGlobal('fetch', fetchMock);
+        },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          order: { id: 30, orderReference: 'FE-RETRY1' },
+          message: 'Order received',
+        },
+      });
+
+    render(<CheckoutClient initialPrefill={initialPrefill} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
+
+    await waitFor(() => expect(actions.placeOrder).toHaveBeenCalledTimes(2));
+    expect(actions.placeOrder.mock.calls[0]?.[0]).toMatchObject({
+      checkoutKey: 'key-1',
+      confirmation: 'confirmation-original',
+      quoteToken: 'token-original',
+    });
+    expect(actions.placeOrder.mock.calls[1]?.[0]).toMatchObject({
+      checkoutKey: 'key-2',
+      confirmation: 'confirmation-original',
+      quoteToken: 'token-refreshed-same',
+    });
+    await waitFor(() => expect(cart.clearCart).toHaveBeenCalledOnce());
+  });
+
+  it('bounds ORDERS_QUOTE_EXPIRED auto-retry to 1 attempt when terms keep matching', async () => {
+    vi.stubGlobal('crypto', {
+      randomUUID: vi
+        .fn()
+        .mockReturnValueOnce('guest-id')
+        .mockReturnValueOnce('key-1')
+        .mockReturnValueOnce('key-2')
+        .mockReturnValueOnce('key-3'),
+    });
+    actions.quoteCheckout.mockResolvedValueOnce({ ok: true, data: originalQuote });
+    actions.placeOrder
+      .mockResolvedValueOnce({
+        ok: false,
+        error: {
+          code: 'ORDERS_QUOTE_EXPIRED',
+          details: { message: 'Quote expired', quote: refreshedSameTermsQuote },
+        },
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        error: {
+          code: 'ORDERS_QUOTE_EXPIRED',
+          details: { message: 'Quote expired again', quote: refreshedSameTermsQuote },
+        },
+      });
+
+    render(<CheckoutClient initialPrefill={initialPrefill} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Quote expired again');
+    expect(actions.placeOrder).toHaveBeenCalledTimes(2);
+    expect(cart.clearCart).not.toHaveBeenCalled();
+  });
+
+  it('prompts customer to reconfirm instead of auto-resubmitting when ORDERS_QUOTE_EXPIRED changes terms', async () => {
+    actions.quoteCheckout.mockResolvedValueOnce({ ok: true, data: originalQuote });
+    actions.placeOrder.mockResolvedValueOnce({
+      ok: false,
+      error: {
+        code: 'ORDERS_QUOTE_EXPIRED',
+        details: {
+          message: 'Quote expired',
+          quote: changedQuote,
+        },
+      },
+    });
+
+    render(<CheckoutClient initialPrefill={initialPrefill} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Pages.Checkout.ReconfirmationTitle' }),
+    ).toBeInTheDocument();
+    expect(actions.placeOrder).toHaveBeenCalledTimes(1);
+    expect(cart.clearCart).not.toHaveBeenCalled();
+  });
+
+  it('names short items and their available quantities while keeping the Cart and dropping the key', async () => {
+    vi.stubGlobal('crypto', {
+      randomUUID: vi
+        .fn()
+        .mockReturnValueOnce('guest-id')
+        .mockReturnValueOnce('key-1')
+        .mockReturnValueOnce('key-2'),
+    });
+    actions.quoteCheckout
+      .mockResolvedValueOnce({ ok: true, data: originalQuote })
+      .mockResolvedValueOnce({ ok: true, data: originalQuote });
+    actions.placeOrder.mockResolvedValueOnce({
+      ok: false,
+      error: {
+        code: 'ORDERS_INSUFFICIENT_STOCK',
+        details: {
+          message: 'Insufficient stock for requested items',
+          shortfalls: [{ variantId: 101, requested: 3, available: 1 }],
+        },
+      },
+    });
 
     render(<CheckoutClient initialPrefill={initialPrefill} />);
     fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
@@ -347,48 +457,77 @@ describe('CheckoutClient hydration and acceptance failures', () => {
     expect(screen.getByText('Blue pen')).toBeInTheDocument();
     expect(screen.getByText('Pages.Checkout.AvailableQuantity: 1')).toBeInTheDocument();
     expect(cart.clearCart).not.toHaveBeenCalled();
+
+    // Definite rejection dropped the key, so next submit re-quotes with a new key.
+    actions.placeOrder.mockResolvedValueOnce({
+      ok: true,
+      data: { order: { id: 41, orderReference: 'FE-NEWKEY' }, message: 'Order received' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
+    await waitFor(() => expect(actions.quoteCheckout).toHaveBeenCalledTimes(2));
+    expect(actions.placeOrder.mock.calls[1]?.[0]).toMatchObject({ checkoutKey: 'key-2' });
   });
 
-  it('reuses the idempotency key and payload on a plain retry', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: originalQuote }))
-      .mockResolvedValueOnce(
-        jsonResponse({ success: false, error: { message: 'Temporary failure' } }, 500),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          success: true,
-          data: {
-            order: { id: 22, orderReference: 'FE-ABC123' },
-            message: 'Checkout accepted successfully',
-          },
-        }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          success: true,
-          data: {
-            order: { id: 25, orderReference: 'FE-LIST25' },
-            message: 'Checkout accepted successfully',
-          },
-        }),
-      );
-    vi.stubGlobal('fetch', fetchMock);
+  it('drops the key on ORDERS_IDEMPOTENCY_CONFLICT', async () => {
+    vi.stubGlobal('crypto', {
+      randomUUID: vi
+        .fn()
+        .mockReturnValueOnce('guest-id')
+        .mockReturnValueOnce('key-1')
+        .mockReturnValueOnce('key-2'),
+    });
+    actions.quoteCheckout
+      .mockResolvedValueOnce({ ok: true, data: originalQuote })
+      .mockResolvedValueOnce({ ok: true, data: originalQuote });
+    actions.placeOrder
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { code: 'ORDERS_IDEMPOTENCY_CONFLICT', details: { message: 'Conflict' } },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { order: { id: 42, orderReference: 'FE-FRESH2' }, message: 'Order received' },
+      });
 
     render(<CheckoutClient initialPrefill={initialPrefill} />);
     fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Temporary failure');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Conflict');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
+    await waitFor(() => expect(actions.quoteCheckout).toHaveBeenCalledTimes(2));
+    expect(actions.placeOrder.mock.calls[1]?.[0]).toMatchObject({ checkoutKey: 'key-2' });
+  });
+
+  it('reuses the checkout key and payload on thrown network failures and ORDERS_CHECKOUT_IN_PROGRESS', async () => {
+    actions.quoteCheckout.mockResolvedValueOnce({ ok: true, data: originalQuote });
+    actions.placeOrder
+      .mockRejectedValueOnce(new Error('Network dropped'))
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { code: 'ORDERS_CHECKOUT_IN_PROGRESS', details: { message: 'Still running' } },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          order: { id: 22, orderReference: 'FE-ABC123' },
+          message: 'Order received',
+        },
+      });
+
+    render(<CheckoutClient initialPrefill={initialPrefill} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network dropped');
     expect(cart.clearCart).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Still running');
+    expect(cart.clearCart).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
-    const firstAttempt = fetchMock.mock.calls[1][1] as RequestInit;
-    const retry = fetchMock.mock.calls[2][1] as RequestInit;
-    expect(firstAttempt.headers).toMatchObject({ 'Idempotency-Key': 'key' });
-    expect(retry.headers).toMatchObject({ 'Idempotency-Key': 'key' });
-    expect(retry.body).toBe(firstAttempt.body);
+    fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
+    await waitFor(() => expect(actions.placeOrder).toHaveBeenCalledTimes(3));
+    expect(actions.quoteCheckout).toHaveBeenCalledTimes(1);
+    expect(actions.placeOrder.mock.calls[1]?.[0]).toEqual(actions.placeOrder.mock.calls[0]?.[0]);
+    expect(actions.placeOrder.mock.calls[2]?.[0]).toEqual(actions.placeOrder.mock.calls[0]?.[0]);
     await waitFor(() => expect(cart.clearCart).toHaveBeenCalledOnce());
   });
 
@@ -415,19 +554,14 @@ describe('CheckoutClient hydration and acceptance failures', () => {
       subtotal: '50.00',
       total: '100.00',
     };
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: listQuote }))
-      .mockResolvedValueOnce(
-        jsonResponse({
-          success: true,
-          data: {
-            order: { id: 23, orderReference: 'FE-LIST23' },
-            message: 'Checkout accepted successfully',
-          },
-        }),
-      );
-    vi.stubGlobal('fetch', fetchMock);
+    actions.quoteCheckout.mockResolvedValueOnce({ ok: true, data: listQuote });
+    actions.placeOrder.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        order: { id: 23, orderReference: 'FE-LIST23' },
+        message: 'Order received',
+      },
+    });
 
     render(
       <CheckoutClient
@@ -441,19 +575,20 @@ describe('CheckoutClient hydration and acceptance failures', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    const validate = JSON.parse(fetchMock.mock.calls[0][1]?.body as string);
-    const accept = JSON.parse(fetchMock.mock.calls[1][1]?.body as string);
-    expect(validate).toMatchObject({
+    await waitFor(() => expect(actions.placeOrder).toHaveBeenCalledTimes(1));
+    expect(actions.quoteCheckout.mock.calls[0]?.[0]).toMatchObject({
       source: 'list',
       publicCode: supplyList.publicCode,
       lines: [{ listItemId: 7, variantId: 101, quantity: 5 }],
     });
-    expect(accept).toMatchObject({
+    expect(actions.placeOrder.mock.calls[0]?.[0]).toMatchObject({
       source: 'list',
       publicCode: supplyList.publicCode,
       lines: [{ listItemId: 7, variantId: 101, quantity: 5 }],
       confirmation: originalQuote.confirmation,
+      quoteToken: originalQuote.quoteToken,
+      checkoutKey: 'key',
+      guestId: 'guest_guest-id',
     });
     expect(cart.clearCart).not.toHaveBeenCalled();
     expect(
@@ -461,7 +596,7 @@ describe('CheckoutClient hydration and acceptance failures', () => {
     ).toBeNull();
   });
 
-  it('keeps failed Cart and List attempts under separate idempotency keys', async () => {
+  it('keeps failed Cart and List attempts under separate checkout keys', async () => {
     vi.stubGlobal('crypto', {
       randomUUID: vi
         .fn()
@@ -475,26 +610,20 @@ describe('CheckoutClient hydration and acceptance failures', () => {
       subtotal: '30.00',
       total: '80.00',
     };
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: originalQuote }))
-      .mockResolvedValueOnce(
-        jsonResponse({ success: false, error: { message: 'Cart timeout' } }, 500),
-      )
-      .mockResolvedValueOnce(jsonResponse({ success: true, data: listQuote }))
-      .mockResolvedValueOnce(
-        jsonResponse({ success: false, error: { message: 'List timeout' } }, 500),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({
-          success: true,
-          data: {
-            order: { id: 24, orderReference: 'FE-CART24' },
-            message: 'Checkout accepted successfully',
-          },
-        }),
-      );
-    vi.stubGlobal('fetch', fetchMock);
+    actions.quoteCheckout
+      .mockResolvedValueOnce({ ok: true, data: originalQuote })
+      .mockResolvedValueOnce({ ok: true, data: listQuote });
+    actions.placeOrder
+      .mockRejectedValueOnce(new Error('Cart timeout'))
+      .mockRejectedValueOnce(new Error('List timeout'))
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { order: { id: 24, orderReference: 'FE-CART24' }, message: 'Order received' },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { order: { id: 25, orderReference: 'FE-LIST25' }, message: 'Order received' },
+      });
 
     const view = render(<CheckoutClient initialPrefill={initialPrefill} />);
     fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
@@ -507,22 +636,15 @@ describe('CheckoutClient hydration and acceptance failures', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(actions.placeOrder).toHaveBeenCalledTimes(2));
 
     view.rerender(<CheckoutClient initialPrefill={initialPrefill} />);
     fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(5));
+    await waitFor(() => expect(actions.placeOrder).toHaveBeenCalledTimes(3));
 
-    expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({
-      'Idempotency-Key': 'cart-key',
-    });
-    expect(fetchMock.mock.calls[3][1]?.headers).toMatchObject({
-      'Idempotency-Key': 'list-key',
-    });
-    expect(fetchMock.mock.calls[4][1]?.headers).toMatchObject({
-      'Idempotency-Key': 'cart-key',
-    });
-    expect(fetchMock.mock.calls[4][1]?.body).toBe(fetchMock.mock.calls[1][1]?.body);
+    expect(actions.placeOrder.mock.calls[0]?.[0]).toMatchObject({ checkoutKey: 'cart-key' });
+    expect(actions.placeOrder.mock.calls[1]?.[0]).toMatchObject({ checkoutKey: 'list-key' });
+    expect(actions.placeOrder.mock.calls[2]?.[0]).toEqual(actions.placeOrder.mock.calls[0]?.[0]);
 
     view.rerender(
       <CheckoutClient
@@ -531,10 +653,7 @@ describe('CheckoutClient hydration and acceptance failures', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Pages.Checkout.PlaceOrder' }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6));
-    expect(fetchMock.mock.calls[5][1]?.headers).toMatchObject({
-      'Idempotency-Key': 'list-key',
-    });
-    expect(fetchMock.mock.calls[5][1]?.body).toBe(fetchMock.mock.calls[3][1]?.body);
+    await waitFor(() => expect(actions.placeOrder).toHaveBeenCalledTimes(4));
+    expect(actions.placeOrder.mock.calls[3]?.[0]).toEqual(actions.placeOrder.mock.calls[1]?.[0]);
   });
 });

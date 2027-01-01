@@ -2,20 +2,20 @@ export { enqueue } from './application/enqueue';
 export { requireGuestAccessSecret } from './infrastructure/guest-access-secret';
 export {
   createOutbox,
-  drainOutbox,
-  sweepOutbox,
+  createOutboxHandlers,
   listExhaustedOutbox,
   countExhaustedOutbox,
   retryOutbox,
 } from './application/factory';
 export type { OutboxOptions } from './application/factory';
 export type { OutboxService, SweepResult } from './application/OutboxService';
-export { isAuthorizedSweeper } from './application/sweeper-auth';
 export {
   GUEST_ACCESS_KIND,
   guestAccessId,
   ORDER_ACCEPTED_KIND,
+  ORDER_CONFIRMED_KIND,
   orderAcceptedId,
+  orderConfirmedId,
   ORDER_STATUS_KIND,
   orderStatusId,
   PARTNER_INVITATION_KIND,
@@ -29,4 +29,16 @@ export type {
   OutboxHandlerResult,
   DrainResult,
 } from './domain/types';
-export type { EmailProvider, OutgoingEmail } from './infrastructure/EmailProvider';
+export {
+  LoggingEmailProvider,
+  createDefaultEmailProvider,
+  shouldUseLoggingMailAdapter,
+} from './infrastructure/EmailProvider';
+export type {
+  EmailProvider,
+  LoggingEmailLogEntry,
+  OutgoingEmail,
+  OutgoingEmailMeta,
+  StructuredLogWriter,
+} from './infrastructure/EmailProvider';
+export { createOrderConfirmedHandler } from './infrastructure/order-confirmed-handler';

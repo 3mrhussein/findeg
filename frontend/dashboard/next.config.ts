@@ -4,7 +4,23 @@ import path from 'path';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
+const serverActionsAllowedOrigins = process.env.SERVER_ACTIONS_ALLOWED_ORIGINS?.split(',')
+  .map((origin) => origin.trim())
+  .filter((origin) => origin.length > 0);
+
 const nextConfig: NextConfig = {
+  output: 'standalone',
+  outputFileTracingRoot: path.join(__dirname, '../..'),
+  deploymentId: process.env.NEXT_DEPLOYMENT_ID || process.env.GIT_SHA || undefined,
+  ...(serverActionsAllowedOrigins && serverActionsAllowedOrigins.length > 0
+    ? {
+        experimental: {
+          serverActions: {
+            allowedOrigins: serverActionsAllowedOrigins,
+          },
+        },
+      }
+    : {}),
   productionBrowserSourceMaps: process.env.VERIFY_CLIENT_BUNDLE === '1',
   // Turbopack bundles TypeScript workspace packages automatically; pure Money/UI are client-safe.
   transpilePackages: ['@findeg/ui'],
@@ -15,7 +31,6 @@ const nextConfig: NextConfig = {
     'postgres',
     'drizzle-orm',
     'bcryptjs',
-    'jose',
     'jsonwebtoken',
     'sharp',
     'nodemailer',

@@ -15,8 +15,9 @@ vi.mock('../../order-queries', () => ({
 
 import { CheckoutService, createCheckoutService } from '../index';
 
+const QUOTE_SECRET = 'checkout-quote-test-secret-at-least-32-chars';
 const enqueue = vi.fn(() => Promise.resolve().then(() => undefined));
-const service = () => new CheckoutService({ enqueue });
+const service = () => new CheckoutService({ enqueue, quoteSecret: QUOTE_SECRET });
 
 const address = {
   fullName: 'Customer Name',
@@ -38,7 +39,9 @@ const order = {
 
 describe('checkout service command boundary', () => {
   it('creates a service through the factory with the injected outbox port', () => {
-    expect(createCheckoutService({ enqueue })).toBeInstanceOf(CheckoutService);
+    expect(createCheckoutService({ enqueue, quoteSecret: QUOTE_SECRET })).toBeInstanceOf(
+      CheckoutService,
+    );
   });
 
   it('rejects a non-object body and a payment method other than cod', async () => {
@@ -73,7 +76,7 @@ describe('checkout service command boundary', () => {
     // A 200-character guest id passes validation and reaches the idempotency check.
     expect(
       await service().accept(order, { idempotencyKey: 'k', guestId: 'g'.repeat(200) }),
-    ).toMatchObject({ status: 409, error: { code: 'idempotency-conflict' } });
+    ).toMatchObject({ status: 409, error: { code: 'ORDERS_IDEMPOTENCY_CONFLICT' } });
   });
 
   it('refuses an address without a valid Egyptian mobile before storage', async () => {
@@ -120,7 +123,7 @@ describe('checkout service command boundary', () => {
         },
         { userId: 5, idempotencyKey: 'signed-in' },
       ),
-    ).toMatchObject({ status: 409, error: { code: 'idempotency-conflict' } });
+    ).toMatchObject({ status: 409, error: { code: 'ORDERS_IDEMPOTENCY_CONFLICT' } });
     expect(
       await service().accept(
         {
@@ -134,10 +137,10 @@ describe('checkout service command boundary', () => {
         },
         { idempotencyKey: 'list', guestId: 'device-1' },
       ),
-    ).toMatchObject({ status: 409, error: { code: 'idempotency-conflict' } });
+    ).toMatchObject({ status: 409, error: { code: 'ORDERS_IDEMPOTENCY_CONFLICT' } });
     expect(await service().accept(order, { idempotencyKey: 'by-email' })).toMatchObject({
       status: 409,
-      error: { code: 'idempotency-conflict' },
+      error: { code: 'ORDERS_IDEMPOTENCY_CONFLICT' },
     });
   });
 

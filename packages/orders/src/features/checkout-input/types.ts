@@ -39,5 +39,9 @@ export interface CheckoutQuote {
   confirmation: string;
 }
 
+export interface SignedCheckoutQuote extends CheckoutQuote {
+  quoteToken: string;
+}
+
 export type CheckoutAcceptedOrder = CheckoutReceipt['order'];
 export type { CheckoutReceipt };

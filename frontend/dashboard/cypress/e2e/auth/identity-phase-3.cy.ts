@@ -12,7 +12,7 @@ describe('Dashboard Current Session and Permission Guards', () => {
     cy.get('input[name="firstName"]').should('have.value', 'Amr');
     cy.reload();
     cy.location('pathname').should('eq', '/en/account');
-    cy.getCookie('admin_session').should('exist');
+    cy.getCookie('findeg_staff_session').should('exist');
   });
 
   it('keeps the login form open when required email is missing', () => {
@@ -23,20 +23,20 @@ describe('Dashboard Current Session and Permission Guards', () => {
       expect(($input[0] as HTMLInputElement).validity.valueMissing).to.eq(true);
     });
     cy.location('pathname').should('eq', '/en/login');
-    cy.getCookie('admin_session').should('not.exist');
+    cy.getCookie('findeg_staff_session').should('not.exist');
   });
 
   it('shows translated error on login failure in English and Arabic', () => {
     // English
     cy.visit('/en/login');
-    cy.get('input[name="email"]').type('admin@findeg.com');
+    cy.get('input[name="email"]').type('admin@example.com');
     cy.get('input[name="password"]').type('wrongpassword', { log: false });
     cy.contains('button', 'Sign In').click();
     cy.get('[role="alert"]').should('be.visible').and('contain.text', 'Invalid email or password');
 
     // Arabic
     cy.visit('/ar/login');
-    cy.get('input[name="email"]').type('admin@findeg.com');
+    cy.get('input[name="email"]').type('admin@example.com');
     cy.get('input[name="password"]').type('wrongpassword', { log: false });
     cy.contains('button', 'تسجيل الدخول').click();
     cy.get('[role="alert"]')
@@ -53,7 +53,7 @@ describe('Dashboard Current Session and Permission Guards', () => {
   }
 
   it('rejects an invalid Current Session cookie', () => {
-    cy.setCookie('admin_session', 'invalid-signature');
+    cy.setCookie('findeg_staff_session', 'invalid-signature');
     cy.visit('/en/products');
     cy.location('pathname').should('eq', '/en/login');
     cy.contains('Admin Login').should('be.visible');
@@ -67,7 +67,7 @@ describe('Dashboard Current Session and Permission Guards', () => {
       .and('have.attr', 'type', 'submit')
       .click();
     cy.location('pathname').should('eq', '/en/login');
-    cy.getCookie('admin_session').should('not.exist');
+    cy.getCookie('findeg_staff_session').should('not.exist');
     cy.visit('/en/account');
     cy.location('pathname').should('eq', '/en/login');
   });
@@ -76,7 +76,7 @@ describe('Dashboard Current Session and Permission Guards', () => {
     signInToDashboard();
     cy.contains('button', 'Logout').click();
     cy.location('pathname').should('eq', '/en/login');
-    cy.getCookie('admin_session').should('not.exist');
+    cy.getCookie('findeg_staff_session').should('not.exist');
     cy.visit('/en/account');
     cy.location('pathname').should('eq', '/en/login');
   });

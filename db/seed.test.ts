@@ -10,9 +10,10 @@ const mocks = vi.hoisted(() => ({
   seedInventory: vi.fn(),
   seedSystem: vi.fn(),
   synchronizeSeedSequences: vi.fn(),
+  writeSyntheticDataMarker: vi.fn(),
   end: vi.fn(),
 }));
-vi.mock('@findeg/env/database', () => ({ default: { DB_SEEDING: true } }));
+vi.mock('@findeg/env/database', () => ({ default: { DB_SEEDING: true, APP_ENV: 'local' } }));
 vi.mock('process', () => ({ default: mocks.process }));
 vi.mock('./src/connection.ts', () => ({ db: mocks.db, connection: { end: mocks.end } }));
 vi.mock('./seeds/index.ts', () => ({
@@ -25,6 +26,7 @@ vi.mock('./seeds/index.ts', () => ({
 vi.mock('./seeds/helpers/index.ts', () => ({
   truncateTables: mocks.truncateTables,
   synchronizeSeedSequences: mocks.synchronizeSeedSequences,
+  writeSyntheticDataMarker: mocks.writeSyntheticDataMarker,
 }));
 
 const stages = [
@@ -35,6 +37,7 @@ const stages = [
   'seedInventory',
   'seedSystem',
   'synchronizeSeedSequences',
+  'writeSyntheticDataMarker',
   'end',
 ] as const;
 
@@ -53,7 +56,11 @@ describe('seed command lifecycle', () => {
     await vi.waitFor(() => expect(mocks.end).toHaveBeenCalledTimes(1));
     for (const [index, stage] of stages.entries()) {
       expect(mocks[stage]).toHaveBeenCalledTimes(1);
-      if (stage !== 'end') expect(mocks[stage]).toHaveBeenCalledWith(mocks.db);
+      if (stage === 'writeSyntheticDataMarker') {
+        expect(mocks[stage]).toHaveBeenCalledWith(mocks.db, 'local');
+      } else if (stage !== 'end') {
+        expect(mocks[stage]).toHaveBeenCalledWith(mocks.db);
+      }
       if (index > 0) {
         expect(mocks[stages[index - 1]].mock.invocationCallOrder[0]).toBeLessThan(
           mocks[stage].mock.invocationCallOrder[0],

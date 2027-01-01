@@ -31,7 +31,12 @@ describe('seeded database generated IDs', () => {
     await testDb.sql`insert into public.seed_sequence_control (id) values (1000)`;
     await run(process.execPath, [resolve(root, 'db/node_modules/tsx/dist/cli.mjs'), 'seed.ts'], {
       cwd: resolve(root, 'db'),
-      env: { ...process.env, DATABASE_URL: inject('integrationDatabaseUrl'), DB_SEEDING: 'true' },
+      env: {
+        ...process.env,
+        APP_ENV: 'local',
+        DATABASE_URL: inject('integrationDatabaseUrl'),
+        DB_SEEDING: 'true',
+      },
       maxBuffer: 10 * 1024 * 1024,
     });
   });
@@ -102,7 +107,12 @@ describe('seeded database generated IDs', () => {
     await expect(
       run(process.execPath, [resolve(root, 'db/node_modules/tsx/dist/cli.mjs'), 'seed.ts'], {
         cwd: resolve(root, 'db'),
-        env: { ...process.env, DATABASE_URL: missingDatabase.toString(), DB_SEEDING: 'true' },
+        env: {
+          ...process.env,
+          APP_ENV: 'local',
+          DATABASE_URL: missingDatabase.toString(),
+          DB_SEEDING: 'true',
+        },
       }),
     ).rejects.toMatchObject({
       code: 1,

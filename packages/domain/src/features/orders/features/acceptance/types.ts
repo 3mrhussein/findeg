@@ -1,11 +1,10 @@
-import type { StockAllocation, StockBalance, Warehouse } from '../../../inventory';
 import type { AcceptedOrder } from '../../types';
 import type { ConfirmationTerms } from '../confirmation';
 import type { EgyptianMobile, OrderBuyer, ShippingAddress } from '../order-contact';
 import type { OrderReference } from '../order-reference';
 import type { Quote } from '../quote';
 
-/** What Order Acceptance needs: the buyer's details, the fresh Quote and its confirmation, and the stock. */
+/** What Order Acceptance needs: the buyer's details, the fresh Quote and its confirmation. */
 export interface OrderAcceptanceRequest {
   reference: OrderReference;
   buyer: OrderBuyer;
@@ -18,13 +17,9 @@ export interface OrderAcceptanceRequest {
   confirmation: string;
   /** Checkout's digest of Confirmation terms. */
   digestTerms: (terms: ConfirmationTerms) => string;
-  /** The stock of the Order's variants, read under lock. */
-  stock: { balances: readonly StockBalance[]; warehouses: readonly Warehouse[] };
 }
 
-/** An accepted Order and the stock to hold for it. */
+/** An accepted Order. Stock is reserved later at staff confirmation (ADR-0024). */
 export interface OrderAcceptance {
   order: AcceptedOrder;
-  /** Add the stored Order's id to each to make its Stock Reservations. */
-  stock: StockAllocation[];
 }

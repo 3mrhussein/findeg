@@ -5,15 +5,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Order } from '@findeg/orders';
 import type { OrderStatus, PaymentStatus } from '@findeg/domain/types';
 
-const { updateOrderStatusAction, updateOrderPaymentStatusAction, toast } = vi.hoisted(() => ({
+const {
+  confirmOrderAction,
+  updateOrderStatusAction,
+  updateOrderPaymentStatusAction,
+  updateOrderTrackingAction,
+  toast,
+} = vi.hoisted(() => ({
+  confirmOrderAction: vi.fn(),
   updateOrderStatusAction: vi.fn(),
   updateOrderPaymentStatusAction: vi.fn(),
+  updateOrderTrackingAction: vi.fn(),
   toast: vi.fn(),
 }));
 
 vi.mock('@data/orders/actions', () => ({
+  confirmOrderAction,
   updateOrderStatusAction,
   updateOrderPaymentStatusAction,
+  updateOrderTrackingAction,
 }));
 vi.mock('@i18n/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@hooks/use-toast', () => ({ useToast: () => ({ toast }) }));
@@ -86,7 +96,7 @@ describe('Order payment actions', () => {
   });
 
   it('reports a failed tracking request instead of throwing when the server action rejects', async () => {
-    updateOrderStatusAction.mockRejectedValue(new Error('Failed to fetch'));
+    updateOrderTrackingAction.mockRejectedValue(new Error('Failed to fetch'));
     render(<OrderPaymentFulfillment order={order('processing', 'paid')} />);
 
     fireEvent.change(screen.getByPlaceholderText(/tracking/i), { target: { value: 'TRK-1' } });
@@ -96,6 +106,29 @@ describe('Order payment actions', () => {
       expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({ title: 'Update failed', variant: 'destructive' }),
       ),
+    );
+  });
+
+  it('updates tracking number on an already-confirmed order via updateOrderTrackingAction', async () => {
+    updateOrderTrackingAction.mockResolvedValue({
+      ok: true,
+      data: { changed: true, trackingNumber: 'AWB-42' },
+    });
+    render(<OrderPaymentFulfillment order={order('confirmed', 'unpaid')} />);
+
+    fireEvent.change(screen.getByPlaceholderText(/tracking/i), { target: { value: 'AWB-42' } });
+    fireEvent.click(screen.getByRole('button', { name: /^update$/i }));
+
+    await waitFor(() =>
+      expect(updateOrderTrackingAction).toHaveBeenCalledWith({
+        orderId: 7,
+        trackingNumber: 'AWB-42',
+      }),
+    );
+    expect(confirmOrderAction).not.toHaveBeenCalled();
+    expect(updateOrderStatusAction).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Tracking information updated' }),
     );
   });
 });

@@ -958,7 +958,16 @@
       "ShippedCancelHint": "Cancel a shipped Order only once the parcel is back in the warehouse: cancelling returns its units to available stock.",
       "FulfillmentTracking": "Fulfillment Tracking",
       "TrackingPlaceholder": "AWB / Tracking #",
-      "Update": "Update"
+      "Update": "Update",
+      "ActionFailed": "Failed",
+      "NotAuthorizedToChangeOrders": "Not authorized to change orders",
+      "InvalidStatusTransition": "An Order cannot move from {from} to {to}",
+      "InsufficientStockTitle": "Insufficient stock to confirm this order",
+      "InsufficientStockSummary": "Insufficient stock ({summary})",
+      "InsufficientStockDetail": "Insufficient stock: {summary}",
+      "ShortfallBulkItem": "variant #{variantId}: need {requested}, have {available}",
+      "ShortfallDetailItem": "{name}: requested {requested}, available {available}",
+      "VariantFallback": "Variant #{variantId}"
     }
   }
 }

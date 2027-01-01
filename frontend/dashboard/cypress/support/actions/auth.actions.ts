@@ -20,7 +20,7 @@ interface AuthApiResponse {
  *
  */
 export function loginAsAdminThroughUi(): void {
-  const adminEmail = resolveCypressEnv('ADMIN_EMAIL', 'admin@findeg.com');
+  const adminEmail = resolveCypressEnv('ADMIN_EMAIL', 'admin@example.com');
   const adminPassword = resolveCypressEnv('ADMIN_PASSWORD', 'admin');
 
   cy.get(adminSelectors.emailInput).clear().type(adminEmail);
@@ -46,7 +46,7 @@ export function loginAsAdminThroughUi(): void {
  *
  */
 export function loginAsAdminSession(): void {
-  const adminEmail = resolveCypressEnv('ADMIN_EMAIL', 'admin@findeg.com');
+  const adminEmail = resolveCypressEnv('ADMIN_EMAIL', 'admin@example.com');
 
   cy.session(
     adminEmail,
@@ -73,7 +73,7 @@ export function loginAsAdminSession(): void {
  *
  */
 export function fetchAdminToken(): Cypress.Chainable<string> {
-  const adminEmail = resolveCypressEnv('ADMIN_EMAIL', 'admin@findeg.com');
+  const adminEmail = resolveCypressEnv('ADMIN_EMAIL', 'admin@example.com');
   const adminPassword = resolveCypressEnv('ADMIN_PASSWORD', 'admin');
 
   return cy

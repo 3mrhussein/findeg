@@ -13,6 +13,8 @@ import { mapDomainError } from '../../checkout-errors/helpers';
 import { computeConfirmation } from '../../checkout-quote/helpers';
 import { CheckoutService } from '../helpers';
 
+const QUOTE_SECRET = 'checkout-quote-test-secret-at-least-32-chars';
+
 const line = (variantId: number, unitPrice: string, quantity = 1) => ({
   variantId: variantId as VariantId,
   sku: sku(`SKU-${String(variantId)}`),
@@ -59,7 +61,7 @@ describe('Checkout domain wiring', () => {
     ).toMatchObject({
       status: 409,
       error: {
-        code: 'insufficient-stock',
+        code: 'ORDERS_INSUFFICIENT_STOCK',
         shortfalls: [{ variantId: 1, requested: 2, available: 1 }],
       },
     });
@@ -68,7 +70,9 @@ describe('Checkout domain wiring', () => {
   it('ignores even malformed environment shipping overrides', () => {
     vi.stubEnv('CHECKOUT_FLAT_SHIPPING_FEE', '1.005');
     try {
-      expect(() => new CheckoutService({ enqueue: async () => {} })).not.toThrow();
+      expect(
+        () => new CheckoutService({ enqueue: async () => {}, quoteSecret: QUOTE_SECRET }),
+      ).not.toThrow();
       expect(
         moneyToDecimal(priceQuote({ kind: 'cart' }, [line(1, '1.00')], new Date()).totals.shipping),
       ).toBe('50.00');
@@ -78,7 +82,7 @@ describe('Checkout domain wiring', () => {
   });
 
   it('refuses merged overflow at the command boundary before storage', async () => {
-    const service = new CheckoutService({ enqueue: async () => {} });
+    const service = new CheckoutService({ enqueue: async () => {}, quoteSecret: QUOTE_SECRET });
     const lines = [
       { variantId: 1, quantity: 998 },
       { variantId: 1, quantity: 2 },

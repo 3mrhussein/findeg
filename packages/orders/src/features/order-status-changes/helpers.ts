@@ -5,13 +5,19 @@ import {
   changePaymentStatus,
   isNotifiedOrderStatus,
   moneyFromDecimal,
+  ORDER_STATUS_TRANSITIONS,
   refundOrder,
 } from '@findeg/domain';
+import { assertInvariant, err, ok } from '@findeg/domain-errors';
 import { getOrderPaymentStatus } from '@findeg/payments';
 import { audit, outbox } from '@findeg/platform';
 import { ORDER_STATUS_KIND, orderStatusId } from '../order-events';
-import { mapOrderRuleError, OrderNotFoundError } from '../order-errors';
-import { assertCanWriteOrders, type OrderStaffActor } from '../write-permission';
+import {
+  InvalidOrderStatusTransitionError,
+  mapOrderRuleError,
+  OrderNotFoundError,
+} from '../order-errors';
+import { assertCanWriteOrders, canWriteOrders, type OrderStaffActor } from '../write-permission';
 import { orderStatusUpdateSchema, paymentStatusSchema } from '../input-schemas/helpers';
 import type { OrderStatusUpdate } from '../input-schemas';
 import { positiveId } from '../validation';
@@ -19,11 +25,14 @@ import type { OrderContext, Orders } from '../../types';
 
 const loadInventory = () => import('@findeg/inventory');
 
-/** Staff commands that change an Order's status, refund it, or change its payment status. */
+/** Staff commands that change an Order's status, tracking number, refund it, or change its payment status. */
 export function createOrderStatusChanges({
   database,
   now,
-}: OrderContext): Pick<Orders, 'changeStatus' | 'refund' | 'changePaymentStatus'> {
+}: OrderContext): Pick<
+  Orders,
+  'changeStatus' | 'updateTrackingNumber' | 'refund' | 'changePaymentStatus'
+> {
   async function applyStatusChange(
     actor: OrderStaffActor,
     id: number,
@@ -51,13 +60,26 @@ export function createOrderStatusChanges({
           : order.paymentStatus;
       const effectiveOrder = { ...order, paymentStatus: mappedPaymentStatus };
       let progress;
-      try {
-        progress = isRefund
-          ? refundOrder(effectiveOrder)
-          : changeOrderStatus(effectiveOrder, update.status, update);
-      } catch (error) {
-        throw mapOrderRuleError(error, effectiveOrder, update.status);
+      let transitionError: Error | undefined;
+      if (!isRefund && update.status === 'confirmed') {
+        transitionError = new InvalidOrderStatusTransitionError(
+          order.status,
+          'confirmed',
+          [...ORDER_STATUS_TRANSITIONS[order.status]].filter((target) => target !== 'confirmed'),
+          'Order confirmation must use confirmOrder',
+        );
+      } else {
+        try {
+          progress = isRefund
+            ? refundOrder(effectiveOrder)
+            : changeOrderStatus(effectiveOrder, update.status, update);
+        } catch (error) {
+          const mapped = mapOrderRuleError(error, effectiveOrder, update.status);
+          transitionError = mapped instanceof Error ? mapped : new Error(String(mapped));
+        }
       }
+      if (transitionError) throw transitionError;
+      assertInvariant(progress, 'Expected order progress transition result');
       if (!progress.changed)
         return { changed: false, previousStatus: order.status, status: order.status };
       if (progress.stockSettlement === 'consume') {
@@ -115,6 +137,43 @@ export function createOrderStatusChanges({
   return {
     async changeStatus(actor, id, input) {
       return applyStatusChange(actor, id, input);
+    },
+    async updateTrackingNumber(actor, id, trackingNumber) {
+      if (!canWriteOrders(actor)) {
+        return err('ORDERS_NOT_AUTHORIZED');
+      }
+      if (!positiveId.safeParse(id).success) {
+        return err('ORDERS_INVALID_ORDER_ID', { orderId: id });
+      }
+      const normalized = trackingNumber.trim();
+      if (!normalized || normalized.length > 120) {
+        return err('ORDERS_INVALID_TRACKING_NUMBER');
+      }
+      const db = await database();
+      return db.transaction(async (tx) => {
+        const order = (await tx.select().from(orders).where(eq(orders.id, id)).for('update')).at(0);
+        if (!order) {
+          return err('ORDERS_NOT_FOUND', { orderId: id });
+        }
+        if (order.trackingNumber === normalized) {
+          return ok({ changed: false, trackingNumber: order.trackingNumber });
+        }
+        const changedAt = now();
+        await tx
+          .update(orders)
+          .set({ trackingNumber: normalized, updatedAt: changedAt })
+          .where(eq(orders.id, id));
+        await audit.record(tx, {
+          adminUserId: actor.userId,
+          entityType: 'order',
+          entityId: String(id),
+          action: 'update_tracking_number',
+          oldValues: { trackingNumber: order.trackingNumber },
+          newValues: { trackingNumber: normalized },
+          createdAt: changedAt,
+        });
+        return ok({ changed: true, trackingNumber: normalized });
+      });
     },
     async refund(actor, id) {
       return applyStatusChange(actor, id, { status: 'refunded' }, true);

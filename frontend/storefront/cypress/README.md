@@ -37,7 +37,7 @@ This project uses a layered Cypress structure so tests stay maintainable as UI e
 Configured in `cypress.config.ts` (override through CLI/CI env):
 
 - `LOCALE` (default `en`)
-- `ADMIN_EMAIL` (default `admin@findeg.com`)
+- `ADMIN_EMAIL` (default `admin@example.com`)
 - `ADMIN_PASSWORD` (default `admin`)
 
 ## Strict release coverage and quarantine

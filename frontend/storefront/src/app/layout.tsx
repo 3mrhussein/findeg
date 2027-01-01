@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from 'react';
 import localFont from 'next/font/local';
 import { cn } from '@lib/utils';
 import { getLocale } from 'next-intl/server';
+import { StagingBanner } from '@components/shared/StagingBanner';
 
 const inter = localFont({
   src: [
@@ -66,6 +67,9 @@ async function LocalizedDocument({ children }: { children: ReactNode }) {
         />
       </head>
       <body suppressHydrationWarning className="min-h-screen bg-background font-sans antialiased">
+        <Suspense fallback={null}>
+          <StagingBanner />
+        </Suspense>
         <div
           className={cn(
             'flex min-h-screen flex-col',

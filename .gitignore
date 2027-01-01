@@ -62,3 +62,7 @@ fullstack-commerce
 
 # Vitest coverage artifacts
 **/coverage/
+
+# Playwright artifacts
+test-results/
+playwright-report/

@@ -18,6 +18,7 @@ import {
   getFiltered,
   getOrdersCountByStatus,
   getRecent,
+  getReferencesByIds,
   getTotalRevenue,
   hasPurchasedProduct,
   isOrderReferenceConflict,
@@ -114,6 +115,28 @@ describe('orders queries', () => {
       order: { customerName: 'Guest Name', customerEmail: 'guest@example.com' },
       items: [],
     });
+
+    expect(
+      await getReferencesByIds([], {
+        select: vi.fn(),
+      } as unknown as OrderReadExecutor),
+    ).toEqual(new Map());
+    const refSelect = vi.fn().mockReturnValue(
+      chainable([
+        { id: 1, orderReference: 'FE-000001' },
+        { id: 2, orderReference: 'FE-000002' },
+      ]),
+    );
+    const refs = await getReferencesByIds([1, 2, 1], {
+      select: refSelect,
+    } as unknown as OrderReadExecutor);
+    expect(refSelect).toHaveBeenCalledTimes(1);
+    expect(refs).toEqual(
+      new Map([
+        [1, 'FE-000001'],
+        [2, 'FE-000002'],
+      ]),
+    );
 
     const filtered = await getFiltered(
       {
