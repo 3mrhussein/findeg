@@ -234,7 +234,7 @@ export const partnerFixtureTasks = {
 
       // Insert attributed order
       const [order] = await sql<{ id: number }[]>`
-        insert into sales.orders
+        insert into orders.orders
           (order_reference, guest_email, business_partner_id, school_supply_list_id,
            school_supply_list_public_code, school_supply_list_published_at,
            status, payment_status, subtotal, total_amount, currency,
@@ -258,7 +258,7 @@ export const partnerFixtureTasks = {
 
       if (variant) {
         await sql`
-          insert into sales.order_items
+          insert into orders.order_items
             (order_id, product_id, variant_id, quantity, unit_price, line_total, product_name_snapshot)
           values (
             ${order.id},
@@ -375,7 +375,7 @@ export const partnerFixtureTasks = {
       const startsAt = options.startsAt ? new Date(options.startsAt) : new Date();
       const endsAt = options.endsAt ? new Date(options.endsAt) : null;
       await sql`
-        insert into sales.list_offers (list_id, basis_points, starts_at, ends_at)
+        insert into pricing.list_offers (list_id, basis_points, starts_at, ends_at)
         values (${options.listId}, ${options.basisPoints}, ${startsAt}, ${endsAt})
         on conflict (list_id) do update set
           basis_points = excluded.basis_points,
@@ -398,7 +398,7 @@ export const partnerFixtureTasks = {
         { listId: number; basisPoints: number; startsAt: Date; endsAt: Date | null }[]
       >`
         select list_id as "listId", basis_points as "basisPoints", starts_at as "startsAt", ends_at as "endsAt"
-        from sales.list_offers
+        from pricing.list_offers
         where list_id = ${options.listId}
       `;
       if (!offer) return null;

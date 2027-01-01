@@ -2,14 +2,14 @@ import { sql } from 'drizzle-orm';
 import { LIST_OFFER_MIN_BASIS_POINTS, LIST_OFFER_MAX_BASIS_POINTS } from '@findeg/domain';
 import { sqlLiteral } from '../sql-values';
 import { check, integer, timestamp } from 'drizzle-orm/pg-core';
-import { salesSchema } from '../schemas';
+import { pricingSchema } from '../schemas';
 
 /**
  * A List Offer: a percentage discount on one School Supply List (ADR-0007).
  * One row per list; a list with no row has no offer. It sits outside the list's publish
  * freeze, so Staff can change it without republishing.
  */
-export const listOffers = salesSchema.table(
+export const listOffers = pricingSchema.table(
   'list_offers',
   {
     listId: integer('list_id').primaryKey(),

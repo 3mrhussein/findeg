@@ -14,7 +14,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
-import { products } from '../catalog/products';
+import { products } from './products';
 import { users } from '../identity/users';
 import { catalogSchema } from '../schemas';
 

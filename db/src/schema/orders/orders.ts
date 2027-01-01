@@ -28,7 +28,7 @@ import {
   boolean,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
-import { salesSchema } from '../schemas';
+import { ordersSchema } from '../schemas';
 import { users } from '../identity/users';
 import { products } from '../catalog/products';
 import { productVariants } from '../catalog/product-variants';
@@ -43,7 +43,7 @@ export function generateOrderReference() {
 /**
  * Orders Table
  */
-export const orders = salesSchema.table(
+export const orders = ordersSchema.table(
   'orders',
   {
     id: serial('id').primaryKey(),
@@ -121,7 +121,7 @@ export const orders = salesSchema.table(
 /**
  * Order Items Table
  */
-export const orderItems = salesSchema.table(
+export const orderItems = ordersSchema.table(
   'order_items',
   {
     id: serial('id').primaryKey(),
@@ -203,7 +203,7 @@ export const orderItemsRelations = relations(orderItems, ({ one }) => ({
  *
  * Append-only internal notes on orders, with author and time.
  */
-export const orderNotes = salesSchema.table(
+export const orderNotes = ordersSchema.table(
   'order_notes',
   {
     id: serial('id').primaryKey(),

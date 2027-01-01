@@ -1,12 +1,12 @@
 {
-  "id": "5a14bfb4-a073-4765-8e9e-d04137b14b5b",
+  "id": "229eccb8-720a-401f-84bc-d320d02a774e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "sales.addresses": {
+    "identity.addresses": {
       "name": "addresses",
-      "schema": "sales",
+      "schema": "identity",
       "columns": {
         "id": {
           "name": "id",
@@ -104,7 +104,18 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "addresses_user_id_users_id_fk": {
+          "name": "addresses_user_id_users_id_fk",
+          "tableFrom": "addresses",
+          "tableTo": "users",
+          "schemaTo": "identity",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -198,12 +209,8 @@
           "tableFrom": "auth_accounts",
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -283,9 +290,7 @@
         "guest_principals_guest_key_unique": {
           "name": "guest_principals_guest_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "guest_key"
-          ]
+          "columns": ["guest_key"]
         }
       },
       "policies": {},
@@ -380,12 +385,8 @@
           "tableFrom": "organization_memberships",
           "tableTo": "organizations",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -394,12 +395,8 @@
           "tableFrom": "organization_memberships",
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -492,9 +489,7 @@
         "organizations_code_unique": {
           "name": "organizations_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -546,12 +541,8 @@
           "tableFrom": "password_credentials",
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -662,12 +653,8 @@
           "tableFrom": "payment_methods",
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -753,9 +740,7 @@
         "permissions_code_unique": {
           "name": "permissions_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -793,12 +778,8 @@
           "tableFrom": "role_permissions",
           "tableTo": "roles",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["role_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -807,12 +788,8 @@
           "tableFrom": "role_permissions",
           "tableTo": "permissions",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "permission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["permission_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -820,10 +797,7 @@
       "compositePrimaryKeys": {
         "role_permissions_role_id_permission_id_pk": {
           "name": "role_permissions_role_id_permission_id_pk",
-          "columns": [
-            "role_id",
-            "permission_id"
-          ]
+          "columns": ["role_id", "permission_id"]
         }
       },
       "uniqueConstraints": {},
@@ -906,9 +880,7 @@
         "roles_code_unique": {
           "name": "roles_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -1002,12 +974,8 @@
           "tableFrom": "user_permissions",
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1016,12 +984,8 @@
           "tableFrom": "user_permissions",
           "tableTo": "permissions",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "permission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["permission_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1030,12 +994,8 @@
           "tableFrom": "user_permissions",
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "granted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["granted_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1145,12 +1105,8 @@
           "tableFrom": "user_roles",
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1159,12 +1115,8 @@
           "tableFrom": "user_roles",
           "tableTo": "roles",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["role_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1173,12 +1125,8 @@
           "tableFrom": "user_roles",
           "tableTo": "organizations",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1286,9 +1234,7 @@
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -1359,9 +1305,7 @@
         "business_partners_code_unique": {
           "name": "business_partners_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -1472,12 +1416,8 @@
           "tableFrom": "partner_access_history",
           "tableTo": "business_partners",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "business_partner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["business_partner_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1486,12 +1426,8 @@
           "tableFrom": "partner_access_history",
           "tableTo": "partner_memberships",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "membership_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["membership_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1500,12 +1436,8 @@
           "tableFrom": "partner_access_history",
           "tableTo": "partner_invitations",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "invitation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invitation_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1514,12 +1446,8 @@
           "tableFrom": "partner_access_history",
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "actor_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1576,12 +1504,8 @@
           "tableFrom": "partner_invitation_tokens",
           "tableTo": "partner_invitations",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "invitation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invitation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1591,9 +1515,7 @@
         "partner_invitation_tokens_token_digest_unique": {
           "name": "partner_invitation_tokens_token_digest_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_digest"
-          ]
+          "columns": ["token_digest"]
         }
       },
       "policies": {},
@@ -1685,12 +1607,8 @@
           "tableFrom": "partner_invitations",
           "tableTo": "business_partners",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "business_partner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["business_partner_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1699,12 +1617,8 @@
           "tableFrom": "partner_invitations",
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "invited_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invited_by_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1817,12 +1731,8 @@
           "tableFrom": "partner_memberships",
           "tableTo": "business_partners",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "business_partner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["business_partner_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1831,12 +1741,8 @@
           "tableFrom": "partner_memberships",
           "tableTo": "users",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1845,12 +1751,8 @@
           "tableFrom": "partner_memberships",
           "tableTo": "partner_invitations",
           "schemaTo": "identity",
-          "columnsFrom": [
-            "invitation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invitation_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1860,9 +1762,7 @@
         "partner_memberships_invitation_id_unique": {
           "name": "partner_memberships_invitation_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "invitation_id"
-          ]
+          "columns": ["invitation_id"]
         }
       },
       "policies": {},
@@ -1942,9 +1842,7 @@
         "brands_slug_unique": {
           "name": "brands_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -2043,9 +1941,7 @@
         "categories_slug_unique": {
           "name": "categories_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -2076,12 +1972,8 @@
           "tableFrom": "collection_tags",
           "tableTo": "collections",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "collection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["collection_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2090,12 +1982,8 @@
           "tableFrom": "collection_tags",
           "tableTo": "tags",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "tag_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["tag_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2103,10 +1991,7 @@
       "compositePrimaryKeys": {
         "collection_tags_collection_id_tag_id_pk": {
           "name": "collection_tags_collection_id_tag_id_pk",
-          "columns": [
-            "collection_id",
-            "tag_id"
-          ]
+          "columns": ["collection_id", "tag_id"]
         }
       },
       "uniqueConstraints": {},
@@ -2185,9 +2070,7 @@
         "collections_slug_unique": {
           "name": "collections_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -2283,12 +2166,8 @@
           "tableFrom": "products",
           "tableTo": "categories",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "category_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["category_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2297,12 +2176,8 @@
           "tableFrom": "products",
           "tableTo": "brands",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "brand_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["brand_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2312,9 +2187,7 @@
         "products_slug_unique": {
           "name": "products_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -2504,12 +2377,8 @@
           "tableFrom": "product_variants",
           "tableTo": "products",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["product_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2519,9 +2388,7 @@
         "product_variants_sku_unique": {
           "name": "product_variants_sku_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "sku"
-          ]
+          "columns": ["sku"]
         }
       },
       "policies": {},
@@ -2595,12 +2462,8 @@
           "tableFrom": "variant_attributes",
           "tableTo": "product_variants",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "variant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["variant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2609,12 +2472,8 @@
           "tableFrom": "variant_attributes",
           "tableTo": "attributes",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "attribute_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["attribute_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2622,10 +2481,7 @@
       "compositePrimaryKeys": {
         "variant_attributes_variant_id_attribute_id_pk": {
           "name": "variant_attributes_variant_id_attribute_id_pk",
-          "columns": [
-            "variant_id",
-            "attribute_id"
-          ]
+          "columns": ["variant_id", "attribute_id"]
         }
       },
       "uniqueConstraints": {},
@@ -2699,12 +2555,8 @@
           "tableFrom": "variant_images",
           "tableTo": "product_variants",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "variant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["variant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2798,9 +2650,7 @@
         "attributes_key_unique": {
           "name": "attributes_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"]
         }
       },
       "policies": {},
@@ -2875,12 +2725,8 @@
           "tableFrom": "product_attributes",
           "tableTo": "products",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["product_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2889,12 +2735,8 @@
           "tableFrom": "product_attributes",
           "tableTo": "attributes",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "attribute_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["attribute_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2902,10 +2744,7 @@
       "compositePrimaryKeys": {
         "product_attributes_product_id_attribute_id_pk": {
           "name": "product_attributes_product_id_attribute_id_pk",
-          "columns": [
-            "product_id",
-            "attribute_id"
-          ]
+          "columns": ["product_id", "attribute_id"]
         }
       },
       "uniqueConstraints": {},
@@ -2937,12 +2776,8 @@
           "tableFrom": "product_tags",
           "tableTo": "products",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["product_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2951,12 +2786,8 @@
           "tableFrom": "product_tags",
           "tableTo": "tags",
           "schemaTo": "catalog",
-          "columnsFrom": [
-            "tag_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["tag_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3065,18 +2896,176 @@
         "tags_slug_unique": {
           "name": "tags_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "sales.checkout_idempotency": {
+    "catalog.review_helpful_votes": {
+      "name": "review_helpful_votes",
+      "schema": "catalog",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "review_id": {
+          "name": "review_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voter_key": {
+          "name": "voter_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_review_helpful_votes_review_voter": {
+          "name": "uq_review_helpful_votes_review_voter",
+          "columns": [
+            {
+              "expression": "review_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "voter_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "review_helpful_votes_review_id_reviews_id_fk": {
+          "name": "review_helpful_votes_review_id_reviews_id_fk",
+          "tableFrom": "review_helpful_votes",
+          "tableTo": "reviews",
+          "schemaTo": "catalog",
+          "columnsFrom": ["review_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "catalog.reviews": {
+      "name": "reviews",
+      "schema": "catalog",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rating": {
+          "name": "rating",
+          "type": "numeric(2, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_verified_purchase": {
+          "name": "is_verified_purchase",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "helpful_count": {
+          "name": "helpful_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'approved'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "reviews_product_id_products_id_fk": {
+          "name": "reviews_product_id_products_id_fk",
+          "tableFrom": "reviews",
+          "tableTo": "products",
+          "schemaTo": "catalog",
+          "columnsFrom": ["product_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "orders.checkout_idempotency": {
       "name": "checkout_idempotency",
-      "schema": "sales",
+      "schema": "orders",
       "columns": {
         "id": {
           "name": "id",
@@ -3156,13 +3145,9 @@
           "name": "checkout_idempotency_order_id_orders_id_fk",
           "tableFrom": "checkout_idempotency",
           "tableTo": "orders",
-          "schemaTo": "sales",
-          "columnsFrom": [
-            "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "schemaTo": "orders",
+          "columnsFrom": ["order_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3173,120 +3158,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "sales.discount_rules": {
-      "name": "discount_rules",
-      "schema": "sales",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "min_order_amount": {
-          "name": "min_order_amount",
-          "type": "numeric(10, 2)",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "'0'"
-        },
-        "start_date": {
-          "name": "start_date",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "end_date": {
-          "name": "end_date",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "usage_limit": {
-          "name": "usage_limit",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "usage_count": {
-          "name": "usage_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "per_user_limit": {
-          "name": "per_user_limit",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "default": 1
-        },
-        "is_active": {
-          "name": "is_active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "discount_rules_code_unique": {
-          "name": "discount_rules_code_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "sales.guest_access_codes": {
+    "orders.guest_access_codes": {
       "name": "guest_access_codes",
-      "schema": "sales",
+      "schema": "orders",
       "columns": {
         "id": {
           "name": "id",
@@ -3343,13 +3217,9 @@
           "name": "guest_access_codes_request_id_guest_access_requests_id_fk",
           "tableFrom": "guest_access_codes",
           "tableTo": "guest_access_requests",
-          "schemaTo": "sales",
-          "columnsFrom": [
-            "request_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "schemaTo": "orders",
+          "columnsFrom": ["request_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3360,9 +3230,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "sales.guest_access_requests": {
+    "orders.guest_access_requests": {
       "name": "guest_access_requests",
-      "schema": "sales",
+      "schema": "orders",
       "columns": {
         "id": {
           "name": "id",
@@ -3432,13 +3302,9 @@
           "name": "guest_access_requests_order_id_orders_id_fk",
           "tableFrom": "guest_access_requests",
           "tableTo": "orders",
-          "schemaTo": "sales",
-          "columnsFrom": [
-            "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "schemaTo": "orders",
+          "columnsFrom": ["order_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3449,9 +3315,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "sales.order_items": {
+    "orders.order_items": {
       "name": "order_items",
-      "schema": "sales",
+      "schema": "orders",
       "columns": {
         "id": {
           "name": "id",
@@ -3567,13 +3433,9 @@
           "name": "order_items_order_id_orders_id_fk",
           "tableFrom": "order_items",
           "tableTo": "orders",
-          "schemaTo": "sales",
-          "columnsFrom": [
-            "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "schemaTo": "orders",
+          "columnsFrom": ["order_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3584,14 +3446,14 @@
       "checkConstraints": {
         "ck_order_items_list_attribution": {
           "name": "ck_order_items_list_attribution",
-          "value": "(\"sales\".\"order_items\".\"school_supply_list_item_id\" is null and \"sales\".\"order_items\".\"is_substitute\" is null)\n      or (\"sales\".\"order_items\".\"school_supply_list_item_id\" is not null and \"sales\".\"order_items\".\"is_substitute\" is not null)"
+          "value": "(\"orders\".\"order_items\".\"school_supply_list_item_id\" is null and \"orders\".\"order_items\".\"is_substitute\" is null)\n      or (\"orders\".\"order_items\".\"school_supply_list_item_id\" is not null and \"orders\".\"order_items\".\"is_substitute\" is not null)"
         }
       },
       "isRLSEnabled": false
     },
-    "sales.order_notes": {
+    "orders.order_notes": {
       "name": "order_notes",
-      "schema": "sales",
+      "schema": "orders",
       "columns": {
         "id": {
           "name": "id",
@@ -3653,13 +3515,9 @@
           "name": "order_notes_order_id_orders_id_fk",
           "tableFrom": "order_notes",
           "tableTo": "orders",
-          "schemaTo": "sales",
-          "columnsFrom": [
-            "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "schemaTo": "orders",
+          "columnsFrom": ["order_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3670,9 +3528,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "sales.orders": {
+    "orders.orders": {
       "name": "orders",
-      "schema": "sales",
+      "schema": "orders",
       "columns": {
         "id": {
           "name": "id",
@@ -3701,7 +3559,7 @@
         "status": {
           "name": "status",
           "type": "order_status",
-          "typeSchema": "sales",
+          "typeSchema": "orders",
           "primaryKey": false,
           "notNull": true,
           "default": "'pending'"
@@ -3709,7 +3567,7 @@
         "payment_status": {
           "name": "payment_status",
           "type": "payment_status",
-          "typeSchema": "sales",
+          "typeSchema": "orders",
           "primaryKey": false,
           "notNull": true,
           "default": "'unpaid'"
@@ -3744,7 +3602,7 @@
         "payment_method": {
           "name": "payment_method",
           "type": "payment_method",
-          "typeSchema": "sales",
+          "typeSchema": "orders",
           "primaryKey": false,
           "notNull": false
         },
@@ -3842,18 +3700,18 @@
       "checkConstraints": {
         "ck_orders_order_reference": {
           "name": "ck_orders_order_reference",
-          "value": "\"sales\".\"orders\".\"order_reference\" ~ '^FE-[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$'"
+          "value": "\"orders\".\"orders\".\"order_reference\" ~ '^FE-[0123456789ABCDEFGHJKMNPQRSTVWXYZ]{6}$'"
         },
         "ck_orders_list_attribution": {
           "name": "ck_orders_list_attribution",
-          "value": "(\"sales\".\"orders\".\"school_supply_list_id\" is null and \"sales\".\"orders\".\"school_supply_list_public_code\" is null and \"sales\".\"orders\".\"school_supply_list_published_at\" is null and \"sales\".\"orders\".\"business_partner_id\" is null)\n        or (\"sales\".\"orders\".\"school_supply_list_id\" is not null and \"sales\".\"orders\".\"school_supply_list_public_code\" is not null and \"sales\".\"orders\".\"school_supply_list_published_at\" is not null and \"sales\".\"orders\".\"business_partner_id\" is not null)"
+          "value": "(\"orders\".\"orders\".\"school_supply_list_id\" is null and \"orders\".\"orders\".\"school_supply_list_public_code\" is null and \"orders\".\"orders\".\"school_supply_list_published_at\" is null and \"orders\".\"orders\".\"business_partner_id\" is null)\n        or (\"orders\".\"orders\".\"school_supply_list_id\" is not null and \"orders\".\"orders\".\"school_supply_list_public_code\" is not null and \"orders\".\"orders\".\"school_supply_list_published_at\" is not null and \"orders\".\"orders\".\"business_partner_id\" is not null)"
         }
       },
       "isRLSEnabled": false
     },
-    "catalog.review_helpful_votes": {
-      "name": "review_helpful_votes",
-      "schema": "catalog",
+    "pricing.discount_rules": {
+      "name": "discount_rules",
+      "schema": "pricing",
       "columns": {
         "id": {
           "name": "id",
@@ -3861,125 +3719,75 @@
           "primaryKey": true,
           "notNull": true
         },
-        "review_id": {
-          "name": "review_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "voter_key": {
-          "name": "voter_key",
+        "code": {
+          "name": "code",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "uq_review_helpful_votes_review_voter": {
-          "name": "uq_review_helpful_votes_review_voter",
-          "columns": [
-            {
-              "expression": "review_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "voter_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "review_helpful_votes_review_id_reviews_id_fk": {
-          "name": "review_helpful_votes_review_id_reviews_id_fk",
-          "tableFrom": "review_helpful_votes",
-          "tableTo": "reviews",
-          "schemaTo": "catalog",
-          "columnsFrom": [
-            "review_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "catalog.reviews": {
-      "name": "reviews",
-      "schema": "catalog",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "product_id": {
-          "name": "product_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rating": {
-          "name": "rating",
-          "type": "numeric(2, 1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "comment": {
-          "name": "comment",
+        "description": {
+          "name": "description",
           "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "is_verified_purchase": {
-          "name": "is_verified_purchase",
-          "type": "boolean",
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "numeric(10, 2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "min_order_amount": {
+          "name": "min_order_amount",
+          "type": "numeric(10, 2)",
           "primaryKey": false,
           "notNull": false,
-          "default": false
+          "default": "'0'"
         },
-        "helpful_count": {
-          "name": "helpful_count",
+        "start_date": {
+          "name": "start_date",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "usage_limit": {
+          "name": "usage_limit",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "usage_count": {
+          "name": "usage_count",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
-        "status": {
-          "name": "status",
-          "type": "text",
+        "per_user_limit": {
+          "name": "per_user_limit",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
-          "default": "'approved'"
+          "default": 1
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "created_at": {
           "name": "created_at",
@@ -3997,31 +3805,22 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "reviews_product_id_products_id_fk": {
-          "name": "reviews_product_id_products_id_fk",
-          "tableFrom": "reviews",
-          "tableTo": "products",
-          "schemaTo": "catalog",
-          "columnsFrom": [
-            "product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "discount_rules_code_unique": {
+          "name": "discount_rules_code_unique",
+          "nullsNotDistinct": false,
+          "columns": ["code"]
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "sales.list_offers": {
+    "pricing.list_offers": {
       "name": "list_offers",
-      "schema": "sales",
+      "schema": "pricing",
       "columns": {
         "list_id": {
           "name": "list_id",
@@ -4063,11 +3862,11 @@
       "checkConstraints": {
         "ck_list_offers_basis_points": {
           "name": "ck_list_offers_basis_points",
-          "value": "\"sales\".\"list_offers\".\"basis_points\" between 0 and 10000"
+          "value": "\"pricing\".\"list_offers\".\"basis_points\" between 0 and 10000"
         },
         "ck_list_offers_window": {
           "name": "ck_list_offers_window",
-          "value": "\"sales\".\"list_offers\".\"ends_at\" is null or \"sales\".\"list_offers\".\"ends_at\" > \"sales\".\"list_offers\".\"starts_at\""
+          "value": "\"pricing\".\"list_offers\".\"ends_at\" is null or \"pricing\".\"list_offers\".\"ends_at\" > \"pricing\".\"list_offers\".\"starts_at\""
         }
       },
       "isRLSEnabled": false
@@ -4160,12 +3959,8 @@
           "tableFrom": "inventory_balances",
           "tableTo": "warehouses",
           "schemaTo": "inventory",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4319,12 +4114,8 @@
           "tableFrom": "stock_movements",
           "tableTo": "warehouses",
           "schemaTo": "inventory",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4433,12 +4224,8 @@
           "tableFrom": "stock_reservations",
           "tableTo": "warehouses",
           "schemaTo": "inventory",
-          "columnsFrom": [
-            "warehouse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["warehouse_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4498,9 +4285,7 @@
         "warehouses_code_unique": {
           "name": "warehouses_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "code"
-          ]
+          "columns": ["code"]
         }
       },
       "policies": {},
@@ -4680,12 +4465,8 @@
           "tableFrom": "school_supply_list_items",
           "tableTo": "school_supply_lists",
           "schemaTo": "school_engine",
-          "columnsFrom": [
-            "list_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["list_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4856,12 +4637,8 @@
           "tableFrom": "school_supply_lists",
           "tableTo": "school_supply_lists",
           "schemaTo": "school_engine",
-          "columnsFrom": [
-            "source_list_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_list_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4870,12 +4647,8 @@
           "tableFrom": "school_supply_lists",
           "tableTo": "school_supply_lists",
           "schemaTo": "school_engine",
-          "columnsFrom": [
-            "replaces_list_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["replaces_list_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4884,12 +4657,8 @@
           "tableFrom": "school_supply_lists",
           "tableTo": "school_supply_lists",
           "schemaTo": "school_engine",
-          "columnsFrom": [
-            "replaced_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["replaced_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4899,9 +4668,7 @@
         "school_supply_lists_public_code_unique": {
           "name": "school_supply_lists_public_code_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "public_code"
-          ]
+          "columns": ["public_code"]
         }
       },
       "policies": {},
@@ -5360,15 +5127,11 @@
     "identity.actor_type": {
       "name": "actor_type",
       "schema": "identity",
-      "values": [
-        "guest",
-        "user",
-        "service"
-      ]
+      "values": ["guest", "user", "service"]
     },
-    "sales.order_status": {
+    "orders.order_status": {
       "name": "order_status",
-      "schema": "sales",
+      "schema": "orders",
       "values": [
         "pending",
         "confirmed",
@@ -5379,37 +5142,28 @@
         "refunded"
       ]
     },
-    "sales.payment_method": {
+    "orders.payment_method": {
       "name": "payment_method",
-      "schema": "sales",
-      "values": [
-        "cod",
-        "card"
-      ]
+      "schema": "orders",
+      "values": ["cod", "card"]
     },
-    "sales.payment_status": {
+    "orders.payment_status": {
       "name": "payment_status",
-      "schema": "sales",
-      "values": [
-        "unpaid",
-        "paid",
-        "refunded"
-      ]
+      "schema": "orders",
+      "values": ["unpaid", "paid", "refunded"]
     },
     "identity.portal_role": {
       "name": "portal_role",
       "schema": "identity",
-      "values": [
-        "customer",
-        "staff"
-      ]
+      "values": ["customer", "staff"]
     }
   },
   "schemas": {
     "catalog": "catalog",
     "identity": "identity",
     "inventory": "inventory",
-    "sales": "sales",
+    "orders": "orders",
+    "pricing": "pricing",
     "school_engine": "school_engine",
     "system": "system"
   },

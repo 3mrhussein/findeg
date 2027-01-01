@@ -23,7 +23,7 @@ import { relations, sql } from 'drizzle-orm';
 import { inventorySchema } from '../schemas';
 import { productVariants } from '../catalog/product-variants';
 import { users } from '../identity/users';
-import { orders } from '../sales/orders';
+import { orders } from '../orders/orders';
 
 // ─── Warehouses ──────────────────────────────────────────────────────────────
 
