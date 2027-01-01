@@ -1,11 +1,6 @@
 import { serial, text, timestamp, boolean, varchar, integer } from 'drizzle-orm/pg-core';
 import { portalRoleEnum } from '../enums';
-import { relations } from 'drizzle-orm';
 import { identitySchema } from '../schemas';
-import { orders } from '../sales/orders';
-import { reviews } from '../sales/reviews';
-import { addresses } from './addresses';
-import { auditLog } from '../system/audit-log';
 
 /**
  * Users Table
@@ -37,22 +32,6 @@ export const users = identitySchema.table('users', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
-
-/**
- * User Relations
- *
- * Users can have:
- * - orders: Purchase history
- * - reviews: Product reviews
- * - addresses: Saved shipping addresses
- * - auditLogs: Admin action history (only for admin users)
- */
-export const usersRelations = relations(users, ({ many }) => ({
-  orders: many(orders),
-  reviews: many(reviews),
-  addresses: many(addresses),
-  auditLogs: many(auditLog, { relationName: 'user_audit_logs' }),
-}));
 
 /**
  * Type Exports

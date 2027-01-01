@@ -26,11 +26,11 @@ describe('Catalog search on real Postgres', () => {
   // Other test files share this database, so the suite only removes its own rows and
   // searches for invented words that no other suite uses.
   beforeEach(async () => {
-    // Cascades remove variants and inventory balances.
+    // Delete warehouses first so intra-schema cascade clears inventory_balances before products.
+    await testDb.db.delete(warehouses).where(like(warehouses.code, 'SEARCH-W%'));
     await testDb.db.delete(products).where(like(products.slug, 'search-product-%'));
     await testDb.db.delete(categories).where(like(categories.slug, 'search-cat-%'));
     await testDb.db.delete(brands).where(like(brands.slug, 'search-brand-%'));
-    await testDb.db.delete(warehouses).where(like(warehouses.code, 'SEARCH-W%'));
   });
 
   /** Materialized path is inclusive of the category's own id: "/1/3/". */

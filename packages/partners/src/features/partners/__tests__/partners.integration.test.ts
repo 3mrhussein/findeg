@@ -196,7 +196,7 @@ describe('Business Partners (Staff operations)', () => {
 
     it('returns code-locked once the partner has left onboarding', async () => {
       const partner = await create('locked-school');
-      await testDb.sql`update identity.business_partners set status = 'active' where id = ${partner.id}`;
+      await testDb.sql`update partners.business_partners set status = 'active' where id = ${partner.id}`;
 
       const result = await services.partners.updatePartner(staff, partner.id, {
         code: 'unlocked-school',
@@ -214,7 +214,7 @@ describe('Business Partners (Staff operations)', () => {
 
     it('still allows renames after onboarding', async () => {
       const partner = await create('active-rename-school');
-      await testDb.sql`update identity.business_partners set status = 'active' where id = ${partner.id}`;
+      await testDb.sql`update partners.business_partners set status = 'active' where id = ${partner.id}`;
 
       const result = await services.partners.updatePartner(staff, partner.id, {
         nameAr: 'اسم جديد',
@@ -495,10 +495,10 @@ describe('Business Partners (Staff operations)', () => {
   it('keeps the audit history append-only', async () => {
     const partner = await create('append-only-school');
     await expect(
-      testDb.sql`update identity.partner_access_history set action = 'partner.created' where business_partner_id = ${partner.id}`,
+      testDb.sql`update partners.partner_access_history set action = 'partner.created' where business_partner_id = ${partner.id}`,
     ).rejects.toThrow(/append-only/);
     await expect(
-      testDb.sql`delete from identity.partner_access_history where business_partner_id = ${partner.id}`,
+      testDb.sql`delete from partners.partner_access_history where business_partner_id = ${partner.id}`,
     ).rejects.toThrow(/append-only/);
   });
 });

@@ -99,11 +99,8 @@
       "dependsOn": ["db:generate"],
       "cache": false
     },
-    "db:push": {
-      "cache": false
-    },
     "db:seed": {
-      "dependsOn": ["db:push"],
+      "dependsOn": ["db:migrate"],
       "cache": false
     },
     "db:studio": {

@@ -23,7 +23,7 @@ import { relations, sql } from 'drizzle-orm';
 import { inventorySchema } from '../schemas';
 import { productVariants } from '../catalog/product-variants';
 import { users } from '../identity/users';
-import { orders } from '../sales/orders';
+import { orders } from '../orders/orders';
 
 // ─── Warehouses ──────────────────────────────────────────────────────────────
 
@@ -58,7 +58,7 @@ export const inventoryBalances = inventorySchema.table(
     /** Which SKU */
     variantId: integer('variant_id')
       .notNull()
-      .references(() => productVariants.id, { onDelete: 'cascade' }),
+      .references(() => productVariants.id, { onDelete: 'restrict' }),
 
     /** Which warehouse */
     warehouseId: integer('warehouse_id')
@@ -97,7 +97,7 @@ export const stockMovements = inventorySchema.table(
 
     variantId: integer('variant_id')
       .notNull()
-      .references(() => productVariants.id, { onDelete: 'cascade' }),
+      .references(() => productVariants.id, { onDelete: 'restrict' }),
 
     warehouseId: integer('warehouse_id')
       .notNull()
@@ -119,7 +119,7 @@ export const stockMovements = inventorySchema.table(
     notes: text('notes'),
 
     /** Who performed the action */
-    createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdBy: integer('created_by').references(() => users.id, { onDelete: 'restrict' }),
 
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
@@ -176,44 +176,6 @@ export const stockReservations = inventorySchema.table(
 export const warehousesRelations = relations(warehouses, ({ many }) => ({
   inventoryBalances: many(inventoryBalances),
   stockMovements: many(stockMovements),
-}));
-
-export const inventoryBalancesRelations = relations(inventoryBalances, ({ one }) => ({
-  variant: one(productVariants, {
-    fields: [inventoryBalances.variantId],
-    references: [productVariants.id],
-  }),
-  warehouse: one(warehouses, {
-    fields: [inventoryBalances.warehouseId],
-    references: [warehouses.id],
-  }),
-}));
-
-export const stockReservationsRelations = relations(stockReservations, ({ one }) => ({
-  order: one(orders, { fields: [stockReservations.orderId], references: [orders.id] }),
-  variant: one(productVariants, {
-    fields: [stockReservations.variantId],
-    references: [productVariants.id],
-  }),
-  warehouse: one(warehouses, {
-    fields: [stockReservations.warehouseId],
-    references: [warehouses.id],
-  }),
-}));
-
-export const stockMovementsRelations = relations(stockMovements, ({ one }) => ({
-  variant: one(productVariants, {
-    fields: [stockMovements.variantId],
-    references: [productVariants.id],
-  }),
-  warehouse: one(warehouses, {
-    fields: [stockMovements.warehouseId],
-    references: [warehouses.id],
-  }),
-  createdByUser: one(users, {
-    fields: [stockMovements.createdBy],
-    references: [users.id],
-  }),
 }));
 
 // ─── Type Exports ────────────────────────────────────────────────────────────
