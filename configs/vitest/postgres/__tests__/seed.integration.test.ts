@@ -3,7 +3,8 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { users, brands } from '../../../../db/src/schema';
+import { brands } from '../../../../db/src/schema/catalog';
+import { users } from '../../../../db/src/schema/identity';
 import { truncateTables } from '../../../../db/seeds/helpers';
 import { connectToTestDatabase, type TestDatabase } from '..';
 

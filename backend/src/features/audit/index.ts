@@ -1,6 +1,6 @@
 import type { IAuditLogService } from '@findeg/catalog/types';
 import type { AuditLogCreateInput, AuditLogFilters } from '@findeg/catalog/types';
-import { auditLogQueries } from '@findeg/db/queries';
+import { audit } from '@findeg/platform';
 
 /**
  * Audit Log Service
@@ -22,7 +22,7 @@ export class AuditLogService implements IAuditLogService {
    */
   async logAction(entry: AuditLogCreateInput): Promise<void> {
     try {
-      await auditLogQueries.create({
+      await audit.create({
         adminUserId: entry.adminUserId,
         entityType: entry.entityType,
         entityId: entry.entityId,
@@ -42,7 +42,7 @@ export class AuditLogService implements IAuditLogService {
    * @returns Filtered list of audit log entries.
    */
   async getLogs(filters: AuditLogFilters) {
-    const result = await auditLogQueries.getAll({
+    const result = await audit.getAll({
       page: filters.offset ? Math.floor(filters.offset / (filters.limit || 20)) + 1 : 1,
       limit: filters.limit,
       entityType: filters.entityType,
@@ -72,10 +72,7 @@ export class AuditLogService implements IAuditLogService {
    * Retrieves recent activity across the system, optionally filtered by entity types.
    */
   async getRecentActivity(opts: { limit: number; entityTypes?: string[] }) {
-    const logs = await auditLogQueries.getRecent(
-      opts.limit * (opts.entityTypes ? 3 : 1),
-      opts.entityTypes,
-    );
+    const logs = await audit.getRecent(opts.limit * (opts.entityTypes ? 3 : 1), opts.entityTypes);
     return logs.slice(0, opts.limit).map((log) => ({
       id: log.id,
       adminUserId: log.adminUserId || undefined,
@@ -96,7 +93,7 @@ export class AuditLogService implements IAuditLogService {
    * @returns Chronological list of changes for that entity.
    */
   async getEntityLogs(entityType: string, entityId: string) {
-    const logs = await auditLogQueries.getByEntity(entityType, entityId);
+    const logs = await audit.listByEntity(entityType, entityId);
     return logs.map((log) => ({
       id: log.id,
       adminUserId: log.adminUserId || undefined,

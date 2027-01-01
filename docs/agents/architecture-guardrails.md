@@ -2,11 +2,11 @@
 
 Quick reference for agents working in FindEg. Grounded in [ADR-0022](../adr/0022-bounded-contexts-data-ownership-and-platform-spine.md), [ADR-0023](../adr/0023-application-seam-and-error-model.md), and [ADR-0026](../adr/0026-payments-ledger-and-delivery-fees.md).
 
-## 1. Nine-Schema Ownership Map (52 Tables) & Acyclic Schema FK DAG
+## 1. Nine-Schema Ownership Map (54 Tables) & Acyclic Schema FK DAG
 
 | Postgres Schema | Tables | Count | Allowed Cross-Schema FK Targets |
 | --- | --- | ---: | --- |
-| `platform` | `audit_log`, `notifications`, `outbox`, `search_logs`, `server_logs` | 5 | **None** (zero outgoing FKs) |
+| `platform` | `audit_log`, `notifications`, `outbox`, `search_logs`, `server_logs`, `timers`, `feature_flags` | 7 | **None** (zero outgoing FKs) |
 | `identity` | `users`, `auth_accounts`, `password_credentials`, `organizations`, `roles`, `permissions`, `role_permissions`, `user_roles`, `user_permissions`, `organization_memberships`, `guest_principals`, `addresses` | 12 | **None** |
 | `catalog` | `brands`, `categories`, `collections`, `collection_tags`, `attributes`, `product_attributes`, `products`, `product_variants`, `variant_images`, `variant_attributes`, `tags`, `product_tags`, `reviews`, `review_helpful_votes` | 14 | `identity` (legacy `reviews.user_id` only until P4 deletes reviews) |
 | `partners` | `business_partners`, `partner_access_history`, `partner_invitations`, `partner_invitation_tokens`, `partner_memberships` | 5 | `identity` |
@@ -26,7 +26,7 @@ Quick reference for agents working in FindEg. Grounded in [ADR-0022](../adr/0022
 ## 3. Context Code Dependency DAG (L0–L7)
 
 - **L0:** `@findeg/domain-errors` (hosts browser-safe `Result<T, E>` and `assertInvariant`), `@findeg/domain`, `@findeg/env`
-- **L1:** `@findeg/db` (exports only `./connection`, `./types`, `./schema/<ctx>`), `@findeg/platform` (replaces legacy `@findeg/backend`)
+- **L1:** `@findeg/db` (exports only `./connection`, `./types*`, `./schema/<ctx>`), `@findeg/platform` (replaces legacy `@findeg/backend`)
 - **L2:** `@findeg/catalog`, `@findeg/identity`, `@findeg/payments` (`@findeg/platform/contracts` only)
 - **L3:** `@findeg/inventory` (→ `catalog`), `@findeg/school-lists` (→ `catalog`)
 - **L4:** `@findeg/pricing` (→ `catalog`, `school-lists`)
@@ -36,7 +36,7 @@ Quick reference for agents working in FindEg. Grounded in [ADR-0022](../adr/0022
 
 Import and export rules:
 - Context packages may import **only** their own `@findeg/db/schema/<ctx>` subpath, never another context's schema subpath or internals.
-- No root `@findeg/db` schema barrel; `db/src/queries/` is retired in Phase 2b.
+- No root `@findeg/db` schema barrel, `relations.ts`, or root `db/src/index.ts`; `db/src/queries/` was retired and deleted in Phase 2b (#693).
 - Cross-context reads compose parallel batch-by-ID public queries at the app seam or consuming context — zero cross-schema SQL JOINs, zero N+1 queries.
 - Every context `src/index.ts` uses explicit named exports; wildcard `export *` is forbidden.
 - `orders` reads derived payment status synchronously in-transaction via `@findeg/payments` (no `orders.payment_view`).
@@ -46,7 +46,7 @@ Import and export rules:
 - **Typed query builder everywhere:** Standardize on `tx.select()`, `tx.insert()`, `tx.update()`, and `tx.delete()` with typed operators (`eq`, `and`, `or`, `inArray`, `exists`, `isNull`, `ilike`).
 - **No `.query.*` relational API:** Do not use Drizzle's `.query.*` API; it relies on a global merged schema object and weakens per-context `@findeg/db/schema/<ctx>` isolation.
 - **Strict `sql\`...\`` scope:** Reserve `sql\`...\`` strictly for typed column/expression fragments (e.g., JSONB `->>` accessors, `COALESCE`, `SUM`, `count(*)`) referencing typed Drizzle column objects. Raw `FROM` / `JOIN` table names inside `sql\`...\`` strings are forbidden.
-- **Replace legacy raw-SQL subqueries:** When moving queries out of `db/src/queries/` into context packages in Phase 2b, replace full raw-SQL subqueries (such as `get-admin-products-list.ts`) with typed Drizzle queries plus parallel batch-by-ID composition.
+- **Legacy raw-SQL subqueries retired:** `db/src/queries/` was deleted in Phase 2b (#693); context packages use typed Drizzle queries plus parallel batch-by-ID composition.
 
 ## 5. Drizzle Migration Protocol for Parallel Agents
 
@@ -59,12 +59,14 @@ Import and export rules:
   3. Re-run `drizzle-kit generate` on top of the updated schema state.
   4. Re-run `drizzle-kit check`, apply to a clean DB, and verify zero schema drift before opening/updating the PR.
 
-## 6. Seven-Layer Mechanical CI Gate
+## 6. Mechanical CI Gate (`pnpm test:architecture` & `CI / Gate`)
 
-1. Live Postgres integrity introspection (`db:check-integrity`: 52-table map, zero cross-schema `CASCADE`/`SET NULL`, zero outgoing `platform` FKs, acyclic schema FK DAG).
-2. `dependency-cruiser` enforcing the acyclic context DAG and `@findeg/db/schema/<ctx>` scoping.
-3. Static raw-SQL scanner flagging both cross-schema table names and raw `FROM` / `JOIN` table references inside `sql\`...\`` strings (allowing typed column/expression fragments).
-4. `drizzle-kit check`, clean fresh-DB apply, and zero-drift check.
-5. App-seam `server-only`, `defineAction`, and client-bundle source-map checks.
-6. Explicit named exports check (no wildcard `export *` on context `src/index.ts`).
-7. Serialized migration ticket DAG in planning and orchestration.
+1. Live Postgres integrity introspection (`db:check-integrity`: 54-table map, zero cross-schema `CASCADE`/`SET NULL`, zero outgoing `platform` FKs, acyclic schema FK DAG).
+2. `dependency-cruiser` enforcing the acyclic context DAG and strict `@findeg/db/schema/<ctx>` scoping (zero root barrel or `db/src/schema/<other>` imports).
+3. `@findeg/db` surface lock (`scripts/architecture/db-surface.test.mjs`): deleted legacy paths stay absent, `db/package.json` `exports` locked strictly to `./connection`, `./types*`, and the 9 `./schema/<ctx>` subpaths, and zero `.query.*` calls or legacy `@findeg/db` barrel/query imports.
+4. Static raw-SQL scanner (`scripts/architecture/raw-sql-scanner.mjs`) covering `db/src/**`, `packages/*/src/**`, `backend/src/**`, and `frontend/*/src/**` — flagging cross-schema table names, retired schemas, and raw `FROM`/`JOIN`/`INTO`/`UPDATE`/`DELETE FROM` table references inside `sql\`...\`` strings.
+5. `drizzle-kit check`, clean fresh-DB apply, and zero-drift check.
+6. Explicit named exports check (`scripts/architecture/explicit-exports.test.mjs`: zero wildcard `export *` across context, platform, and `domain-errors` `src/index.ts`).
+7. Shrink-only ESLint no-throw rule (`findeg/no-context-throw` + `scripts/architecture/no-context-throw-allowlist.json`) forbidding raw `throw` in non-allowlisted context command/query modules while allowing `err('CODE')` and `assertInvariant`.
+8. App-seam `server-only`, shrink-only `'use server'` `defineAction` export-enumeration gate (`scripts/architecture/define-action-gate.test.mjs` + `define-action-allowlist.json`), and client-bundle source-map checks (see [ADR-0030](../adr/0030-security-baseline.md)).
+9. Serialized migration ticket DAG in planning and orchestration.

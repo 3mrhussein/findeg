@@ -1,20 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { eq } from 'drizzle-orm';
-import * as schema from '@findeg/db';
 import {
   attributes,
-  businessPartners,
   categories,
-  inventoryBalances,
-  partnerSchoolProfiles,
   products,
   productVariants,
+  variantAttributes,
+} from '@findeg/db/schema/catalog';
+import { inventoryBalances, warehouses } from '@findeg/db/schema/inventory';
+import { businessPartners } from '@findeg/db/schema/partners';
+import {
+  partnerSchoolProfiles,
   schoolSupplyListItems,
   schoolSupplyLists,
-  variantAttributes,
-  warehouses,
-} from '@findeg/db';
+} from '@findeg/db/schema/school-lists';
 import { type BusinessPartnerStatus as PartnerStatus } from '@findeg/domain';
 import {
   connectToTestDatabase,
@@ -806,14 +806,14 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
     const second = await readyDraft(first.list.businessPartnerId);
     const [a, b] = await runConcurrently(
       async (sql) => {
-        const db = drizzle(sql, { schema });
+        const db = drizzle(sql);
         return createSchoolSupplyListService({ db, ...createTestSchoolListPorts(db) }).publish(
           staff,
           first.list.id,
         );
       },
       async (sql) => {
-        const db = drizzle(sql, { schema });
+        const db = drizzle(sql);
         return createSchoolSupplyListService({ db, ...createTestSchoolListPorts(db) }).publish(
           staff,
           second.list.id,
@@ -852,14 +852,14 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
     const second = data(await service.cloneToDraft(staff, list.id));
     const [a, b] = await runConcurrently(
       async (sql) => {
-        const db = drizzle(sql, { schema });
+        const db = drizzle(sql);
         return createSchoolSupplyListService({ db, ...createTestSchoolListPorts(db) }).publish(
           staff,
           first.id,
         );
       },
       async (sql) => {
-        const db = drizzle(sql, { schema });
+        const db = drizzle(sql);
         return createSchoolSupplyListService({ db, ...createTestSchoolListPorts(db) }).publish(
           staff,
           second.id,

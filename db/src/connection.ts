@@ -1,7 +1,6 @@
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import env from '@findeg/env/database';
-import * as schema from './schema';
 
 /**
  * Database Connection Configuration
@@ -33,5 +32,5 @@ export const connection = postgres(env.DATABASE_URL!, {
   },
 });
 
-export const db = drizzle(connection, { schema, logger: true });
+export const db = drizzle(connection, { logger: true });
 export type Db = typeof db;

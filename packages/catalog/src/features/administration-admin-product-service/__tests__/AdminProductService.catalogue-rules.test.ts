@@ -15,7 +15,7 @@ vi.mock('@findeg/db/connection', () => ({
   Db: vi.fn(),
 }));
 
-vi.mock('@findeg/db/schema', () => ({
+vi.mock('@findeg/db/schema/catalog', () => ({
   products: {},
   productTags: {},
   productVariants: {},

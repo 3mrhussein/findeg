@@ -1,6 +1,19 @@
-import * as schema from '../src/schema/index.ts';
+import {
+  authAccounts,
+  guestPrincipals,
+  organizationMemberships,
+  organizations,
+  passwordCredentials,
+  permissions,
+  rolePermissions,
+  roles,
+  userPermissions,
+  userRoles,
+  users,
+} from '../src/schema/identity';
+import { paymentMethods } from '../src/schema/payments';
 import { eq } from 'drizzle-orm';
-import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import type { Db } from '../src/connection';
 import { prepareSeedData, hashPassword, ensureParents } from './helpers';
 
 import { z } from 'zod';
@@ -31,17 +44,17 @@ interface SeedUser {
   [key: string]: unknown;
 }
 
-export async function seedIdentity(db: PostgresJsDatabase<typeof schema>) {
+export async function seedIdentity(db: Db) {
   console.log('🌱 Seeding Identity Domain...');
 
   // 1. Permissions (Independent)
   if (permissionsData.length > 0) {
     console.log('  - Seeding Permissions...');
     await db
-      .insert(schema.permissions)
+      .insert(permissions)
       .values(
         prepareSeedData(
-          schema.permissions,
+          permissions,
           permissionsData,
           z.object({ code: PermissionCodeSchema }).passthrough(),
         ),
@@ -52,20 +65,18 @@ export async function seedIdentity(db: PostgresJsDatabase<typeof schema>) {
   if (rolesData.length > 0) {
     console.log('  - Seeding Roles...');
     await db
-      .insert(schema.roles)
-      .values(
-        prepareSeedData(schema.roles, rolesData, z.object({ code: RoleIdSchema }).passthrough()),
-      );
+      .insert(roles)
+      .values(prepareSeedData(roles, rolesData, z.object({ code: RoleIdSchema }).passthrough()));
   }
 
   // 3. Organizations (Independent)
   if (organizationsData.length > 0) {
     console.log('  - Seeding Organizations...');
     await db
-      .insert(schema.organizations)
+      .insert(organizations)
       .values(
         prepareSeedData(
-          schema.organizations,
+          organizations,
           organizationsData,
           z.object({ code: OrganizationIdSchema }).passthrough(),
         ),
@@ -75,9 +86,7 @@ export async function seedIdentity(db: PostgresJsDatabase<typeof schema>) {
   // 4. Guest Principals (Independent)
   if (guestPrincipalsData.length > 0) {
     console.log('  - Seeding Guest Principals...');
-    await db
-      .insert(schema.guestPrincipals)
-      .values(prepareSeedData(schema.guestPrincipals, guestPrincipalsData));
+    await db.insert(guestPrincipals).values(prepareSeedData(guestPrincipals, guestPrincipalsData));
   }
 
   // 5. Users & Credentials
@@ -85,14 +94,14 @@ export async function seedIdentity(db: PostgresJsDatabase<typeof schema>) {
     console.log('  - Seeding Users & Credentials...');
     for (const user of usersData as SeedUser[]) {
       const [insertedUser] = await db
-        .insert(schema.users)
-        .values(prepareSeedData(schema.users, [user])[0])
+        .insert(users)
+        .values(prepareSeedData(users, [user])[0])
         .returning();
 
       const password = user.password || 'password123';
       const passwordHash = await hashPassword(password);
 
-      await db.insert(schema.passwordCredentials).values({
+      await db.insert(passwordCredentials).values({
         userId: insertedUser.id,
         passwordHash,
         hashStrategy: 'bcrypt',
@@ -104,17 +113,17 @@ export async function seedIdentity(db: PostgresJsDatabase<typeof schema>) {
   if (rolePermissionsData.length > 0) {
     console.log('  - Seeding Role-Permissions...');
     await ensureParents(db, [
-      { table: schema.roles, name: '"identity"."roles"' },
-      { table: schema.permissions, name: '"identity"."permissions"' },
+      { table: roles, name: '"identity"."roles"' },
+      { table: permissions, name: '"identity"."permissions"' },
     ]);
     const rpInsert = await Promise.all(
       rolePermissionsData.map(async (rp) => {
-        const foundRole = await db.query.roles.findFirst({
-          where: eq(schema.roles.id, rp.roleId),
-        });
-        const foundPermission = await db.query.permissions.findFirst({
-          where: eq(schema.permissions.id, rp.permissionId),
-        });
+        const [foundRole] = await db.select().from(roles).where(eq(roles.id, rp.roleId)).limit(1);
+        const [foundPermission] = await db
+          .select()
+          .from(permissions)
+          .where(eq(permissions.id, rp.permissionId))
+          .limit(1);
 
         if (!foundRole || !foundPermission) {
           throw new Error(
@@ -129,7 +138,7 @@ export async function seedIdentity(db: PostgresJsDatabase<typeof schema>) {
         };
       }),
     );
-    await db.insert(schema.rolePermissions).values(rpInsert);
+    await db.insert(rolePermissions).values(rpInsert);
   }
 
   // 7. Dependent on Users
@@ -138,10 +147,10 @@ export async function seedIdentity(db: PostgresJsDatabase<typeof schema>) {
     if (authAccountsData.length > 0) {
       console.log('  - Seeding Auth Accounts...');
       await db
-        .insert(schema.authAccounts)
+        .insert(authAccounts)
         .values(
           prepareSeedData(
-            schema.authAccounts,
+            authAccounts,
             authAccountsData,
             z.object({ provider: AuthProviderSchema }).passthrough(),
           ),
@@ -152,17 +161,13 @@ export async function seedIdentity(db: PostgresJsDatabase<typeof schema>) {
     if (userRolesData.length > 0) {
       console.log('  - Seeding User-Roles...');
       await ensureParents(db, [
-        { table: schema.users, name: '"identity"."users"' },
-        { table: schema.roles, name: '"identity"."roles"' },
+        { table: users, name: '"identity"."users"' },
+        { table: roles, name: '"identity"."roles"' },
       ]);
       const urInsert = await Promise.all(
         userRolesData.map(async (ur) => {
-          const foundUser = await db.query.users.findFirst({
-            where: eq(schema.users.id, ur.userId),
-          });
-          const foundRole = await db.query.roles.findFirst({
-            where: eq(schema.roles.id, ur.roleId),
-          });
+          const [foundUser] = await db.select().from(users).where(eq(users.id, ur.userId)).limit(1);
+          const [foundRole] = await db.select().from(roles).where(eq(roles.id, ur.roleId)).limit(1);
 
           if (!foundUser || !foundRole) {
             throw new Error(
@@ -173,42 +178,42 @@ export async function seedIdentity(db: PostgresJsDatabase<typeof schema>) {
           return {
             userId: foundUser.id,
             roleId: foundRole.id,
-            scope: ur.scope as typeof schema.userRoles.$inferInsert.scope,
+            scope: ur.scope as typeof userRoles.$inferInsert.scope,
             organizationId: ur.organizationId,
             createdAt: ur.createdAt ? new Date(ur.createdAt) : new Date(),
           };
         }),
       );
-      await db.insert(schema.userRoles).values(urInsert);
+      await db.insert(userRoles).values(urInsert);
     }
 
     // User Permissions (Direct Overrides)
     if (userPermissionsData.length > 0) {
       console.log('  - Seeding User-Permissions...');
       await ensureParents(db, [
-        { table: schema.users, name: '"identity"."users"' },
-        { table: schema.permissions, name: '"identity"."permissions"' },
+        { table: users, name: '"identity"."users"' },
+        { table: permissions, name: '"identity"."permissions"' },
       ]);
       await db
-        .insert(schema.userPermissions)
-        .values(prepareSeedData(schema.userPermissions, userPermissionsData));
+        .insert(userPermissions)
+        .values(prepareSeedData(userPermissions, userPermissionsData));
     }
 
     // Organization Memberships
     if (organizationMembershipsData.length > 0) {
       console.log('  - Seeding Organization Memberships...');
       await ensureParents(db, [
-        { table: schema.organizations, name: '"identity"."organizations"' },
-        { table: schema.users, name: '"identity"."users"' },
+        { table: organizations, name: '"identity"."organizations"' },
+        { table: users, name: '"identity"."users"' },
       ]);
       const omInsert = await Promise.all(
         organizationMembershipsData.map(async (om) => {
-          const foundOrg = await db.query.organizations.findFirst({
-            where: eq(schema.organizations.id, om.organizationId),
-          });
-          const foundUser = await db.query.users.findFirst({
-            where: eq(schema.users.id, om.userId),
-          });
+          const [foundOrg] = await db
+            .select()
+            .from(organizations)
+            .where(eq(organizations.id, om.organizationId))
+            .limit(1);
+          const [foundUser] = await db.select().from(users).where(eq(users.id, om.userId)).limit(1);
 
           if (!foundOrg || !foundUser) {
             throw new Error(
@@ -224,17 +229,17 @@ export async function seedIdentity(db: PostgresJsDatabase<typeof schema>) {
           };
         }),
       );
-      await db.insert(schema.organizationMemberships).values(omInsert);
+      await db.insert(organizationMemberships).values(omInsert);
     }
 
     // Payment Methods
     if (paymentMethodsData.length > 0) {
       console.log('  - Seeding Payment Methods...');
       await db
-        .insert(schema.paymentMethods)
+        .insert(paymentMethods)
         .values(
           prepareSeedData(
-            schema.paymentMethods,
+            paymentMethods,
             paymentMethodsData,
             z.object({ provider: PaymentProviderSchema }).passthrough(),
           ),

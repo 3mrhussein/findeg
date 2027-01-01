@@ -84,9 +84,12 @@ export {
 export { GuestAccessRequestSchema, GuestAccessVerifySchema } from './features/guest-access-input';
 export { readOrderPaymentStatus } from './features/order-reads';
 export {
+  checkoutIdempotencyQueries,
   getAttributedOrderTotals,
   getFirstAttributedOrderMonth,
+  guestAccessQueries,
   hasPurchasedProduct,
   listAttributedOrders,
   listAttributedSalesRows,
+  orderQueries,
 } from './features/order-queries';

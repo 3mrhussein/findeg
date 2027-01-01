@@ -2,13 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { Sql } from 'postgres';
-import * as schema from '@findeg/db/schema';
+import { users } from '@findeg/db/schema/identity';
 import {
   businessPartners,
   partnerAccessHistory,
   partnerMemberships,
-  users,
-} from '@findeg/db/schema';
+} from '@findeg/db/schema/partners';
 import {
   connectToTestDatabase,
   runConcurrently,
@@ -420,8 +419,7 @@ describe('Partner Membership management', () => {
       const partner = await newPartner();
       const first = await addMember(partner.id);
       const second = await addMember(partner.id);
-      const as = (sql: Sql) =>
-        createPartnerMembershipServices({ db: drizzle(sql, { schema }) }).memberships;
+      const as = (sql: Sql) => createPartnerMembershipServices({ db: drizzle(sql) }).memberships;
 
       const results = await runConcurrently(
         (sql) =>
@@ -441,8 +439,7 @@ describe('Partner Membership management', () => {
       const partner = await newPartner();
       const first = await addMember(partner.id);
       const second = await addMember(partner.id);
-      const as = (sql: Sql) =>
-        createPartnerMembershipServices({ db: drizzle(sql, { schema }) }).memberships;
+      const as = (sql: Sql) => createPartnerMembershipServices({ db: drizzle(sql) }).memberships;
 
       const results = await runConcurrently(
         (sql) => as(sql).leave(first.actor, first.membership.id),

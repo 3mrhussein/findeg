@@ -1,8 +1,7 @@
 import React from 'react';
-import { guestAccessQueries } from '@findeg/db/queries';
+import { guestAccessQueries, hashCode, mintCode } from '@findeg/orders';
 import { DEFAULT_LOCALE } from '@findeg/catalog';
 import { GuestAccessCodeEmail } from '../../notifications';
-import { hashCode, mintCode } from '@findeg/orders';
 import { requireGuestAccessSecret } from './guest-access-secret';
 import type { OutboxHandler } from '../domain/types';
 import type { EmailProvider } from './EmailProvider';

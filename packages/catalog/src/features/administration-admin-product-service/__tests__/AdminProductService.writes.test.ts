@@ -49,7 +49,7 @@ vi.mock('@findeg/db/connection', () => ({
   db: mocks.db,
 }));
 
-vi.mock('@findeg/db/schema', () => ({
+vi.mock('@findeg/db/schema/catalog', () => ({
   products: {},
   productTags: {},
   productVariants: {},

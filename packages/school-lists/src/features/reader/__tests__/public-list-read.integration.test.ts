@@ -3,15 +3,14 @@ import { eq } from 'drizzle-orm';
 import {
   attributes,
   brands,
-  businessPartners,
   categories,
-  inventoryBalances,
-  partnerSchoolProfiles,
   products,
   productVariants,
   variantAttributes,
-  warehouses,
-} from '@findeg/db';
+} from '@findeg/db/schema/catalog';
+import { inventoryBalances, warehouses } from '@findeg/db/schema/inventory';
+import { businessPartners } from '@findeg/db/schema/partners';
+import { partnerSchoolProfiles } from '@findeg/db/schema/school-lists';
 import {
   connectToTestDatabase,
   type TestDatabase,

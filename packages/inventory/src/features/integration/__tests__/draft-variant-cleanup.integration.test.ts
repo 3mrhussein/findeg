@@ -1,20 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq, inArray } from 'drizzle-orm';
+import { categories, products, productVariants } from '@findeg/db/schema/catalog';
 import {
-  businessPartners,
-  categories,
   inventoryBalances,
-  orderItems,
-  orders,
-  products,
-  productVariants,
-  schoolSupplyListItems,
-  schoolSupplyLists,
   stockMovements,
   stockReservations,
   warehouses,
-} from '@findeg/db/schema';
+} from '@findeg/db/schema/inventory';
+import { orderItems, orders } from '@findeg/db/schema/orders';
+import { businessPartners } from '@findeg/db/schema/partners';
+import { schoolSupplyListItems, schoolSupplyLists } from '@findeg/db/schema/school-lists';
 import {
   connectToTestDatabase,
   type TestDatabase,

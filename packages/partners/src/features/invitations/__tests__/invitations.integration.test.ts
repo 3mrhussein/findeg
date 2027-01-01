@@ -2,14 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { Sql } from 'postgres';
-import * as schema from '@findeg/db/schema';
+import { users } from '@findeg/db/schema/identity';
 import {
   businessPartners,
   partnerAccessHistory,
   partnerInvitations,
   partnerInvitationTokens,
-  users,
-} from '@findeg/db/schema';
+} from '@findeg/db/schema/partners';
 import {
   connectToTestDatabase,
   runConcurrently,
@@ -227,7 +226,7 @@ describe('Partner Invitations (Staff operations)', () => {
       const partner = await newPartner();
       const inviteAs = (roles: ['list-manager'] | ['report-viewer']) => async (sql: Sql) => {
         const racing = createPartnerMembershipServices({
-          db: drizzle(sql, { schema }),
+          db: drizzle(sql),
           clock: () => now,
         });
         return racing.invitations.invite(staff, partner.id, { email: 'race@school.eg', roles });

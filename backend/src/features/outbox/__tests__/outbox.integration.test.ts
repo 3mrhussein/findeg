@@ -1,15 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import {
-  categories,
-  checkoutIdempotency,
-  inventoryBalances,
-  outbox,
-  products,
-  productVariants,
-  warehouses,
-} from '@findeg/db/schema';
-import { outboxQueries } from '@findeg/db/queries';
+import { categories, products, productVariants } from '@findeg/db/schema/catalog';
+import { inventoryBalances, warehouses } from '@findeg/db/schema/inventory';
+import { checkoutIdempotency } from '@findeg/db/schema/orders';
+import { outbox } from '@findeg/db/schema/platform';
+import { outbox as platformOutbox } from '@findeg/platform';
 import { createCheckoutService as createOrderCheckoutService } from '@findeg/orders';
 import type { CheckoutServiceOptions } from '@findeg/orders/types';
 import { connectToTestDatabase, type TestDatabase } from '../../../../../configs/vitest/postgres';
@@ -37,7 +32,7 @@ class FakeEmailProvider implements EmailProvider {
   }
 }
 
-const { backoffSeconds } = outboxQueries;
+const { backoffSeconds } = platformOutbox;
 
 describe('Outbox on real Postgres', () => {
   let testDb: TestDatabase;

@@ -1,13 +1,7 @@
 import { eq, gt, like, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import {
-  brands,
-  categories,
-  inventoryBalances,
-  products,
-  productVariants,
-  warehouses,
-} from '@findeg/db/schema';
+import { brands, categories, products, productVariants } from '@findeg/db/schema/catalog';
+import { inventoryBalances, warehouses } from '@findeg/db/schema/inventory';
 import {
   connectToTestDatabase,
   type TestDatabase,

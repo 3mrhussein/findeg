@@ -2,6 +2,7 @@ import { declaredWorkspaceDependencies } from './declared-workspace-dependencies
 import { importSources } from './import-sources.js';
 import { libraryLayout } from './library-layout.js';
 import { naming } from './naming.js';
+import { noContextThrow } from './no-context-throw.js';
 import { noDomainValueSetCopies } from './no-domain-value-set-copies.js';
 import { noSuppressionComments } from './no-suppression-comments.js';
 import { ordersBoundary } from './orders-boundary.js';
@@ -13,6 +14,7 @@ export const architecturePlugin = {
     'import-sources': importSources,
     'library-layout': libraryLayout,
     naming,
+    'no-context-throw': noContextThrow,
     'no-domain-value-set-copies': noDomainValueSetCopies,
     'no-suppression-comments': noSuppressionComments,
     'orders-boundary': ordersBoundary,

@@ -16,18 +16,12 @@ import {
   type Warehouse,
   type ProductVariant,
 } from '@findeg/domain';
-import type {
-  orders,
-  orderItems,
-  businessPartners,
-  partnerMemberships,
-  schoolSupplyLists,
-  schoolSupplyListItems,
-  inventoryBalances,
-  warehouses,
-  productVariants,
-  discountRules,
-} from '../schema';
+import type { productVariants } from '../schema/catalog';
+import type { inventoryBalances, warehouses } from '../schema/inventory';
+import type { orders, orderItems } from '../schema/orders';
+import type { businessPartners, partnerMemberships } from '../schema/partners';
+import type { discountRules } from '../schema/pricing';
+import type { schoolSupplyLists, schoolSupplyListItems } from '../schema/school-lists';
 
 /** Storage ids are branded once at this boundary, never by the domain. */
 export function domainId<Entity extends string>(value: number): Id<Entity> {
