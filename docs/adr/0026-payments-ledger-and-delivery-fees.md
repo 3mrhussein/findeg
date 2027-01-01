@@ -21,8 +21,8 @@ Sources: [#641](https://github.com/3mrhussein/findeg/issues/641), [#642](https:/
 
 ### Payment ledger
 
-- **Append-only events.** Each event has an order, a sequence number, a type, an amount, a reason, an actor, a unique action key and a time. A database trigger blocks updates and deletes. The event types are `customer_reported`, `verified_received`, `cod_collected`, `write_off_approved`, `refund_issued` and `entry_reversed`. At launch only the cash, write-off, refund and reversal types are used.
-- **Status is derived, never stored.** One pure function derives the status from the events. It checks the rules below top to bottom. Verified money is the `cod_collected` and `verified_received` amounts, less what `entry_reversed` events reverse. Received means verified money plus write-offs. Net means verified money minus refunds.
+- **Append-only events.** Each event has an order, a sequence number, a type, an amount, a reason, an actor, a unique action key and a time. A database trigger blocks updates and deletes. The event types are `customer_reported`, `verified_received`, `cod_collected`, `write_off_approved`, `refund_issued` and `entry_reversed`. At launch only the cash, write-off, refund and reversal types are used. `payments.payment_events.order_id` references `orders.orders(id) ON DELETE RESTRICT`.
+- **Status is derived, never stored.** One pure function derives the status from the events. `orders` reads derived payment status synchronously in-transaction via `@findeg/payments`'s public read query (no duplicated `orders.payment_view` projection; `payments` never imports `orders`). It checks the rules below top to bottom. Verified money is the `cod_collected` and `verified_received` amounts, less what `entry_reversed` events reverse. Received means verified money plus write-offs. Net means verified money minus refunds.
 
   | Status | When |
   |---|---|

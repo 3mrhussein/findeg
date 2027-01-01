@@ -28,6 +28,10 @@ Default five canonical roles (`needs-triage`, `needs-info`, `ready-for-agent`, `
 
 Multi-context layout: root `GLOSSARY-MAP.md` points to the Shared root `GLOSSARY.md` and one `packages/<context>/GLOSSARY.md` per bounded context; system-wide ADRs in `docs/adr/`. See `docs/agents/domain.md`.
 
+### Architecture guardrails
+
+Before changing schemas, migrations, cross-context imports, or public package exports, read `docs/agents/architecture-guardrails.md` (9-schema map, `ON DELETE RESTRICT` cross-schema FK contract, L0–L7 context DAG, Discard-and-Regenerate migration protocol, and 7-layer CI gate).
+
 ### Next.js version
 
 `frontend/dashboard` and `frontend/storefront` pin a Next.js version newer than training data, with breaking API/convention changes. pnpm installs `next` only inside each app, so `node_modules/next` does not exist at the repo root. Before writing Next.js-specific code, read `frontend/dashboard/node_modules/next/AGENTS.md` and the bundled docs it points to (`frontend/dashboard/node_modules/next/dist/docs/`; the storefront has identical copies) rather than relying on memory.
