@@ -51,7 +51,7 @@ function makeTxExecutor(config: {
   const update = vi.fn(() => ({
     set: vi.fn(() => ({
       where: vi.fn(() => {
-        const promise = Promise.resolve([]) as Promise<unknown[]> & {
+        const promise = Promise.resolve([]) as unknown as Promise<unknown[]> & {
           returning: () => Promise<unknown[]>;
         };
         promise.returning = vi.fn(async () => config.updateReturning ?? []);
@@ -88,7 +88,7 @@ describe('tag commands', () => {
     icon: null,
     color: null,
     isActive: true,
-    scope: 'product',
+    scope: 'catalog',
     createdAt: now,
     updatedAt: now,
   };
@@ -104,8 +104,10 @@ describe('tag commands', () => {
         group: 'audience',
         key: 'kids',
         slug: 'audience-kids',
+        icon: '',
+        color: '',
         isActive: true,
-        scope: 'product',
+        scope: 'catalog',
       },
       { executor: createExec, now },
     );
@@ -118,8 +120,10 @@ describe('tag commands', () => {
         group: 'audience',
         key: 'kids',
         slug: 'audience-kids',
+        icon: '',
+        color: '',
         isActive: true,
-        scope: 'product',
+        scope: 'catalog',
       },
       { executor: conflictExec, now },
     );
@@ -156,7 +160,7 @@ describe('tag commands', () => {
         slug: 'grade-g1',
         icon: 'star',
         color: '#fff',
-        scope: 'product',
+        scope: 'catalog',
         isActive: false,
       },
       { executor: updExec, now },

@@ -64,7 +64,8 @@ describe('commands shared helpers', () => {
     expect(hasStockHistoryForVariant(4, { variantIdsWithStockHistory: [4, 5] })).toBe(true);
     expect(hasStockHistoryForVariant(9, { variantIdsWithStockHistory: [4, 5] })).toBe(false);
 
-    const errWithIds = new DomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'has history', {
+    class TestDomainError extends DomainError {}
+    const errWithIds = new TestDomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'has history', {
       variantIds: [10, 'bad', 20],
     });
     expect(extractStockHistoryVariantIds(errWithIds)).toEqual([10, 20]);

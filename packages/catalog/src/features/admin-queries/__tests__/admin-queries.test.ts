@@ -189,7 +189,7 @@ describe('admin-queries', () => {
       ],
       total: 5,
     });
-    const list = await getAdminProductsList({ page: 1, pageSize: 10 }, undefined, exec);
+    const list = await getAdminProductsList({ page: 1, pageSize: 10 }, exec, undefined);
     expect(list.products.map((p) => p.completeness)).toEqual([
       'complete',
       'no-category',
@@ -343,6 +343,6 @@ describe('admin-queries', () => {
       totalBrands: 2,
     });
     expect(await getCatalogHealthStats(makeReadExecutor([]))).toEqual({ activeProducts: 8 });
-    expect(await getCategoryProductDistribution(makeReadExecutor([]))).toEqual([]);
+    expect(await getCategoryProductDistribution(6, makeReadExecutor([]))).toEqual([]);
   });
 });

@@ -41,6 +41,7 @@ function makeTxExecutor(config: {
         const promise = Promise.resolve(rows) as Promise<unknown[]> & {
           limit: () => Promise<unknown[]>;
           for: () => Promise<unknown[]>;
+          orderBy: () => Promise<unknown[]> & { for: () => Promise<unknown[]> };
         };
         promise.limit = vi.fn(async () => rows);
         promise.for = vi.fn(async () => rows);
@@ -58,7 +59,7 @@ function makeTxExecutor(config: {
 
   const insert = vi.fn(() => ({
     values: vi.fn(() => {
-      const promise = Promise.resolve([]) as Promise<unknown[]> & {
+      const promise = Promise.resolve([]) as unknown as Promise<unknown[]> & {
         returning: () => Promise<unknown[]>;
       };
       promise.returning = vi.fn(async () => insertReturningQueue[insertIdx++] ?? []);
@@ -69,7 +70,7 @@ function makeTxExecutor(config: {
   const update = vi.fn(() => ({
     set: vi.fn(() => ({
       where: vi.fn(() => {
-        const promise = Promise.resolve([]) as Promise<unknown[]> & {
+        const promise = Promise.resolve([]) as unknown as Promise<unknown[]> & {
           returning: () => Promise<unknown[]>;
         };
         promise.returning = vi.fn(async () => updateReturningQueue[updateIdx++] ?? []);
@@ -89,6 +90,8 @@ function makeTxExecutor(config: {
 
   return { executor, del, update, insert };
 }
+
+class TestDomainError extends DomainError {}
 
 const actor = { userId: 1 };
 const now = new Date('2027-01-01T00:00:00.000Z');
@@ -279,7 +282,7 @@ describe('product commands', () => {
       executor: hookFailExec,
       now,
       beforeDeleteVariants: async () => {
-        throw new DomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'history', {
+        throw new TestDomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'history', {
           variantIds: [100],
         });
       },
@@ -543,7 +546,7 @@ describe('product commands', () => {
         executor: hookUpdExec,
         now,
         beforeDeleteVariants: async () => {
-          throw new DomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'history', {
+          throw new TestDomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'history', {
             variantIds: [100],
           });
         },
@@ -560,7 +563,7 @@ describe('product commands', () => {
       executor: bulkHookExec,
       now,
       beforeDeleteVariants: async () => {
-        throw new DomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'history', {
+        throw new TestDomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'history', {
           variantIds: [100],
         });
       },

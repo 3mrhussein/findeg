@@ -61,7 +61,7 @@ function makeTxExecutor(config: {
   const update = vi.fn(() => ({
     set: vi.fn(() => ({
       where: vi.fn(() => {
-        const promise = Promise.resolve([]) as Promise<unknown[]> & {
+        const promise = Promise.resolve([]) as unknown as Promise<unknown[]> & {
           returning: () => Promise<unknown[]>;
         };
         promise.returning = vi.fn(async () => updateReturningQueue[updateIdx++] ?? []);

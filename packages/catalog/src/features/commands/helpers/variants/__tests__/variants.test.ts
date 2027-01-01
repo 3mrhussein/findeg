@@ -46,7 +46,7 @@ function makeTxExecutor(config: { selectQueue?: unknown[][]; insertReturningQueu
 
   const insert = vi.fn(() => ({
     values: vi.fn(() => {
-      const promise = Promise.resolve([]) as Promise<unknown[]> & {
+      const promise = Promise.resolve([]) as unknown as Promise<unknown[]> & {
         returning: () => Promise<unknown[]>;
       };
       promise.returning = vi.fn(async () => insertReturningQueue[insertIdx++] ?? []);
@@ -146,7 +146,14 @@ describe('variant commands', () => {
       actor,
       {
         productId: 10,
-        dimensions: [{ attributeKey: 'color', options: ['Blue'] }],
+        dimensions: [
+          {
+            attributeKey: 'color',
+            label: { en: 'Color', ar: 'اللون' },
+            options: ['Blue'],
+            isVariantDefining: true,
+          },
+        ],
         defaults: { basePrice: 12, strikePrice: 15, costPrice: 8, isActive: false },
       },
       { executor: genExec, now },
@@ -282,7 +289,14 @@ describe('variant commands', () => {
           actor,
           {
             productId: 10,
-            dimensions: [{ attributeKey: 'color', options: ['Red'] }],
+            dimensions: [
+              {
+                attributeKey: 'color',
+                label: { en: 'Color', ar: 'اللون' },
+                options: ['Red'],
+                isVariantDefining: true,
+              },
+            ],
             defaults: {},
           },
           { executor: genInactiveExec, now },
