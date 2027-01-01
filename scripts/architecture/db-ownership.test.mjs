@@ -37,9 +37,7 @@ function parseMigrationsSql() {
     const content = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
     combinedSql += `\n-- FILE: ${file}\n${content}`;
 
-    for (const match of content.matchAll(
-      /CREATE TABLE\s+"([^"]+)"\."([^"]+)"\s*\(/gi,
-    )) {
+    for (const match of content.matchAll(/CREATE TABLE\s+"([^"]+)"\."([^"]+)"\s*\(/gi)) {
       tables.push({ schema: match[1], table: match[2] });
     }
 
@@ -83,13 +81,13 @@ describe('checkDatabaseOwnership', () => {
 
   it('fails on a missing table', () => {
     const tables = allExpectedTables().filter(
-      (t) => !(t.schema === 'sales' && t.table === 'order_notes'),
+      (t) => !(t.schema === 'orders' && t.table === 'order_notes'),
     );
     const result = checkDatabaseOwnership({ tables, foreignKeys: [] });
 
     assert.equal(result.ok, false);
-    assert.deepEqual(result.missingTables, [{ schema: 'sales', table: 'order_notes' }]);
-    assert.match(formatOwnershipReport(result), /MISSING TABLE: sales\.order_notes/);
+    assert.deepEqual(result.missingTables, [{ schema: 'orders', table: 'order_notes' }]);
+    assert.match(formatOwnershipReport(result), /MISSING TABLE: orders\.order_notes/);
   });
 
   it('fails on an extra table', () => {
@@ -109,12 +107,12 @@ describe('checkDatabaseOwnership', () => {
 
     assert.equal(result.ok, false);
     assert.deepEqual(result.misplacedTables, [
-      { table: 'orders', expectedSchema: 'sales', actualSchema: 'catalog' },
+      { table: 'orders', expectedSchema: 'orders', actualSchema: 'catalog' },
     ]);
     assert.equal(result.missingTables.length, 0);
     assert.match(
       formatOwnershipReport(result),
-      /MISPLACED TABLE: orders found in "catalog", expected "sales"/,
+      /MISPLACED TABLE: orders found in "catalog", expected "orders"/,
     );
   });
 
@@ -125,7 +123,7 @@ describe('checkDatabaseOwnership', () => {
       foreignKeys: [
         {
           name: 'order_items_product_id_products_id_fk',
-          sourceSchema: 'sales',
+          sourceSchema: 'orders',
           sourceTable: 'order_items',
           targetSchema: 'catalog',
           targetTable: 'products',
@@ -137,21 +135,22 @@ describe('checkDatabaseOwnership', () => {
     assert.equal(result.crossSchemaForeignKeys.length, 1);
     assert.match(
       formatOwnershipReport(result),
-      /CROSS-SCHEMA FK: order_items_product_id_products_id_fk \(sales\.order_items -> catalog\.products\)/,
+      /CROSS-SCHEMA FK: order_items_product_id_products_id_fk \(orders\.order_items -> catalog\.products\)/,
     );
   });
 });
 
 describe('db/migrations baselines', () => {
-  it('contains one baseline SQL file per current schema (6 total)', () => {
+  it('contains one baseline SQL file per current schema (7 total)', () => {
     const { files } = parseMigrationsSql();
     assert.deepEqual(files, [
       '0000_identity_baseline.sql',
       '0001_catalog_baseline.sql',
-      '0002_sales_baseline.sql',
-      '0003_inventory_baseline.sql',
-      '0004_school_engine_baseline.sql',
-      '0005_system_baseline.sql',
+      '0002_orders_baseline.sql',
+      '0003_pricing_baseline.sql',
+      '0004_inventory_baseline.sql',
+      '0005_school_engine_baseline.sql',
+      '0006_system_baseline.sql',
     ]);
   });
 
@@ -173,9 +172,9 @@ describe('db/migrations baselines', () => {
       /CREATE TRIGGER "freeze_supply_list_item"/,
       /CREATE (?:OR REPLACE )?FUNCTION "inventory"\."stock_reservation_immutable"\(\)/,
       /CREATE TRIGGER "stock_reservation_immutable"/,
-      /CREATE (?:OR REPLACE )?FUNCTION "sales"\."freeze_order_snapshots"\(\)/,
+      /CREATE (?:OR REPLACE )?FUNCTION "orders"\."freeze_order_snapshots"\(\)/,
       /CREATE TRIGGER "freeze_order_snapshots"/,
-      /CREATE (?:OR REPLACE )?FUNCTION "sales"\."freeze_order_items"\(\)/,
+      /CREATE (?:OR REPLACE )?FUNCTION "orders"\."freeze_order_items"\(\)/,
       /CREATE TRIGGER "freeze_order_items"/,
     ];
 

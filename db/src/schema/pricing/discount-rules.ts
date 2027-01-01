@@ -3,12 +3,12 @@
  */
 
 import { serial, text, decimal, timestamp, boolean, integer } from 'drizzle-orm/pg-core';
-import { salesSchema } from '../schemas';
+import { pricingSchema } from '../schemas';
 
 /**
  * discount_rules
  */
-export const discountRules = salesSchema.table('discount_rules', {
+export const discountRules = pricingSchema.table('discount_rules', {
   id: serial('id').primaryKey(),
   code: text('code').notNull().unique(),
   description: text('description'),

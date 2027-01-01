@@ -4,6 +4,24 @@ CREATE TYPE "identity"."actor_type" AS ENUM('guest', 'user', 'service');
 --> statement-breakpoint
 CREATE TYPE "identity"."portal_role" AS ENUM('customer', 'staff');
 --> statement-breakpoint
+CREATE TABLE "identity"."addresses" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"user_id" integer NOT NULL,
+	"label" text DEFAULT 'Home' NOT NULL,
+	"full_name" text NOT NULL,
+	"phone" varchar(20) NOT NULL,
+	"city" text NOT NULL,
+	"area" text NOT NULL,
+	"street" text NOT NULL,
+	"building" text,
+	"floor" text,
+	"apartment" text,
+	"notes" text,
+	"is_default" boolean DEFAULT false NOT NULL,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "identity"."auth_accounts" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"user_id" integer NOT NULL,
@@ -183,6 +201,8 @@ CREATE TABLE "identity"."partner_memberships" (
 	CONSTRAINT "ck_partner_memberships_status" CHECK ("identity"."partner_memberships"."status" in ('active', 'suspended', 'ended')),
 	CONSTRAINT "ck_partner_memberships_roles" CHECK (cardinality("identity"."partner_memberships"."roles") > 0 and "identity"."partner_memberships"."roles" <@ array['partner-administrator', 'list-manager', 'collection-staff', 'report-viewer']::text[])
 );
+--> statement-breakpoint
+ALTER TABLE "identity"."addresses" ADD CONSTRAINT "addresses_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "identity"."users"("id") ON DELETE cascade ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "identity"."auth_accounts" ADD CONSTRAINT "auth_accounts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "identity"."users"("id") ON DELETE cascade ON UPDATE no action;
 --> statement-breakpoint

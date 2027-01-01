@@ -8,10 +8,10 @@
 
 import { uuid, integer, text, timestamp, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
-import { salesSchema } from '../schemas';
+import { ordersSchema } from '../schemas';
 import { orders } from './orders';
 
-export const guestAccessRequests = salesSchema.table(
+export const guestAccessRequests = ordersSchema.table(
   'guest_access_requests',
   {
     id: uuid('id').primaryKey().defaultRandom(),
@@ -28,7 +28,7 @@ export const guestAccessRequests = salesSchema.table(
   (table) => [index('idx_guest_access_requests_order').on(table.orderId, table.createdAt)],
 );
 
-export const guestAccessCodes = salesSchema.table(
+export const guestAccessCodes = ordersSchema.table(
   'guest_access_codes',
   {
     id: uuid('id').primaryKey().defaultRandom(),

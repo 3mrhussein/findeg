@@ -1,11 +1,13 @@
 import { serial, text, integer, boolean, timestamp, varchar } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { users } from './users';
-import { salesSchema } from '../schemas';
+import { identitySchema } from '../schemas';
 
-export const addresses = salesSchema.table('addresses', {
+export const addresses = identitySchema.table('addresses', {
   id: serial('id').primaryKey(),
-  userId: integer('user_id').notNull(),
+  userId: integer('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
   label: text('label').default('Home').notNull(),
   fullName: text('full_name').notNull(),
   phone: varchar('phone', { length: 20 }).notNull(),

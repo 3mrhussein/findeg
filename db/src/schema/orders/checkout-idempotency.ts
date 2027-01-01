@@ -1,10 +1,10 @@
 import { serial, varchar, text, integer, timestamp, jsonb, uniqueIndex } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
-import { salesSchema } from '../schemas';
+import { ordersSchema } from '../schemas';
 import { orders } from './orders';
 import type { CheckoutReceipt } from '../../types/sales';
 
-export const checkoutIdempotency = salesSchema.table(
+export const checkoutIdempotency = ordersSchema.table(
   'checkout_idempotency',
   {
     id: serial('id').primaryKey(),

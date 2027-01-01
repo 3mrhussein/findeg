@@ -189,7 +189,7 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
         and table_name in ('school_lists', 'school_list_items', 'school_list_item_alternatives', 'school_list_parent_sessions', 'cart_kits')`;
     const columns = await testDb.sql`
       select column_name from information_schema.columns
-      where table_schema = 'sales' and table_name = 'order_items' and column_name = 'cart_kit_id'`;
+      where table_schema = 'orders' and table_name = 'order_items' and column_name = 'cart_kit_id'`;
     expect(tables).toHaveLength(0);
     expect(columns).toHaveLength(0);
   });

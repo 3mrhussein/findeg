@@ -2,7 +2,15 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { synchronizeSeedSequences, truncateTables } from './index';
 
-const schemas = ['identity', 'catalog', 'sales', 'inventory', 'school_engine', 'system'];
+const schemas = [
+  'identity',
+  'catalog',
+  'orders',
+  'pricing',
+  'inventory',
+  'school_engine',
+  'system',
+];
 const dialect = new PgDialect();
 const column = {
   schemaName: 'catalog',
@@ -117,7 +125,7 @@ describe('truncateTables', () => {
     expect(dialect.sqlToQuery(execute.mock.calls[2][0]).sql).toBe(
       'TRUNCATE TABLE "catalog"."brands", "catalog"."order" RESTART IDENTITY CASCADE',
     );
-    expect(dialect.sqlToQuery(execute.mock.calls[3][0]).params).toEqual(['sales']);
+    expect(dialect.sqlToQuery(execute.mock.calls[3][0]).params).toEqual(['orders']);
   });
 
   it.each(['discovery', 'truncation'])(

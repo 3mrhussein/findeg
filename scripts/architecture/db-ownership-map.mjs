@@ -1,12 +1,14 @@
 /**
  * Single authoritative table-ownership map for the current Postgres schemas.
  *
- * Phase 2a (#673): covers the 6 current schemas (52 tables total) with zero
- * cross-schema foreign keys. Later Phase 2a tickets update this single map
- * when re-homing tables into the 9 target bounded-context schemas.
+ * Phase 2a (#674): retires the legacy `sales` schema, moving its tables into
+ * `orders`, `pricing`, and `identity` (7 schemas, 52 tables total, zero
+ * cross-schema foreign keys). Later Phase 2a tickets finish re-homing into
+ * the 9 target bounded-context schemas.
  */
 export const TABLE_OWNERSHIP_MAP = Object.freeze({
   identity: Object.freeze([
+    'addresses',
     'auth_accounts',
     'business_partners',
     'guest_principals',
@@ -41,17 +43,15 @@ export const TABLE_OWNERSHIP_MAP = Object.freeze({
     'variant_attributes',
     'variant_images',
   ]),
-  sales: Object.freeze([
-    'addresses',
+  orders: Object.freeze([
     'checkout_idempotency',
-    'discount_rules',
     'guest_access_codes',
     'guest_access_requests',
-    'list_offers',
     'order_items',
     'order_notes',
     'orders',
   ]),
+  pricing: Object.freeze(['discount_rules', 'list_offers']),
   inventory: Object.freeze([
     'inventory_balances',
     'stock_movements',
@@ -63,13 +63,7 @@ export const TABLE_OWNERSHIP_MAP = Object.freeze({
     'school_supply_list_items',
     'school_supply_lists',
   ]),
-  system: Object.freeze([
-    'audit_log',
-    'notifications',
-    'outbox',
-    'search_logs',
-    'server_logs',
-  ]),
+  system: Object.freeze(['audit_log', 'notifications', 'outbox', 'search_logs', 'server_logs']),
 });
 
 export const MANAGED_SCHEMAS = Object.freeze(Object.keys(TABLE_OWNERSHIP_MAP));
@@ -89,7 +83,10 @@ export const MANAGED_SCHEMAS = Object.freeze(Object.keys(TABLE_OWNERSHIP_MAP));
  *   crossSchemaForeignKeys: Array<{ name: string, sourceSchema: string, sourceTable: string, targetSchema: string, targetTable: string }>,
  * }}
  */
-export function checkDatabaseOwnership({ tables, foreignKeys }, ownershipMap = TABLE_OWNERSHIP_MAP) {
+export function checkDatabaseOwnership(
+  { tables, foreignKeys },
+  ownershipMap = TABLE_OWNERSHIP_MAP,
+) {
   const expectedByKey = new Map();
   const expectedSchemaByTable = new Map();
 
@@ -133,9 +130,7 @@ export function checkDatabaseOwnership({ tables, foreignKeys }, ownershipMap = T
     }
   }
 
-  const crossSchemaForeignKeys = foreignKeys.filter(
-    (fk) => fk.sourceSchema !== fk.targetSchema,
-  );
+  const crossSchemaForeignKeys = foreignKeys.filter((fk) => fk.sourceSchema !== fk.targetSchema);
 
   const ok =
     missingTables.length === 0 &&
