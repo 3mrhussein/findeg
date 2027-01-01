@@ -11,7 +11,7 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 
 ## File structure
 
-Multi-context repo. Contexts are the bounded-context packages of ADR-0020:
+Multi-context repo. Contexts are the bounded-context packages of ADR-0022:
 
 ```
 /

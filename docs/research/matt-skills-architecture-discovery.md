@@ -61,7 +61,7 @@ flowchart LR
 
 **#521 is the next open, unblocked, unclaimed decision.** #525 consumes that fidelity contract, compares current-driver/shared-storage and different persistence/composition seams, preserves Domain ownership, and requires a live human choice of direction and evidence step. It can reframe, replace or rule out #524. The prototype's current body explicitly marks it provisional and requires classification/dependency correction before execution. [Map][map], [fidelity][fidelity], [architecture][architecture-ticket], [experiment][experiment], [selection][selection]
 
-This is a map-local trial of the proposed mental model, not evidence that it has succeeded: the architecture decision remains unresolved. No installation, application compatibility run or benchmark is recorded in these artifacts. The earlier research is evidence, not a storage decision. Canonical functionality remains in the map; accepted ownership constraints remain in [ADR-0020:7–22][adr].
+This is a map-local trial of the proposed mental model, not evidence that it has succeeded: the architecture decision remains unresolved. No installation, application compatibility run or benchmark is recorded in these artifacts. The earlier research is evidence, not a storage decision. Canonical functionality remains in the map; accepted ownership constraints remain in ADR-0022, which superseded ADR-0020.
 
 ## How the skills compose without becoming one large workflow
 
@@ -225,7 +225,6 @@ Source baseline and review: local skills and accepted ADR, recovered primary ses
 [selection]: https://github.com/3mrhussein/findeg/issues/520
 [research-resolution]: https://github.com/3mrhussein/findeg/issues/519#issuecomment-6385924901
 [db-report]: https://github.com/3mrhussein/findeg/blob/4fd0b10de83af8d8ed61f999e17921f85454a36e/docs/research/fast-local-persistence-options.md#L23-L70
-[adr]: /Users/amr/projects/findeg/docs/adr/0020-domain-single-source-and-bounded-context-packages.md:7
 [wf]: /Users/amr/projects/findeg/.agents/skills/wayfinder/SKILL.md:7
 [wf-chart]: /Users/amr/projects/findeg/.agents/skills/wayfinder/SKILL.md:105
 [wf-types]: /Users/amr/projects/findeg/.agents/skills/wayfinder/SKILL.md:75

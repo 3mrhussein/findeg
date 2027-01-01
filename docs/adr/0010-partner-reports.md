@@ -8,13 +8,13 @@ status: accepted
 
 Partner Schools need to see what they have earned and been paid, without learning anything about the Customers who bought from their lists. `develop` (reference only) shipped one Partner report. It had a cumulative Reward Statement with `available` clamped at 0, and a daily table of paid sales in UTC, grouped by list item and variant with raw IDs. Groups under 3 Orders were dropped. Balances were never suppressed, refunded Orders were still counted, and the sales table did not reconcile with the statement. The research file lives on branch `docs/research-partner-reports`, not on main.
 
-Depends on ADR-0003 (Partner Membership, `/partner/[code]` in `frontend/storefront`), ADR-0006 (ledger), ADR-0008 (Guest Order Access) and ADR-0009 (settlements, signed Available Balance).
+Depends on ADR-0003 (Partner Membership, `/partner/[code]` in `frontend/storefront`), ADR-0013 (attributed order reads, which replaced the ledger and settlements) and ADR-0027 (Guest Order Access).
 
 ## Decisions
 
 **Route.** The Reports page lives at `/[locale]/partner/[code]/reports` in `frontend/storefront`. The route segment is `[code]`, as ADR-0003's Amendment decided, not `[partnerId]`.
 
-**Aggregates only.** No Order Reference and no Customer field reaches the Partner read path, and there is no per-Order drill-down. In main an Order Reference plus an email starts Guest Order Access (ADR-0008), so a Partner must never hold references.
+**Aggregates only.** No Order Reference and no Customer field reaches the Partner read path, and there is no per-Order drill-down. In main an Order Reference plus an email starts the emailed-code guest flow that ADR-0027 replaces, so a Partner must never hold references.
 
 **Access.** Only `partner-administrator` and `report-viewer` read the report, and both see all of it. `list-manager` and `collection-staff` have no access. The only requirement is an active `PartnerMembership`, whatever the Business Partner's status, so a suspended or closed school can still see what it is owed or owes. Suspended or ended memberships never read. Reads are not logged to `partner_access_history`, which stays an audit of membership and role changes.
 
@@ -43,7 +43,7 @@ Depends on ADR-0003 (Partner Membership, `/partner/[code]` in `frontend/storefro
 - **Suppressing statement movements too**: hides the Partner's own money and breaks payout reconciliation. Rejected.
 - **Counting distinct Customers**: guest Customers can't be de-duplicated reliably. Rejected for distinct Orders.
 - **Gross paid sales (develop)**: keeps refunded Orders. Rejected for separate earned and reversed columns.
-- **Clamping available at 0, and points "available" (develop)**: contradicts ADR-0009's signed, EGP-only balance.
+- **Clamping available at 0, and points "available" (develop)**: contradicts the signed, EGP-only balance of the settlement model that ADR-0013 removed.
 - **Settlement total only (develop)**: the school can't match payouts to its bank statement. **Showing void reasons**: they are Staff free text, like notes. Both rejected.
 - **Financial detail admin-only**: `report-viewer` exists for staff like a bursar who reconciles payouts. Rejected.
 - **Active Business Partner required (develop)**: locks a suspended or closed school out of its final statement. Rejected.

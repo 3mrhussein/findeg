@@ -99,3 +99,7 @@ This is a standing rule, not a default: nothing that runs on or merges into `mai
 - **Every test job feeds `CI / Gate`.** A test reads `ci-jobs.yml` and fails if a job is missing from the Gate's `needs`, where its failure could never block a merge.
 - **`PR title` rejects skip-CI directives** (`[skip ci]`, `[ci skip]`, `[no ci]`, `[skip actions]`, `[actions skip]`, `skip-checks: true`). Merge commits into `main` carry the PR title, and GitHub would skip the push run on `main` for such a message.
 - **Pinned by tests:** `policy/main-invariants.test.mjs` walks every way into `main` (PRs from `develop`, `hotfix/*`, release-please and a feature branch, pushes, manual runs; docs-only, code and unknown diffs) and asserts strict, `--force`, nothing restored or saved, and every job run.
+
+## Amendment: tier simplification considered, tiers kept
+
+Simplifying the CI tiers was considered during the architecture reset ([#656](https://github.com/3mrhussein/findeg/issues/656)) and not adopted. The tiers in this ADR stay as they are.

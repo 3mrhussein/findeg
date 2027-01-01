@@ -3,12 +3,12 @@
 Shared tooling now lives in `configs/` (#435), with compatibility delegates and Turbo
 cache/change-selection inputs. Complete presets and naming are default-on for libraries and shared configuration (#476);
 remaining applications use the recommended preset tier pending #445.
-See [activation and measured violations](configs/eslint/rollout.md). Shared coverage/test
+See activation and measured violations (the rollout record was removed in #445). Shared coverage/test
 placement (#437) is implemented with staged activation; see
 [the Vitest policy](configs/vitest/README.md). Environment relocation (#438) and measured
 full activation/delegate removal (#445) remain pending.
 See [the delegate inventory](configs/compatibility.md). The rules below are the agreed targets. Domain ownership and application topology are recorded in
-[ADR-0020](docs/adr/0020-domain-single-source-and-bounded-context-packages.md).
+[ADR-0022](docs/adr/0022-bounded-contexts-data-ownership-and-platform-spine.md).
 
 ## Global
 

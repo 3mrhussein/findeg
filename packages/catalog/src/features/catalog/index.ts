@@ -2,7 +2,7 @@
 // plain-function domain accessors, and service factories are exported here
 // — concrete service classes (ProductService, CategoryService, etc.) and
 // domain entity classes (ProductEntity, VariantEntity) stay internal to the
-// backend package. See docs/adr/0001-backend-feature-barrels.md.
+// backend package. See docs/adr/0022-bounded-contexts-data-ownership-and-platform-spine.md.
 
 // ─── Domain types ──────────────────────────────────────────────────────────
 export type { Product } from '../catalog-product/index';

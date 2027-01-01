@@ -4,7 +4,7 @@ status: accepted
 
 # Business Partner Status affects only the Partner's own access
 
-A Business Partner is `onboarding`, `active`, `suspended` or `closed` (ADR-0003; `closed` is final). ADR-0003, ADR-0004 and ADR-0006 never said what the status does outside the Partner Workspace. The code was inconsistent: the Partner School directory showed only `active` partners, while the public-code list read, checkout and Order Acceptance ignored status. Decided in [#293](https://github.com/3mrhussein/findeg/issues/293).
+A Business Partner is `onboarding`, `active`, `suspended` or `closed` (ADR-0003; `closed` is final). ADR-0003, ADR-0004 and the rewards decision (ADR-0013) never said what the status does outside the Partner Workspace. The code was inconsistent: the Partner School directory showed only `active` partners, while the public-code list read, checkout and Order Acceptance ignored status. Decided in [#293](https://github.com/3mrhussein/findeg/issues/293).
 
 ## Decisions
 
