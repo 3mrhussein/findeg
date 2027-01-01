@@ -15,14 +15,14 @@ Sources: [#641](https://github.com/3mrhussein/findeg/issues/641), [#642](https:/
 ### Payment methods
 
 - **Cash on delivery at launch.** The customer pays the courier on delivery. Manual transfers (mobile wallet or instant transfer) sit behind a feature flag, `manual_transfer`. The flag is off by default and is checked on the server.
-- **Manual transfers are built after launch.** With the flag off, no transfer option, action or screen works. Before the flag is switched on, the receiving details must be entered, a staff runbook must be written, and counsel's answer on how long payment evidence is kept must be in hand (ADR-0029).
+- **Manual transfers are built after launch.** With the flag off, no transfer option, action or screen works. Before the flag is switched on, the receiving details must be entered, a staff runbook must be written, and counsel's answer on how long payment evidence is kept must be in hand ([#634](https://github.com/3mrhussein/findeg/issues/634)).
 - **Gateways are a hook only.** No live digital payment gateway is built. The ledger's unique external reference is the only thing a gateway would need.
 - **Payment evidence has no malware scanner and no HEIC.** A customer's screenshot is accepted only as JPEG or PNG, up to 5 MB, checked by its magic bytes and pixel limit. It is stored privately and redrawn as a WebP with no metadata. The original is deleted. Staff see only the redrawn copy, through a short-lived signed link, labelled as sent by the customer and not as proof of payment. Copies are deleted when the retention period ends.
 
 ### Payment ledger
 
 - **Append-only events.** Each event has an order, a sequence number, a type, an amount, a reason, an actor, a unique action key and a time. A database trigger blocks updates and deletes. The event types are `customer_reported`, `verified_received`, `cod_collected`, `write_off_approved`, `refund_issued` and `entry_reversed`. At launch only the cash, write-off, refund and reversal types are used.
-- **Status is derived, never stored.** One pure function derives the status from the events. It checks the rules below top to bottom. Received means verified money plus write-offs. Net means verified money minus refunds.
+- **Status is derived, never stored.** One pure function derives the status from the events. It checks the rules below top to bottom. Verified money is the `cod_collected` and `verified_received` amounts, less what `entry_reversed` events reverse. Received means verified money plus write-offs. Net means verified money minus refunds.
 
   | Status | When |
   |---|---|
@@ -35,7 +35,7 @@ Sources: [#641](https://github.com/3mrhussein/findeg/issues/641), [#642](https:/
   | `unpaid` | Otherwise. |
 
 - **A customer report never changes status.** For transfers, a customer's report of a payment is recorded as `customer_reported`. Staff see that it is awaiting verification, and nothing else changes.
-- **Verification.** Operations check the real receipt and record it as `verified_received`. One channel and transaction id pays one order. A repeat is flagged to staff and changes nothing. A receipt that matches no order is kept in its own table, and Operations can link it to an order later.
+- **Verification.** Operations check the real receipt and record it as `verified_received`. One channel and transaction id pays one order. A repeat is flagged to staff and changes nothing. A receipt that matches no order is kept in its own table, and Operations can link it to an order later, or an Administrator can record its return once the waiting period has passed.
 - **Corrections.** Nothing is edited or deleted. An Administrator reverses a wrong entry with a reason, which adds an `entry_reversed` event.
 - **Roles.** Operations record cash, verify receipts, issue refunds and change a transfer order to cash. Administrators approve the exceptions: write-offs, reversals and fee approvals. The undefined finance role is mapped to Operations plus Administrators, with no separate finance role.
 - **Cash is a separate step from delivery.** Operations record the cash a courier hands over, for one order or many, with an optional note. Cash cannot be recorded before the order is delivered. A delivered order still short after seven days appears in the cash-outstanding list.
@@ -44,7 +44,7 @@ Sources: [#641](https://github.com/3mrhussein/findeg/issues/641), [#642](https:/
 ### Refunds
 
 - **Partial refunds.** The order rules are in ADR-0024. Here the arithmetic is fixed. For a line with quantity `n` and payable amount `P`, refunding up to `k` units in total returns `round_half_up(P × k / n)`, less what was already returned. VAT follows the same rule (ADR-0025). Refunding every unit returns exactly `P`.
-- **Limits.** A refund never exceeds the net held. Excess can be refunded at any time, up to the excess. A cancelled order refunds its net held.
+- **Limits.** A refund never exceeds the net held. Excess, the amount by which net is above the order total, can be refunded at any time, up to the excess. A cancelled order refunds its net held.
 - **No stock effect.** Returned goods go back through a manual stock adjustment.
 
 ### Manual transfers (after launch)

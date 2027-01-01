@@ -4,7 +4,7 @@ status: accepted
 
 # Order acceptance, confirmation and state machines
 
-Acceptance records a customer's order as `pending` and writes only orders. Stock is reserved later, when staff confirm the order, in one transaction over orders and inventory. Order status, fulfilment and payment are kept as separate machines: order and fulfilment move through one transition table with explicit guards, payment is derived from a ledger (ADR-0026), and the customer-facing milestones are derived from order status. Calls and overdue flags follow a fixed Cairo calling clock.
+Acceptance records a customer's order as `pending`. Stock is reserved later, when staff confirm the order, in one transaction over orders and inventory. Order status, fulfilment and payment are kept as separate machines: order and fulfilment move through one transition table with explicit guards, payment is derived from a ledger (ADR-0026), and the customer-facing milestones are derived from order status. Calls and overdue flags follow a fixed Cairo calling clock.
 
 This is the target, not today's code. Today acceptance reserves stock, as ADR-0005 describes.
 
@@ -14,7 +14,7 @@ Sources: [#639](https://github.com/3mrhussein/findeg/issues/639), [#643](https:/
 
 ## Decisions
 
-- **Acceptance holds no stock.** Acceptance checks the idempotency key, re-quotes, and writes the order, its lines, an audit entry and an outbox event. It reads availability without locks and refuses a cart that has a short line, but it reserves nothing. Two orders can still pass the check for the same last unit, and confirmation catches that.
+- **Acceptance holds no stock.** Acceptance checks the idempotency key and re-quotes. Of the business contexts it writes only orders (the order and its lines), plus the platform audit entry and outbox event. It reads availability without locks and refuses a cart that has a short line, but it reserves nothing. Two orders can still pass the check for the same last unit, and confirmation catches that.
 - **Stock is reserved at staff confirmation.** `confirmOrder` runs as one transaction over orders and inventory. It locks the order and the stock balances, checks that the order is `pending` and that the customer has confirmed by phone, reserves the lines, sets the order to `confirmed`, writes the audit entry and emits `order.confirmed`. Confirmation is the commit point. If stock is short, it writes nothing, the order stays `pending`, and staff either adjust stock and retry or cancel. Confirming an order that is already `confirmed` changes nothing. Confirmation is the only way into `confirmed`.
 - **Cross-context rules.** A command runs in one transaction and touches at most two contexts. A context writes only its own tables. Any other context changes state only through that context's transaction-scoped commands.
 - **One order can mix retail and school-list lines.** Attribution sits on each line, not on the order. A retail line has no list. A list line records the list, the list version it used, the list item, the partner, whether it is a substitute, and the offer applied. One order holds any mix of retail lines and lines from several lists, with one delivery fee and one confirmation call.
@@ -32,13 +32,13 @@ Sources: [#639](https://github.com/3mrhussein/findeg/issues/639), [#643](https:/
   | (new) | `pending` | Customer | Quote digest matches; checkout key is new | None | Prices, VAT, delivery fee and city frozen; cycle 1 starts; first call due after 2 calling hours |
   | `pending` | `confirmed` | Operations | Customer confirmed by phone; stock available | Reserve | `order.confirmed` |
   | `confirmed` | `processing` | Operations | None | None | Picking and packing starts |
-  | `processing` | `shipped` | Operations | Shipment record created | None | `order.shipped` |
+  | `processing` | `shipped` | Operations | Shipment record created; a transfer order must be `paid` or `overpaid` | None | `order.shipped` |
   | `shipped` | `delivered` | Operations | None | Consume | `order.delivered`; cash can be recorded |
   | `pending` | `cancelled` | Operations | Reason required | None | `order.cancelled` |
   | `confirmed` or `processing` | `cancelled` | Operations | Reason required | Release | `order.cancelled` |
   | `shipped` | `cancelled` | Operations | Reason required; staff confirm the parcel is back in the warehouse | Release | `order.cancelled`; a lost parcel needs a manual stock adjustment |
   | `cancelled` | `pending` (reopen) | Operations | Cancelled from `pending`, `confirmed` or `processing`; no refund issued; reason required; no replacement exists | None | Cycle +1; deadlines restart; the order must be confirmed again before stock is reserved |
-  | `delivered` | `refunded` | Operations | Every item refunded (see partial refunds) | None | Order moves to `refunded` |
+  | `delivered` | `refunded` | Operations | Order settled (`paid`, `overpaid` or `partly_refunded`); every item refunded (see partial refunds) | None | Order moves to `refunded` |
 
 - **Cancellation reasons.** A cancellation needs one of: `customer_request`, `customer_unreachable`, `out_of_stock`, `duplicate_order`, `address_not_served`, `refused_or_returned`, `suspected_abuse`, or `other` with a note. Customers cannot cancel their own orders. Operations cancel on their behalf.
 - **Partial refunds.** A delivered order can be refunded in part, by line and quantity, including the delivery fee. It stays `delivered` until every item has been refunded, with or without the delivery fee. Only then does it move to `refunded`. Partial refunds have no stock effect. The ledger arithmetic is in ADR-0026.
