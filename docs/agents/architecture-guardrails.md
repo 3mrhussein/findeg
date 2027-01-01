@@ -41,7 +41,14 @@ Import and export rules:
 - Every context `src/index.ts` uses explicit named exports; wildcard `export *` is forbidden.
 - `orders` reads derived payment status synchronously in-transaction via `@findeg/payments` (no `orders.payment_view`).
 
-## 4. Drizzle Migration Protocol for Parallel Agents
+## 4. Drizzle ORM Query Standard
+
+- **Typed query builder everywhere:** Standardize on `tx.select()`, `tx.insert()`, `tx.update()`, and `tx.delete()` with typed operators (`eq`, `and`, `or`, `inArray`, `exists`, `isNull`, `ilike`).
+- **No `.query.*` relational API:** Do not use Drizzle's `.query.*` API; it relies on a global merged schema object and weakens per-context `@findeg/db/schema/<ctx>` isolation.
+- **Strict `sql\`...\`` scope:** Reserve `sql\`...\`` strictly for typed column/expression fragments (e.g., JSONB `->>` accessors, `COALESCE`, `SUM`, `count(*)`) referencing typed Drizzle column objects. Raw `FROM` / `JOIN` table names inside `sql\`...\`` strings are forbidden.
+- **Replace legacy raw-SQL subqueries:** When moving queries out of `db/src/queries/` into context packages in Phase 2b, replace full raw-SQL subqueries (such as `get-admin-products-list.ts`) with typed Drizzle queries plus parallel batch-by-ID composition.
+
+## 5. Drizzle Migration Protocol for Parallel Agents
 
 - **One unified stream:** All migrations live in `db/migrations/`. Never run `db:push` (removed in Phase 2a).
 - **Serialize schema-migrating tickets:** Tickets that alter schema or generate migrations must be chained with blocking edges; disjoint non-migration tickets run in parallel.
@@ -52,11 +59,11 @@ Import and export rules:
   3. Re-run `drizzle-kit generate` on top of the updated schema state.
   4. Re-run `drizzle-kit check`, apply to a clean DB, and verify zero schema drift before opening/updating the PR.
 
-## 5. Seven-Layer Mechanical CI Gate
+## 6. Seven-Layer Mechanical CI Gate
 
 1. Live Postgres integrity introspection (`db:check-integrity`: 52-table map, zero cross-schema `CASCADE`/`SET NULL`, zero outgoing `platform` FKs, acyclic schema FK DAG).
 2. `dependency-cruiser` enforcing the acyclic context DAG and `@findeg/db/schema/<ctx>` scoping.
-3. Static raw-SQL cross-schema scanner.
+3. Static raw-SQL scanner flagging both cross-schema table names and raw `FROM` / `JOIN` table references inside `sql\`...\`` strings (allowing typed column/expression fragments).
 4. `drizzle-kit check`, clean fresh-DB apply, and zero-drift check.
 5. App-seam `server-only`, `defineAction`, and client-bundle source-map checks.
 6. Explicit named exports check (no wildcard `export *` on context `src/index.ts`).
