@@ -8,7 +8,7 @@ import { ProductsFilterBar } from './ProductsFilterBar';
 import { ProductsTable } from './ProductsTable';
 import { ProductsPagination } from './ProductsPagination';
 import { BulkActionsBar } from './BulkActionsBar';
-import { bulkActivateAction, bulkDeactivateAction, bulkDeleteAction } from '../actions';
+import { bulkActivateAction, bulkDeactivateAction, bulkDeleteAction } from '@data/products/actions';
 import type { ProductListFilters, ProductListResult } from '@findeg/catalog';
 
 interface ProductsClientProps {
@@ -56,20 +56,23 @@ export function ProductsClient({ initialData, categories, brands }: ProductsClie
    */
   const runBulk = (
     ids: number[],
-    action: (ids: number[]) => Promise<{ success: boolean; error?: string; failedIds: number[] }>,
+    action: (input: {
+      ids: number[];
+    }) => Promise<
+      | { ok: true; data: { count: number; productIds: number[] } }
+      | { ok: false; error: { code: string; details?: Record<string, unknown> } }
+    >,
     toasts: { pending: string; success: string; error: string },
   ) => {
     startTransition(async () => {
       toast({ title: t(toasts.pending) });
-      const result = await action(ids);
-      if (result.success) {
+      const result = await action({ ids });
+      if (result.ok) {
         toast({ title: t(toasts.success) });
+        setSelectedIds((prev) => prev.filter((sid) => !ids.includes(sid)));
       } else {
-        toast({ title: t(toasts.error), description: result.error, variant: 'destructive' });
+        toast({ title: t(toasts.error), description: result.error.code, variant: 'destructive' });
       }
-      setSelectedIds((prev) =>
-        prev.filter((sid) => !ids.includes(sid) || result.failedIds.includes(sid)),
-      );
     });
   };
 

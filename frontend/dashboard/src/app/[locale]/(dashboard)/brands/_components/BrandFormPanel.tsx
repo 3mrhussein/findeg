@@ -125,11 +125,11 @@ export function BrandFormPanel({
 
       setIsSlugChecking(true);
       try {
-        const res = await checkBrandSlugAvailableAction(
-          debouncedValue,
-          brand?.id ? Number(brand.id) : undefined,
-        );
-        setIsSlugAvailable(res.available);
+        const res = await checkBrandSlugAvailableAction({
+          slug: debouncedValue,
+          excludeId: brand?.id ? Number(brand.id) : undefined,
+        });
+        setIsSlugAvailable(res.ok ? res.data.available : false);
       } catch (error) {
         console.error('Slug check failed', error);
       } finally {

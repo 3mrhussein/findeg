@@ -93,11 +93,11 @@ export function CollectionForm({ collection, availableTags }: CollectionFormProp
 
       setIsSlugChecking(true);
       try {
-        const res = await checkCollectionSlugAvailableAction(
-          debouncedSlug,
-          collection?.id ? Number(collection.id) : undefined,
-        );
-        setIsSlugAvailable(res.available);
+        const res = await checkCollectionSlugAvailableAction({
+          slug: debouncedSlug,
+          excludeId: collection?.id ? Number(collection.id) : undefined,
+        });
+        setIsSlugAvailable(res.ok ? res.data.available : false);
       } catch (error) {
         console.error('Collection slug check failed', error);
       } finally {
@@ -119,15 +119,15 @@ export function CollectionForm({ collection, availableTags }: CollectionFormProp
     setIsSubmitting(true);
     try {
       const result = collection
-        ? await updateCollectionAction(collection.id as number, data)
+        ? await updateCollectionAction({ id: collection.id as number, input: data })
         : await createCollectionAction(data);
 
-      if (result.success) {
+      if (result.ok) {
         toast({ title: collection ? t('ToastUpdated') : t('ToastCreated') });
         router.push('/catalog/collections');
         router.refresh();
       } else {
-        toast({ variant: 'destructive', title: 'Error', description: result.error });
+        toast({ variant: 'destructive', title: 'Error', description: result.error.code });
       }
     } catch {
       toast({ variant: 'destructive', title: 'Error', description: 'Something went wrong' });

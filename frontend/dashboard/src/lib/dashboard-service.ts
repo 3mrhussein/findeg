@@ -1,11 +1,15 @@
 import 'server-only';
 import { DEFAULT_CURRENCY } from '@findeg/domain';
 
-import { CatalogHealthStats, CategoryProductDistribution } from '@findeg/catalog';
+import {
+  getAdminCatalogCounts,
+  getCatalogHealthStats,
+  getCategoryProductDistribution,
+  type CatalogHealthStats,
+  type CategoryProductDistribution,
+} from '@findeg/catalog';
 import type { Order } from '@findeg/orders';
-import { AdminCatalogMetrics } from '@findeg/catalog';
 import { getInventoryLowStockCount } from '@findeg/inventory';
-import { QueryError } from '@findeg/catalog';
 import { createOrders } from '@findeg/orders';
 
 /**
@@ -29,7 +33,7 @@ export class AdminDashboardService implements IAdminDashboardService {
   async getDashboardStats(): Promise<DashboardStats> {
     try {
       const [counts, stats, lowStockCount] = await Promise.all([
-        new AdminCatalogMetrics().getCounts(),
+        getAdminCatalogCounts(),
         createOrders().getStats(),
         getInventoryLowStockCount(),
       ]);
@@ -52,7 +56,7 @@ export class AdminDashboardService implements IAdminDashboardService {
       };
     } catch (error) {
       if (error instanceof Error) {
-        throw new QueryError(`Failed to retrieve dashboard stats: ${error.message}`);
+        throw new Error(`Failed to retrieve dashboard stats: ${error.message}`);
       }
       throw error;
     }
@@ -69,10 +73,10 @@ export class AdminDashboardService implements IAdminDashboardService {
   }
 
   getCatalogHealthStats() {
-    return new AdminCatalogMetrics().getCatalogHealthStats();
+    return getCatalogHealthStats();
   }
   getCategoryProductDistribution() {
-    return new AdminCatalogMetrics().getCategoryProductDistribution();
+    return getCategoryProductDistribution();
   }
 }
 

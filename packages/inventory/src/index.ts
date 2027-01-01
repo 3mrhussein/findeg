@@ -56,6 +56,7 @@ export {
 } from './features/order-stock/index';
 export {
   deleteUnusedVariantBalances,
+  getVariantIdsWithStockHistory,
   VariantHasInventoryHistoryError,
   type InventoryTransaction,
 } from './features/draft-variant-cleanup/index';

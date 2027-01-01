@@ -77,9 +77,9 @@ export function CategoryForm({ initialData, categories }: CategoryFormProps) {
     };
     try {
       const result = initialData
-        ? await updateCategory(initialData.id, input)
+        ? await updateCategory({ id: initialData.id, input })
         : await createCategory(input);
-      if (result.success) {
+      if (result.ok) {
         toast({
           title: initialData ? 'Category updated' : 'Category created',
           description: 'The category has been successfully saved.',
@@ -90,7 +90,7 @@ export function CategoryForm({ initialData, categories }: CategoryFormProps) {
         toast({
           variant: 'destructive',
           title: 'Error',
-          description: result.error || 'Something went wrong.',
+          description: result.error.code || 'Something went wrong.',
         });
       }
     } catch (error) {
