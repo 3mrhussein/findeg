@@ -11,7 +11,7 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 
 ## File structure
 
-Multi-context repo. Contexts are the bounded-context packages of ADR-0020:
+Multi-context repo. Contexts are the bounded-context packages of ADR-0022:
 
 ```
 /
@@ -28,6 +28,8 @@ Multi-context repo. Contexts are the bounded-context packages of ADR-0020:
     ├── partners/
     └── school-lists/
 ```
+
+Pricing and Payments have no package or glossary yet.
 
 A term goes in the glossary of the context that owns it; a term every context uses goes in the Shared glossary. A decision that touches more than one context goes in the root `docs/adr/`. ADR numbers are global across all `docs/adr/` directories: take the next number after the highest one anywhere.
 

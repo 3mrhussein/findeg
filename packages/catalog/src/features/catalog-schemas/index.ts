@@ -4,7 +4,7 @@
 // path to '../catalog-factory/index' or 'db/src/connection.ts', so it
 // is safe to import from Client Components. It only re-exports DTO
 // schemas/types used for form validation — never services or the service
-// factory. See docs/adr/0001-backend-feature-barrels.md.
+// factory. See docs/adr/0022-bounded-contexts-data-ownership-and-platform-spine.md.
 
 export type { BrandInput } from '../catalog-brand-input/index';
 export { BrandInputSchema } from '../catalog-brand-input/index';

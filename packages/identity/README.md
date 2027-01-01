@@ -1,8 +1,7 @@
 # @findeg/identity
 
 Bounded context for Customer and Staff identity: authentication, permissions, Current Session
-payloads, and account administration. Every business value comes from `@findeg/domain` through
-`@findeg/db` identity types (ADR-0020).
+payloads, and account administration. Every business value comes from `@findeg/domain` ([ADR-0018](../../docs/adr/0018-domain-package-is-the-pure-rich-business-domain.md)), and identity tables sit in the `identity` schema ([ADR-0022](../../docs/adr/0022-bounded-contexts-data-ownership-and-platform-spine.md)).
 
 ## Entries
 

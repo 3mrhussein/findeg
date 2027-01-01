@@ -4,9 +4,9 @@ status: accepted
 
 # List Selection and List Completeness
 
-Issue #50's stories 4, 5, 6 and 8 need a Customer to fill one School Supply List without it mixing into the Cart or any other list, to pick a Specification-eligible substitute knowing what changes, and to see whether the list is complete without being blocked by it. Main has nothing working: `cart_kits` and `order_items.cart_kit_id` have no writers, `ParentListService` and `school_list_parent_sessions` are stubs, and the list page is a placeholder behind a login wall. The Cart itself is an in-process `Map`. `develop` (reference only) persists each selection server-side as `sales.list_selections(owner_digest, list_id)` behind a guest cookie, and its list checkout reads that saved row. ADR-0004 planned to adopt that table. ADR-0005 then chose a stateless checkout where the client posts its lines and the server re-quotes them. We keep ADR-0005's model for lists too.
+Issue #50's stories 4, 5, 6 and 8 need a Customer to fill one School Supply List without it mixing into the Cart or any other list, to pick a Specification-eligible substitute knowing what changes, and to see whether the list is complete without being blocked by it. Main has nothing working: `cart_kits` and `order_items.cart_kit_id` have no writers, `ParentListService` and `school_list_parent_sessions` are stubs, and the list page is a placeholder behind a login wall. The Cart itself is an in-process `Map`. `develop` (reference only) persists each selection server-side as `sales.list_selections(owner_digest, list_id)` behind a guest cookie, and its list checkout reads that saved row. ADR-0004 planned to adopt that table. The original order acceptance decision, since replaced by ADR-0024, then chose a stateless checkout where the client posts its lines and the server re-quotes them. We keep that model for lists too.
 
-Depends on ADR-0004 (lifecycle, `publicCode`, `exactItem` + `specification`), ADR-0005 (Quote, Confirmation, list attribution, idempotency scope) and ADR-0007 (List Offer). Amends ADR-0004's migration plan.
+Depends on ADR-0004 (lifecycle, `publicCode`, `exactItem` + `specification`), ADR-0024 (Quote, Confirmation, list attribution on each line; the idempotency scope comes from the original order acceptance decision) and ADR-0007 (List Offer). Amends ADR-0004's migration plan.
 
 ## Decisions
 
@@ -46,15 +46,15 @@ For a list, the server checks the following before quoting:
 - quantities are between 1 and 999;
 - the selection is not empty.
 
-Line failures return 422 `selection-invalid` naming the offending `listItemId`s. Quantities may exceed the prescription, and optional items are included only when posted. The List Offer applies per ADR-0007, attribution is snapshotted per ADR-0005, and the idempotency scope carries the `publicCode`.
+Line failures return 422 `selection-invalid` naming the offending `listItemId`s. Quantities may exceed the prescription, and optional items are included only when posted. The List Offer applies per ADR-0007, attribution is recorded per line under ADR-0024, and the idempotency scope carries the `publicCode`.
 
 **The Cart and List Selections never merge.** The Cart drawer holds ordinary items only. It has a separate "Your school lists" section that links each in-progress selection back to its list page. There is no "add list to Cart" path: `SchoolListResults`' add-to-cart and add-bundle buttons are removed. Each list page has its own checkout button into the shared checkout page with `source=list`, and pending-checkout state is kept per source, so a list checkout and a Cart checkout never overwrite each other.
 
-**The dead scaffolding goes.** `school_engine.cart_kits`, `order_items.cart_kit_id`, `CartItem.cartKitId` and the CartDrawer kit grouping and locking are dropped, along with `school_list_parent_sessions`, `sessionQueries` and `ParentListService`. ADR-0005's order-level list attribution and per-line list item and substitute flag replace them. There is no data to migrate.
+**The dead scaffolding goes.** `school_engine.cart_kits`, `order_items.cart_kit_id`, `CartItem.cartKitId` and the CartDrawer kit grouping and locking are dropped, along with `school_list_parent_sessions`, `sessionQueries` and `ParentListService`. The original order acceptance decision's order-level list attribution and per-line list item and substitute flag replace them. There is no data to migrate.
 
 ## Considered options
 
-- **Server-persisted selection (develop, and ADR-0004's plan).** This gives cross-device continuity for signed-in Customers and a lockable row for checkout. Rejected: it needs a table, a guest owner cookie and digest, and an inactivity reset, and it gives list checkout a second path alongside ADR-0005's posted lines. ADR-0005 already rejected a persistent server cart for the same reasons. A list is filled about once a term, so losing cross-device continuity costs little.
+- **Server-persisted selection (develop, and ADR-0004's plan).** This gives cross-device continuity for signed-in Customers and a lockable row for checkout. Rejected: it needs a table, a guest owner cookie and digest, and an inactivity reset, and it gives list checkout a second path alongside the posted lines of the original order acceptance decision. That decision already rejected a persistent server cart for the same reasons. A list is filled about once a term, so losing cross-device continuity costs little.
 - **A set count (develop's `setCount`).** This scales the completeness target by the number of children. Rejected as an extra concept for a rare case that quantity edits already cover.
 - **Carrying a selection into a list's replacement.** This would be convenient, but items, specifications and eligibility may all have changed. Mapping choices across versions risks silently buying something the school no longer asks for.
 - **Auto-substituting an ineligible choice with the default.** Rejected, because silently changing a parent's pick is worse than asking them to choose again.
@@ -63,6 +63,6 @@ Line failures return 422 `selection-invalid` naming the offending `listItemId`s.
 ## Consequences
 
 - ADR-0004's migration no longer creates `list_selections`. Its greenfield drops also cover `cart_kits`, `order_items.cart_kit_id` and `school_list_parent_sessions`.
-- ADR-0005's checkout request body gains the `source` discriminator. Cart checkout is otherwise unchanged.
+- The original order acceptance decision's checkout request body gains the `source` discriminator. Cart checkout is otherwise unchanged.
 - A Customer who clears storage or switches devices loses an in-progress selection and starts again from the defaults.
 - Server-side persistence can be added later behind the same posted-lines checkout, without changing the Quote or Order Acceptance.

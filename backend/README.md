@@ -5,8 +5,7 @@ storage/media, notification delivery, audit persistence and the Outbox worker.
 Business operations live in `@findeg/{identity,catalog,inventory,school-lists,partners,orders}`;
 business values and rules live in `@findeg/domain`.
 
-The explicit export map in `package.json` publishes the infrastructure entries listed
-in [ADR-0020](../docs/adr/0020-domain-single-source-and-bounded-context-packages.md).
+The explicit export map in `package.json` publishes the infrastructure entries. Package `exports` maps are the public surface ([ADR-0022](../docs/adr/0022-bounded-contexts-data-ownership-and-platform-spine.md)).
 Consumers use those entries. Dashboard wires the audit adapter into context ports
 in its own server-side composition module. Next.js owns server/client boundaries.
 

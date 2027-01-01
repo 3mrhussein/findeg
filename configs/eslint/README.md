@@ -34,7 +34,7 @@ Dynamic imports, CommonJS require and erased import types use built-in
 The blanket client-profile `@findeg/db` restriction and its negative architecture
 fixture were obsolete: they also rejected valid server imports and could not
 establish the transitive client boundary. Next.js owns that boundary via the
-`server-only` marker in app query modules (ADR-0020). Existing production builds
+`server-only` marker in app query modules (ADR-0023). Existing production builds
 and emitted-client checks remain the verification seam; no bespoke client rule
 is restored. Package export fixtures continue rejecting unpublished subpaths.
 

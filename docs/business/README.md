@@ -1,5 +1,7 @@
 # FindEg business
 
+> **Precedence:** ADRs 0022–0029 and the refactor map (#631) govern wherever they conflict with this folder, until the business docs are rewritten after the core phases.
+
 FindEg is a stationery e-commerce business in Egypt, also selling gifts and toys: Customers buy from the FindEg catalog and pay cash on delivery.
 
 To grow, FindEg is adding a **Partner Program** (B2B2C): services for the biggest business customers in the stationery market that make buying easier between them and their own clients. Schools are the first Partner Segment. Their Partner Service is the School Supply List: the school prepares one list, and families get it delivered in one click. Other segments wait until schools are stable.
