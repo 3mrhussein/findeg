@@ -44,7 +44,44 @@ interface SeedUser {
   [key: string]: unknown;
 }
 
-export async function seedIdentity(db: Db) {
+export interface SeedIdentityOptions {
+  readonly appEnv?: string;
+  readonly stagingSeedStaffPassword?: string;
+}
+
+/**
+ * Resolves the password assigned to a seeded user account.
+ * When `appEnv === 'staging'`, requires a non-empty `STAGING_SEED_STAFF_PASSWORD`
+ * with zero fallback to `'password123'` or fixture values.
+ */
+export function resolveSeedPassword(
+  user: SeedUser,
+  appEnv: string | undefined = process.env.APP_ENV,
+  stagingSeedStaffPassword: string | undefined = process.env.STAGING_SEED_STAFF_PASSWORD,
+): string {
+  if (appEnv === 'staging') {
+    if (!stagingSeedStaffPassword || stagingSeedStaffPassword.trim() === '') {
+      throw new Error(
+        'STAGING_SEED_STAFF_PASSWORD is required when APP_ENV is staging (no default fallback).',
+      );
+    }
+    return stagingSeedStaffPassword;
+  }
+  return user.password || 'password123';
+}
+
+export async function seedIdentity(db: Db, options: SeedIdentityOptions = {}) {
+  const appEnv = options.appEnv ?? process.env.APP_ENV;
+  const stagingSeedStaffPassword =
+    options.stagingSeedStaffPassword ?? process.env.STAGING_SEED_STAFF_PASSWORD;
+  if (
+    appEnv === 'staging' &&
+    (!stagingSeedStaffPassword || stagingSeedStaffPassword.trim() === '')
+  ) {
+    throw new Error(
+      'STAGING_SEED_STAFF_PASSWORD is required when APP_ENV is staging (no default fallback).',
+    );
+  }
   console.log('🌱 Seeding Identity Domain...');
 
   // 1. Permissions (Independent)
@@ -98,7 +135,7 @@ export async function seedIdentity(db: Db) {
         .values(prepareSeedData(users, [user])[0])
         .returning();
 
-      const password = user.password || 'password123';
+      const password = resolveSeedPassword(user, appEnv, stagingSeedStaffPassword);
       const passwordHash = await hashPassword(password);
 
       await db.insert(passwordCredentials).values({

@@ -2,11 +2,11 @@
 
 Quick reference for agents working in FindEg. Grounded in [ADR-0022](../adr/0022-bounded-contexts-data-ownership-and-platform-spine.md), [ADR-0023](../adr/0023-application-seam-and-error-model.md), and [ADR-0026](../adr/0026-payments-ledger-and-delivery-fees.md).
 
-## 1. Nine-Schema Ownership Map (55 Tables) & Acyclic Schema FK DAG
+## 1. Nine-Schema Ownership Map (56 Tables) & Acyclic Schema FK DAG
 
 | Postgres Schema | Tables | Count | Allowed Cross-Schema FK Targets |
 | --- | --- | ---: | --- |
-| `platform` | `audit_log`, `notifications`, `outbox`, `search_logs`, `server_logs`, `timers`, `feature_flags` | 7 | **None** (zero outgoing FKs) |
+| `platform` | `audit_log`, `notifications`, `outbox`, `search_logs`, `server_logs`, `timers`, `feature_flags`, `synthetic_data_marker` | 8 | **None** (zero outgoing FKs) |
 | `identity` | `users`, `auth_accounts`, `password_credentials`, `organizations`, `roles`, `permissions`, `role_permissions`, `user_roles`, `user_permissions`, `organization_memberships`, `guest_principals`, `addresses`, `sessions` | 13 | **None** |
 | `catalog` | `brands`, `categories`, `collections`, `collection_tags`, `attributes`, `product_attributes`, `products`, `product_variants`, `variant_images`, `variant_attributes`, `tags`, `product_tags`, `reviews`, `review_helpful_votes` | 14 | `identity` (legacy `reviews.user_id` only until P4 deletes reviews) |
 | `partners` | `business_partners`, `partner_access_history`, `partner_invitations`, `partner_invitation_tokens`, `partner_memberships` | 5 | `identity` |
@@ -61,7 +61,7 @@ Import and export rules:
 
 ## 6. Mechanical CI Gate (`pnpm test:architecture` & `CI / Gate`)
 
-1. Live Postgres integrity introspection (`db:check-integrity`: 55-table map, zero cross-schema `CASCADE`/`SET NULL`, zero outgoing `platform` FKs, acyclic schema FK DAG).
+1. Live Postgres integrity introspection (`db:check-integrity`: 56-table map, zero cross-schema `CASCADE`/`SET NULL`, zero outgoing `platform` FKs, acyclic schema FK DAG).
 2. `dependency-cruiser` enforcing the acyclic context DAG and strict `@findeg/db/schema/<ctx>` scoping (zero root barrel or `db/src/schema/<other>` imports).
 3. `@findeg/db` surface lock (`scripts/architecture/db-surface.test.mjs`): deleted legacy paths stay absent, `db/package.json` `exports` locked strictly to `./connection`, `./types*`, and the 9 `./schema/<ctx>` subpaths, and zero `.query.*` calls or legacy `@findeg/db` barrel/query imports.
 4. Static raw-SQL scanner (`scripts/architecture/raw-sql-scanner.mjs`) covering `db/src/**`, `packages/*/src/**`, `backend/src/**`, and `frontend/*/src/**` — flagging cross-schema table names, retired schemas, and raw `FROM`/`JOIN`/`INTO`/`UPDATE`/`DELETE FROM` table references inside `sql\`...\`` strings.

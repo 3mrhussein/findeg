@@ -23,6 +23,7 @@
     "db:generate": "drizzle-kit generate --config ./drizzle.config.ts",
     "db:migrate": "cross-env DB_MIGRATING=true tsx --env-file=../.env ./migrate.ts",
     "db:seed": "cross-env DB_SEEDING=true tsx --env-file=../.env ./seed.ts",
+    "db:reset-synthetic": "tsx ./reset-synthetic.ts",
     "db:drop": "drizzle-kit drop --config ./drizzle.config.ts",
     "db:studio": "drizzle-kit studio --config ./drizzle.config.ts",
     "db:setup": "npm run db:migrate && npm run db:seed",
@@ -30,7 +31,8 @@
     "type-check": "tsc --noEmit",
     "lint": "eslint .",
     "clean": " rm -rf node_modules dist .turbo",
-    "test": "vitest --run --passWithNoTests"
+    "test": "vitest --run --passWithNoTests",
+    "test:integration": "vitest --run --config vitest.integration.config.ts"
   },
   "dependencies": {
     "@findeg/env": "workspace:*",

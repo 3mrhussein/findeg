@@ -1,10 +1,10 @@
 [
   {
     "id": 1,
-    "email": "admin@findeg.com",
+    "email": "admin@example.com",
     "firstName": "Amr",
     "lastName": "Hussein",
-    "phone": "01015515615",
+    "phone": "+201000000001",
     "portalRole": "staff",
     "emailVerified": null,
     "image": null,
@@ -14,10 +14,10 @@
   },
   {
     "id": 2,
-    "email": "user@findeg.com",
+    "email": "user@example.com",
     "firstName": "Test",
     "lastName": "User",
-    "phone": "0123456789",
+    "phone": "+201000000002",
     "portalRole": "customer",
     "emailVerified": null,
     "image": null,
@@ -27,7 +27,7 @@
   },
   {
     "id": 3,
-    "email": "superadmin@findeg.com",
+    "email": "superadmin@example.com",
     "firstName": "Super",
     "lastName": "Admin",
     "phone": null,
@@ -40,7 +40,7 @@
   },
   {
     "id": 4,
-    "email": "editorial@findeg.com",
+    "email": "editorial@example.com",
     "firstName": "Catalog",
     "lastName": "Manager",
     "phone": null,
@@ -53,7 +53,7 @@
   },
   {
     "id": 5,
-    "email": "inventory@findeg.com",
+    "email": "inventory@example.com",
     "firstName": "Inventory",
     "lastName": "Manager",
     "phone": null,
@@ -66,7 +66,7 @@
   },
   {
     "id": 6,
-    "email": "operations@findeg.com",
+    "email": "operations@example.com",
     "firstName": "Operations",
     "lastName": "Manager",
     "phone": null,
@@ -79,7 +79,7 @@
   },
   {
     "id": 7,
-    "email": "support@findeg.com",
+    "email": "support@example.com",
     "firstName": "Customer",
     "lastName": "Support",
     "phone": null,
@@ -92,7 +92,7 @@
   },
   {
     "id": 8,
-    "email": "liaison@findeg.com",
+    "email": "liaison@example.com",
     "firstName": "School",
     "lastName": "Liaison",
     "phone": null,

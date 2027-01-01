@@ -29,14 +29,14 @@ describe('Dashboard Current Session and Permission Guards', () => {
   it('shows translated error on login failure in English and Arabic', () => {
     // English
     cy.visit('/en/login');
-    cy.get('input[name="email"]').type('admin@findeg.com');
+    cy.get('input[name="email"]').type('admin@example.com');
     cy.get('input[name="password"]').type('wrongpassword', { log: false });
     cy.contains('button', 'Sign In').click();
     cy.get('[role="alert"]').should('be.visible').and('contain.text', 'Invalid email or password');
 
     // Arabic
     cy.visit('/ar/login');
-    cy.get('input[name="email"]').type('admin@findeg.com');
+    cy.get('input[name="email"]').type('admin@example.com');
     cy.get('input[name="password"]').type('wrongpassword', { log: false });
     cy.contains('button', 'تسجيل الدخول').click();
     cy.get('[role="alert"]')

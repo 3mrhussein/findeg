@@ -5,3 +5,4 @@ export * from './notifications';
 export * from './outbox';
 export * from './timers';
 export * from './feature-flags';
+export * from './synthetic-data-marker';

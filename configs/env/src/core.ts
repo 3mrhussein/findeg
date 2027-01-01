@@ -51,4 +51,5 @@ export function validateEnv<T extends ZodRawShape>(schema: zodObject<T>) {
  */
 export const baseSchema = {
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  APP_ENV: z.enum(['local', 'staging', 'production']).default('local'),
 };

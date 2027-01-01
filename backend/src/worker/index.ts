@@ -1,5 +1,6 @@
 import { hostname } from 'node:os';
 import { connection, db } from '@findeg/db/connection';
+import { assertSyntheticDataMarker } from '@findeg/platform';
 import { parsePollIntervalMs, startBackgroundWorker } from './runtime';
 
 function writeLog(line: string): void {
@@ -19,6 +20,7 @@ async function main(): Promise<void> {
     workerId,
     pollIntervalMs,
     writeLog,
+    onBeforeStart: (executor) => assertSyntheticDataMarker(executor, process.env.APP_ENV),
   });
 
   let shuttingDown = false;

@@ -1,8 +1,10 @@
+import { Suspense } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import type { Metadata } from 'next';
 import Providers from '@/providers/Providers';
 import { ThemeProvider } from '@/providers/ThemeProvider';
+import { StagingBanner } from '@/components/StagingBanner';
 import { Toaster } from '@findeg/ui';
 import { routing } from '@i18n/routing';
 import { notFound } from 'next/navigation';
@@ -49,6 +51,9 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} suppressHydrationWarning>
       <body className="antialiased" suppressHydrationWarning>
+        <Suspense fallback={null}>
+          <StagingBanner />
+        </Suspense>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

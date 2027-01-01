@@ -40,11 +40,10 @@ function defaultWriteLog(line: string): void {
 
 /**
  * True when staging mode or explicit log adapter mode is enabled.
- * Reads `process.env.APP_ENV` directly because `APP_ENV` schema validation lands in #702.
  */
 export function shouldUseLoggingMailAdapter(
-  mailAdapter: string | undefined = process.env.MAIL_ADAPTER,
-  appEnv: string | undefined = process.env.APP_ENV,
+  mailAdapter: string | undefined = env.MAIL_ADAPTER,
+  appEnv: string | undefined = env.APP_ENV,
 ): boolean {
   return appEnv === 'staging' || mailAdapter === 'log';
 }
@@ -82,7 +81,8 @@ export class ResendEmailProvider implements EmailProvider {
 
 export function createDefaultEmailProvider(writeLog?: StructuredLogWriter): EmailProvider {
   const mailAdapter = process.env.MAIL_ADAPTER ?? env.MAIL_ADAPTER;
-  if (shouldUseLoggingMailAdapter(mailAdapter, process.env.APP_ENV)) {
+  const appEnv = process.env.APP_ENV ?? env.APP_ENV;
+  if (shouldUseLoggingMailAdapter(mailAdapter, appEnv)) {
     return new LoggingEmailProvider(writeLog);
   }
   return new ResendEmailProvider();
