@@ -14,11 +14,10 @@
 
 'use server';
 
-import { getSession, createSession } from '@lib/session';
+import { getSession } from '@lib/session';
 import { createIdentityServices } from '@findeg/identity';
 import { revalidatePath } from 'next/cache';
 import { getErrorMessage } from '@lib/type-guards';
-import type { SessionPayload } from '@findeg/identity';
 
 /**
  * Server Action: Update current user's profile
@@ -41,30 +40,14 @@ export async function updateMyProfileAction(
       throw new Error('First name and last name are required');
     }
 
-    // 1. Update backend profile
+    // 1. Update backend profile (opaque sessions re-read live user fields per request).
     const { adminUsers } = createIdentityServices();
-    const updatedUser = await adminUsers.updateAdmin(session.userId, {
+    await adminUsers.updateAdmin(session.userId, {
       firstName,
       lastName,
     });
 
-    // 2. Update local session in cookies
-    const fName = updatedUser.firstName || session.user.firstName;
-    const lName = updatedUser.lastName || session.user.lastName;
-
-    const newSession: SessionPayload = {
-      ...session,
-      user: {
-        ...session.user,
-        firstName: fName,
-        lastName: lName,
-        fullName: `${fName} ${lName}`.trim(),
-      },
-    };
-
-    await createSession(newSession);
-
-    // 3. Revalidate path to update UI
+    // 2. Revalidate path to update UI
     revalidatePath('/', 'layout');
 
     return { success: true };

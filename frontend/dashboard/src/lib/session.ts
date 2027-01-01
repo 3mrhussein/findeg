@@ -1,103 +1,88 @@
 /**
  * Dashboard Session Management (Next.js Integration)
  *
- * Lightweight session helpers using Next.js cookies() and jose library.
- * Mirrors backend's JwtSessionManager pattern but adapted for Next.js App Router.
+ * Thin cookie adapter backed by server-side opaque hashed sessions in `identity.sessions`.
+ * Uses a cookie name distinct from the storefront and deduplicates reads per request via React cache().
  */
 
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
-import { SignJWT, jwtVerify } from 'jose';
-import { PortalRoleSchema, type SessionPayload } from '@findeg/identity';
-import env from '@findeg/env';
+import {
+  STAFF_SESSION_TTL_SECONDS,
+  createSession as createIdentitySession,
+  resolveSession as resolveIdentitySession,
+  revokeSession as revokeIdentitySession,
+  type SessionPayload,
+} from '@findeg/identity';
 
-const SESSION_COOKIE_NAME = 'admin_session';
-const SESSION_DURATION = 60 * 60 * 24; // 24 hours in seconds
-const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET);
+export const STAFF_SESSION_COOKIE_NAME = 'findeg_staff_session';
 
-/**
- * Get current session from cookies
- *
- * Extracts and verifies JWT from admin_session cookie.
- * Returns session payload if valid, null otherwise.
- */
-export async function getSession(): Promise<SessionPayload | null> {
-  try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+const readCachedSession = cache(async (): Promise<SessionPayload | null> => {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(STAFF_SESSION_COOKIE_NAME)?.value;
 
-    if (!token) {
-      return null;
-    }
-
-    const { payload } = await jwtVerify(token, JWT_SECRET);
-
-    if (!payload.userId || !payload.user) {
-      return null;
-    }
-
-    // Rejects sessions signed with a retired portal role (e.g. school_staff).
-    const portalRole = PortalRoleSchema.safeParse(payload.portalRole);
-    if (!portalRole.success) return null;
-
-    return {
-      userId: payload.userId as number,
-      portalRole: portalRole.data,
-      user: payload.user as SessionPayload['user'],
-      subjectId: payload.subjectId as string | undefined,
-      actorType: payload.actorType as SessionPayload['actorType'],
-      activeRoleIds: payload.activeRoleIds as string[] | undefined,
-      permissionCodes: payload.permissionCodes as string[] | undefined,
-      organizationId: payload.organizationId as string | undefined,
-      tokenVersion: payload.tokenVersion as number | undefined,
-    };
-  } catch {
-    // Invalid or expired token
+  if (!token) {
     return null;
   }
+
+  return resolveIdentitySession(token, { realm: 'staff' });
+});
+
+/**
+ * Returns the live staff session resolved from `identity.sessions`.
+ * Deduplicated within a single server request via React `cache()` (never cached across requests).
+ */
+export async function getSession(): Promise<SessionPayload | null> {
+  return readCachedSession();
 }
 
 /**
- * Alias for getSession
+ * Alias for getSession.
  */
 export const extractSession = getSession;
 
 /**
- * Create and store session in cookies
- *
- * Creates signed JWT with session payload and sets secure cookie.
+ * Creates a server-side opaque staff session in `identity.sessions` and sets the HttpOnly cookie.
  */
 export async function createSession(payload: SessionPayload): Promise<void> {
-  const token = await new SignJWT({ ...payload })
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuedAt()
-    .setExpirationTime(`${SESSION_DURATION}s`)
-    .sign(JWT_SECRET);
+  if (payload.portalRole !== 'staff') {
+    throw new Error('Staff session required for dashboard authentication');
+  }
+
+  const created = await createIdentitySession({
+    principalId: payload.userId,
+    realm: 'staff',
+  });
 
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, token, {
+  cookieStore.set(STAFF_SESSION_COOKIE_NAME, created.token, {
     httpOnly: true,
-    secure: env.NODE_ENV === 'production',
+    secure: process.env.APP_ENV === 'staging' || process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: SESSION_DURATION,
+    maxAge: STAFF_SESSION_TTL_SECONDS,
     path: '/',
   });
 }
 
 /**
- * Clear session cookies
- *
- * Removes admin_session cookie.
+ * Revokes the server-side session row (when a cookie token exists) and clears the cookie.
  */
 export async function deleteSession(): Promise<void> {
   const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE_NAME);
+  const token = cookieStore.get(STAFF_SESSION_COOKIE_NAME)?.value;
+
+  try {
+    if (token) {
+      await revokeIdentitySession(token);
+    }
+  } finally {
+    cookieStore.delete(STAFF_SESSION_COOKIE_NAME);
+  }
 }
 
 /**
- * Require valid session or throw error
- *
- * Throws error if no valid session exists.
+ * Require valid session or throw error.
  * Use this in protected routes/actions.
  */
 export async function requireSession(): Promise<SessionPayload> {
@@ -111,9 +96,7 @@ export async function requireSession(): Promise<SessionPayload> {
 }
 
 /**
- * Get user ID from session
- *
- * Convenience method for extracting userId.
+ * Convenience helper for extracting the authenticated staff user ID.
  */
 export async function getUserId(): Promise<string | null> {
   const session = await getSession();
