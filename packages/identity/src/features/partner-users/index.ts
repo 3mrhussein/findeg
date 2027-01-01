@@ -1,10 +1,15 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import type * as schema from '@findeg/db/schema';
-import { users } from '@findeg/db/schema';
+import type * as schema from '@findeg/db/schema/identity';
+import { users } from '@findeg/db/schema/identity';
 
-export type IdentityDatabase = PostgresJsDatabase<typeof schema>;
-export type IdentityTransaction = Parameters<Parameters<IdentityDatabase['transaction']>[0]>[0];
+type SchemaDatabase = PostgresJsDatabase<typeof schema>;
+type SchemaTransaction = Parameters<Parameters<SchemaDatabase['transaction']>[0]>[0];
+
+// Structural surface avoids Drizzle's invariant `schema.relations` mismatch when callers
+// pass a full-schema database or transaction handle.
+export type IdentityDatabase = Pick<SchemaDatabase, 'select' | 'update'>;
+export type IdentityTransaction = Pick<SchemaTransaction, 'select' | 'update' | 'rollback'>;
 export type IdentityExecutor = IdentityDatabase | IdentityTransaction;
 
 export interface PartnerUserSummary {

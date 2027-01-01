@@ -118,17 +118,6 @@ describe('AdminProductMutationService', () => {
     );
   });
 
-  it('refuses deletions when the variant balance cleanup hook is missing', async () => {
-    const bare = new AdminProductMutationService({});
-    await expect(bare.bulkDelete([1])).rejects.toThrow(/cleanup hook is required/i);
-    await expect(bare.deleteProduct(6)).rejects.toThrow(/cleanup hook is required/i);
-    await expect(bare.updateProduct(1, { variantsToDelete: [2] })).rejects.toThrow(
-      /cleanup hook is required/i,
-    );
-    expect(queries.bulkDeleteProducts).not.toHaveBeenCalled();
-    expect(queries.updateProductWithVariantsInDb).not.toHaveBeenCalled();
-  });
-
   it('works without an audit service when the cleanup hook is supplied', async () => {
     const bare = new AdminProductMutationService({
       beforeDeleteVariants: beforeDeleteVariants as never,

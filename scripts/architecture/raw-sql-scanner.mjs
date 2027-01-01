@@ -36,10 +36,9 @@ const RETIRED_SCHEMA_REF_RE = new RegExp(
   `\\b(${[...RETIRED_SCHEMAS].join('|')})\\.([a-z_][a-z0-9_]*)\\b`,
   'gi',
 );
-const QUALIFIED_TABLE_REF_RE = new RegExp(
-  `\\b(${ALL_SCHEMAS_PATTERN})\\.([a-z_][a-z0-9_]*)\\b`,
-  'gi',
-);
+const QUALIFIED_TABLE_REF_SOURCE = `\\b(${ALL_SCHEMAS_PATTERN})\\.([a-z_][a-z0-9_]*)\\b`;
+const QUALIFIED_TABLE_REF_RE = new RegExp(QUALIFIED_TABLE_REF_SOURCE, 'gi');
+const QUALIFIED_TABLE_REF_TEST_RE = new RegExp(QUALIFIED_TABLE_REF_SOURCE, 'i');
 const SQL_KEYWORD_RE = /\b(?:select|insert|update|delete|from|join|alter|drop|create|truncate)\b/i;
 
 const RAW_CLAUSE_RE =
@@ -410,8 +409,7 @@ export function scanSourceForRawSql(sourceText, relPath) {
         ts.isLiteralTypeNode(parent);
       if (!isModuleSpecifier) {
         const text = ts.isStringLiteral(node) ? node.text : templateToSqlText(node);
-        if (text && SQL_KEYWORD_RE.test(text) && QUALIFIED_TABLE_REF_RE.test(text)) {
-          QUALIFIED_TABLE_REF_RE.lastIndex = 0;
+        if (text && SQL_KEYWORD_RE.test(text) && QUALIFIED_TABLE_REF_TEST_RE.test(text)) {
           violations.push(
             ...analyzeSqlFragment({
               sqlText: text,
@@ -422,7 +420,6 @@ export function scanSourceForRawSql(sourceText, relPath) {
             }),
           );
         }
-        QUALIFIED_TABLE_REF_RE.lastIndex = 0;
       }
     }
 

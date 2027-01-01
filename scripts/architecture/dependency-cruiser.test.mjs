@@ -332,3 +332,34 @@ test('dependency-cruiser fails closed on circular dependencies', () => {
     },
   );
 });
+
+test('dependency-cruiser db-only-l0-deps allows @findeg/domain and @findeg/domain-errors but rejects L2+ packages', () => {
+  withFixtureRepo(
+    {
+      'db/src/schema/index.ts': [
+        "import { value as domain } from '@findeg/domain';",
+        "import { value as domainErrors } from '@findeg/domain-errors';",
+        'export const rootBarrel = [domain, domainErrors];',
+      ].join('\n'),
+    },
+    (tmp) => {
+      const result = runDepcruise(tmp, ['db/src', 'packages']);
+      assert.equal(result.status, 0, JSON.stringify(result.violations, null, 2));
+    },
+  );
+
+  withFixtureRepo(
+    {
+      'db/src/schema/index.ts':
+        "import { value as catalog } from '@findeg/catalog';\nexport const rootBarrel = catalog;\n",
+    },
+    (tmp) => {
+      const result = runDepcruise(tmp, ['db/src', 'packages']);
+      assert.ok(result.error > 0);
+      assert.ok(
+        result.violations.some((v) => v.rule.name === 'db-only-l0-deps'),
+        JSON.stringify(result.violations),
+      );
+    },
+  );
+});

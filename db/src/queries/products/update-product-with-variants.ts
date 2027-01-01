@@ -61,7 +61,7 @@ export interface UpdateProductWithVariantsDbInput {
 export async function updateProductWithVariantsInDb(
   productId: number,
   input: UpdateProductWithVariantsDbInput,
-  beforeDeleteVariants?: BeforeDeleteVariants,
+  beforeDeleteVariants: BeforeDeleteVariants,
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const spuUpdate: Record<string, unknown> = {};
@@ -95,9 +95,6 @@ export async function updateProductWithVariantsInDb(
     }
 
     if (input.variantsToDelete?.length) {
-      if (!beforeDeleteVariants) {
-        throw new Error('Variant balance cleanup hook is required when deleting variants');
-      }
       await beforeDeleteVariants(tx, input.variantsToDelete);
       await tx.delete(productVariants).where(inArray(productVariants.id, input.variantsToDelete));
     }

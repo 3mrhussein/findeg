@@ -10,7 +10,7 @@ import { ValidationError } from '@findeg/domain-errors';
 /** Real service commands validate the pair the writer actually persists. */
 describe('AdminProductService partial price writes on PostgreSQL', () => {
   let testDb: TestDatabase;
-  const service = new AdminProductService();
+  const service = new AdminProductService(undefined, async () => {});
   beforeAll(() => {
     testDb = connectToTestDatabase();
   });

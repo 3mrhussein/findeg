@@ -123,7 +123,9 @@ export function resolveDatabaseUrl() {
 }
 
 /**
- * Returns every directed cycle in the schema-level FK adjacency map as formatted path strings.
+ * Uses 3-color DFS to detect whether a directed cycle exists in the schema-level FK
+ * adjacency map and returns formatted cycle path strings found along back-edges
+ * (not guaranteed to enumerate every elementary directed cycle).
  */
 function findSchemaCycles(adjacency) {
   const cycles = [];

@@ -1,12 +1,16 @@
 import { asc, inArray } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import type * as schema from '@findeg/db/schema';
-import { inventoryBalances, stockMovements, stockReservations } from '@findeg/db/schema';
+import type * as schema from '@findeg/db/schema/inventory';
+import { inventoryBalances, stockMovements, stockReservations } from '@findeg/db/schema/inventory';
 import { DomainError } from '@findeg/domain-errors';
 
-export type InventoryTransaction = Parameters<
+type SchemaTransaction = Parameters<
   Parameters<PostgresJsDatabase<typeof schema>['transaction']>[0]
 >[0];
+
+// Structural surface avoids Drizzle's invariant `schema.relations` mismatch when callers
+// pass a full-schema transaction handle (e.g., `BeforeDeleteVariants`).
+export type InventoryTransaction = Pick<SchemaTransaction, 'select' | 'delete' | 'rollback'>;
 
 /** Thrown when deleting balances for variants that still have stock movements or reservations. */
 export class VariantHasInventoryHistoryError extends DomainError {

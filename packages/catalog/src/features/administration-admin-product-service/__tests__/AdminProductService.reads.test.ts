@@ -26,7 +26,7 @@ describe('AdminProductService reads', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new AdminProductService();
+    service = new AdminProductService(undefined, vi.fn());
   });
 
   it('maps product list rows for admin display', async () => {

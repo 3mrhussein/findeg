@@ -46,8 +46,8 @@ export class AdminProductService implements IAdminProductService {
    * @param beforeDeleteVariants - In-transaction cleanup hook invoked before deleting variants/products.
    */
   constructor(
-    private auditLogService?: IAuditLogService,
-    beforeDeleteVariants?: BeforeDeleteVariants,
+    private auditLogService: IAuditLogService | undefined,
+    beforeDeleteVariants: BeforeDeleteVariants,
   ) {
     this.readService = new AdminProductReadService();
     this.mutationService = new AdminProductMutationService({

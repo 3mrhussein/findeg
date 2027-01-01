@@ -39,7 +39,7 @@ function priceRowsOf(input: {
 
 interface AdminProductMutationDependencies {
   auditLogService?: IAuditLogService;
-  beforeDeleteVariants?: BeforeDeleteVariants;
+  beforeDeleteVariants: BeforeDeleteVariants;
 }
 
 /**
@@ -87,9 +87,6 @@ export class AdminProductMutationService {
     await getExistingProductOrThrow(id);
     assertCatalogueWriteRules(priceRowsOf(input));
     await ensureCategoryExists(input.categoryId);
-    if (input.variantsToDelete?.length && !this.dependencies.beforeDeleteVariants) {
-      throw new Error('Variant balance cleanup hook is required when deleting variants');
-    }
 
     await updateProductWithVariantsInDb(id, input, this.dependencies.beforeDeleteVariants).catch(
       rethrowCatalogueWriteError,
@@ -148,9 +145,6 @@ export class AdminProductMutationService {
 
   async bulkDelete(ids: number[], adminUserId?: number): Promise<void> {
     if (!ids.length) return;
-    if (!this.dependencies.beforeDeleteVariants) {
-      throw new Error('Variant balance cleanup hook is required when deleting products');
-    }
 
     await bulkDeleteProducts(ids, this.dependencies.beforeDeleteVariants);
 
@@ -165,9 +159,6 @@ export class AdminProductMutationService {
 
   async deleteProduct(id: ID, adminUserId?: number): Promise<void> {
     await getExistingProductOrThrow(id);
-    if (!this.dependencies.beforeDeleteVariants) {
-      throw new Error('Variant balance cleanup hook is required when deleting products');
-    }
 
     await bulkDeleteProducts([id], this.dependencies.beforeDeleteVariants);
 

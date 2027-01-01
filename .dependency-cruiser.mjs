@@ -64,6 +64,8 @@ const contextDagRules = Object.entries(CONTEXT_ALLOWED_PACKAGE_DEPS).map(([pkg, 
 
 const schemaScopingRules = SCHEMA_CONTEXTS.map((ctx) => ({
   name: `db-schema-scope-${ctx}`,
+  // Root db/src/schema/{index,enums,relations,schemas}.ts remain temporarily allowed
+  // until Phase 2b (#693) removes the root @findeg/db/schema barrel.
   comment: `packages/${ctx} may only import @findeg/db/schema/${ctx}, never another context's schema subpath or db/src/schema/<other> internals.`,
   severity: 'error',
   from: { path: `^packages/${ctx}/` },
@@ -84,10 +86,11 @@ export default {
     },
     {
       name: 'db-only-l0-deps',
-      comment: 'db/ (L1) may only import @findeg/domain and @findeg/env from workspace packages.',
+      comment:
+        'db/ (L1) may only import @findeg/domain, @findeg/domain-errors, and @findeg/env from workspace packages.',
       severity: 'error',
       from: { path: '^db/' },
-      to: { path: '^packages/(?!domain(?:/|$))[^/]+/' },
+      to: { path: '^packages/(?!(?:domain|domain-errors)(?:/|$))[^/]+/' },
     },
     {
       name: 'env-no-higher-layer-deps',
