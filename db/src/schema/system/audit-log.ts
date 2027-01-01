@@ -14,7 +14,7 @@ import { systemSchema } from '../schemas';
  */
 export const auditLog = systemSchema.table('audit_log', {
   id: serial('id').primaryKey(),
-  adminUserId: integer('admin_user_id').references(() => users.id, { onDelete: 'set null' }),
+  adminUserId: integer('admin_user_id'),
   entityType: text('entity_type').notNull(), // e.g., "Product", "Order"
   entityId: text('entity_id').notNull(),
   action: text('action').notNull(), // "create", "update", "delete"

@@ -26,7 +26,7 @@ export const reviews = catalogSchema.table('reviews', {
   productId: integer('product_id')
     .notNull()
     .references(() => products.id, { onDelete: 'cascade' }),
-  userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+  userId: integer('user_id'),
   rating: decimal('rating', { precision: 2, scale: 1 }).notNull(),
   comment: text('comment'),
   isVerifiedPurchase: boolean('is_verified_purchase').default(false),
