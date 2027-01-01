@@ -44,7 +44,6 @@ export type {
   CategoryProductDistribution,
 } from './features/catalog-catalog-health-stats';
 export type { ProductFilters } from './features/catalog-product-filters/types';
-export type { SearchParams } from './features/catalog-i-search-service/types';
 export type {
   LanguageBreakdown,
   LowCTRSearch,
@@ -60,11 +59,38 @@ export {
   createCategoryService,
   createCollectionService,
   createProductService,
-  createSearchService,
   createTagService,
   createVariantService,
 } from './features/catalog-factory';
-export type { SearchServicePorts } from './features/catalog-search-service';
+
+// ─── Arabic/English Search Port & Refresh Helpers (#709) ──────────────────────
+export {
+  buildProductSearchFields,
+  createPostgresSearchPort,
+  escapeLikePattern,
+  logCatalogSearch,
+  rebuildSearchIndex,
+  refreshSearchForBrand,
+  refreshSearchForCategory,
+  refreshSearchForProduct,
+  searchCatalogProducts,
+  suggestCatalogTerms,
+  type CatalogSearchLogInput,
+  type PostgresSearchPortOptions,
+  type ProductSearchFields,
+  type ProductSearchFieldsInput,
+  type SearchCategorySuggestion,
+  type SearchHit,
+  type SearchMatchRank,
+  type SearchPort,
+  type SearchProductSuggestion,
+  type SearchQueryInput,
+  type SearchQueryResult,
+  type SearchRefreshSummary,
+  type SearchSort,
+  type SearchSuggestInput,
+  type SearchSuggestions,
+} from './features/search';
 
 // ─── Batch-by-ID & school-list public Catalog reads ───────────────────────────
 export {

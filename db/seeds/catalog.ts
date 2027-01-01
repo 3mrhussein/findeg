@@ -1,3 +1,4 @@
+import { normalizeSearchText } from '@findeg/domain';
 import {
   attributeOptions,
   attributes,
@@ -16,6 +17,27 @@ import {
 } from '../src/schema/catalog';
 import type { Db } from '../src/connection';
 import { prepareSeedData, ensureParents } from './helpers';
+
+const SEARCH_NAME_SEPARATOR = ' | ';
+
+function collectUniqueNormalized(values: readonly (string | null | undefined)[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of values) {
+    if (!raw) continue;
+    const normalized = normalizeSearchText(raw);
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    out.push(normalized);
+  }
+  return out;
+}
+
+function localizedPair(
+  map: { en?: string | null; ar?: string | null } | undefined,
+): (string | null | undefined)[] {
+  return map ? [map.en, map.ar] : [];
+}
 
 import brandsData from './data/brands.json';
 import categoriesData from './data/categories.json';
@@ -81,7 +103,45 @@ export async function seedCatalog(db: Db) {
       { table: brands, name: '"catalog"."brands"' },
       { table: categories, name: '"catalog"."categories"' },
     ]);
-    await db.insert(products).values(prepareSeedData(products, productsData));
+    const brandNameById = new Map(brandsData.map((brand) => [brand.id, brand.localizedName]));
+    const categoryNameById = new Map(
+      categoriesData.map((category) => [category.id, category.localizedName]),
+    );
+    const variantsByProductId = new Map<number, typeof productVariantsData>();
+    for (const variant of productVariantsData) {
+      const existing = variantsByProductId.get(variant.productId);
+      if (existing) {
+        existing.push(variant);
+      } else {
+        variantsByProductId.set(variant.productId, [variant]);
+      }
+    }
+
+    const productsWithSearch = productsData.map((product) => {
+      const variants = variantsByProductId.get(product.id) ?? [];
+      const brandName = product.brandId !== null ? brandNameById.get(product.brandId) : undefined;
+      const categoryName =
+        product.categoryId !== null ? categoryNameById.get(product.categoryId) : undefined;
+      const searchName = collectUniqueNormalized(localizedPair(product.localizedName)).join(
+        SEARCH_NAME_SEPARATOR,
+      );
+      const searchText = collectUniqueNormalized([
+        ...localizedPair(product.localizedName),
+        ...localizedPair(product.localizedDescription),
+        ...localizedPair(product.localizedLongDescription),
+        ...variants.map((variant) => variant.sku),
+        ...localizedPair(brandName),
+        ...localizedPair(categoryName),
+        ...variants.flatMap((variant) => localizedPair(variant.localizedLabel)),
+      ]).join(' ');
+      return {
+        ...product,
+        searchName,
+        searchText,
+      };
+    });
+
+    await db.insert(products).values(prepareSeedData(products, productsWithSearch));
   }
 
   // Level 3: Base Variants first, then Pack Variants (self-referencing composite FK)

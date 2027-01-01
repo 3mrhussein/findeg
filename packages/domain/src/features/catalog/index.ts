@@ -51,7 +51,9 @@ export {
   defaultVariant,
   discountPercentage,
   isNewArrival,
+  normalizeSearchText,
   productVariant,
   sku,
+  tokenizeSearchQuery,
   validatePackLink,
 } from './helpers';

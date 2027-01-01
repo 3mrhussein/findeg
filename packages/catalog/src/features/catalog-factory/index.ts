@@ -5,7 +5,6 @@ import { CategoryService } from '../catalog-category-service/index';
 import { VariantService } from '../catalog-variant-service/index';
 import { TagService } from '../catalog-tag-service/index';
 import { CollectionService } from '../catalog-collection-service/index';
-import { SearchService, type SearchServicePorts } from '../catalog-search-service/index';
 import { BrandService } from '../catalog-brand-service/index';
 
 import { AdminSearchAnalyticsService } from '../catalog-admin-search-analytics-service/index';
@@ -28,10 +27,6 @@ export function createTagService() {
 
 export function createCollectionService() {
   return new CollectionService();
-}
-
-export function createSearchService(ports?: SearchServicePorts) {
-  return new SearchService(ports);
 }
 
 export function createBrandService() {

@@ -5,7 +5,6 @@ export type { ProductInput, VariantInput } from '../catalog-product-input/index'
 export type { IProductService } from '../catalog-i-product-service/types';
 export type { IVariantService } from '../catalog-i-variant-service/types';
 export type { ICategoryService } from '../catalog-i-category-service/types';
-export type { ISearchService } from '../catalog-i-search-service/types';
 export type { ICategoryRepository } from '../catalog-i-category-repository/types';
 export type {
   IBrandRepository,

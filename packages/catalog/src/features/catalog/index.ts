@@ -36,7 +36,6 @@ export type {
 
 // ─── Interface-adjacent types ───────────────────────────────────────────────
 export type { ProductFilters } from '../catalog-product-filters/types';
-export type { SearchParams } from '../catalog-i-search-service/types';
 export type {
   SearchAnalyticsMetrics,
   TopSearchQuery,
@@ -52,7 +51,6 @@ export {
   createVariantService,
   createTagService,
   createCollectionService,
-  createSearchService,
   createBrandService,
   createAdminSearchAnalyticsService,
 } from '../catalog-factory/index';

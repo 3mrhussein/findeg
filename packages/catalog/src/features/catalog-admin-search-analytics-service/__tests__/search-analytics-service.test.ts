@@ -10,7 +10,7 @@ const { searchLogs } = vi.hoisted(() => ({
     getLanguageBreakdown: vi.fn(),
   },
 }));
-vi.mock('../../catalog-search-logs', () => ({ searchLogs }));
+vi.mock('../../search', () => ({ searchLogs }));
 
 describe('AdminSearchAnalyticsService', () => {
   let service: AdminSearchAnalyticsService;

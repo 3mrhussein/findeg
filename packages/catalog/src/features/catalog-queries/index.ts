@@ -121,15 +121,6 @@ export {
 } from './helpers/admin-product-variants';
 
 export {
-  executeCatalogScoredSearchRaw,
-  getCatalogSuggestionsRaw,
-  type CatalogSearchQueryRawParams,
-  type CatalogSearchScoreRowRaw,
-  type CatalogSearchSuggestionCategoryRaw,
-  type CatalogSearchSuggestionProductRaw,
-} from './helpers/search';
-
-export {
   findVariantCandidatesForCategory,
   getVariantDisplayDetails,
   listAttributeValuesForCategory,

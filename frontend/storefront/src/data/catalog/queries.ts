@@ -14,8 +14,10 @@ import {
   createProductService,
   createCategoryService,
   createBrandService,
-  createSearchService,
   createCollectionService,
+  createPostgresSearchPort,
+  logCatalogSearch,
+  type SearchSort,
 } from '@findeg/catalog';
 import { parse } from '@findeg/catalog';
 import type {
@@ -134,7 +136,7 @@ export async function getSearchPageViewModel(
   cacheTag('products', 'categories', `search-${resolvedLocale}-${rawQuery}`);
   cacheLife('hours');
 
-  const searchService = createSearchService({ getInStockVariantIds });
+  const searchPort = createPostgresSearchPort({ getInStockVariantIds });
   const categoryService = createCategoryService();
   const brandService = createBrandService();
   const productService = createProductService();
@@ -143,21 +145,55 @@ export async function getSearchPageViewModel(
   const offset = (listing.page - 1) * listing.perPage;
   const inStockOnly = query.inStock === 'true';
   const brandId = listing.brandIds.length > 0 ? listing.brandIds[0] : undefined;
-  const searchSort = listing.backendSort as import('@findeg/catalog').SearchParams['sort'];
+  const searchSort = listing.backendSort as SearchSort | undefined;
 
-  const result = await searchService.search({
-    query: rawQuery,
-    locale: resolvedLocale,
-    brandId,
-    minPrice: listing.minPrice,
-    maxPrice: listing.maxPrice,
-    inStockOnly,
-    sort: searchSort,
-    limit: listing.perPage,
-    offset,
-  });
+  let items: Awaited<ReturnType<typeof productService.getByIds>> = [];
+  let total = 0;
 
-  const mappedItems = await mapProductsWithInventory(result.items, resolvedLocale);
+  if (!rawQuery.trim()) {
+    const filtered = await productService.getFilteredProducts(
+      {
+        limit: listing.perPage,
+        offset,
+        isActive: true,
+        brandIds: listing.brandIds,
+        minPrice: listing.minPrice,
+        maxPrice: listing.maxPrice,
+        sort: searchSort === 'relevance' ? undefined : searchSort,
+      },
+      resolvedLocale,
+    );
+    items = filtered.products;
+    total = filtered.total;
+  } else {
+    const searchResult = await searchPort.search({
+      query: rawQuery,
+      locale: resolvedLocale,
+      brandId,
+      minPrice: listing.minPrice,
+      maxPrice: listing.maxPrice,
+      inStockOnly,
+      sort: searchSort,
+      limit: listing.perPage,
+      offset,
+    });
+    const pagedIds = searchResult.hits.map((hit) => hit.productId);
+    items = await productService.getByIds(pagedIds, resolvedLocale);
+    total = searchResult.total - (pagedIds.length - items.length);
+  }
+
+  // Note (#710): move search execution and logging outside `'use cache'` in the storefront rebuild.
+  if (rawQuery.trim()) {
+    void logCatalogSearch({
+      query: rawQuery,
+      locale: resolvedLocale,
+      resultsCount: total,
+    }).catch((error) => {
+      console.error('[getSearchPageViewModel] Failed to log search:', error);
+    });
+  }
+
+  const mappedItems = await mapProductsWithInventory(items, resolvedLocale);
   const priceBounds = await productService.getPriceBounds();
 
   return {
@@ -180,8 +216,8 @@ export async function getSearchPageViewModel(
         bundleDeals: 0,
       },
     },
-    total: result.total,
-    totalPages: Math.ceil(result.total / listing.perPage),
+    total,
+    totalPages: Math.ceil(total / listing.perPage),
     page: listing.page,
     perPage: listing.perPage,
     from: mappedItems.length > 0 ? offset + 1 : 0,

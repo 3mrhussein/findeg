@@ -227,3 +227,66 @@ export function validatePackLink(
   }
   return { ok: true };
 }
+
+const TASHKEEL_PATTERN = /[\u064B-\u065F\u0670]/g;
+const TATWEEL_PATTERN = /\u0640/g;
+const ARABIC_INDIC_DIGIT_PATTERN = /[\u0660-\u0669]/g;
+const EXTENDED_ARABIC_INDIC_DIGIT_PATTERN = /[\u06F0-\u06F9]/g;
+const ALEF_VARIANTS_PATTERN = /[\u0622\u0623\u0625\u0671]/g;
+const WHITESPACE_PATTERN = /\s+/;
+const DEFINITE_ARTICLE = 'ال';
+const MIN_STEM_LENGTH_AFTER_ARTICLE = 3;
+
+/**
+ * Normalizes Arabic and English text identically for stored search columns and queries (#646):
+ * 1. Unicode NFKC + Latin lowercase
+ * 2. Strip tashkeel (U+064B-U+065F, U+0670)
+ * 3. Strip tatweel (U+0640)
+ * 4. Map Arabic-Indic (U+0660-U+0669) and Extended Arabic-Indic (U+06F0-U+06F9) digits to 0-9
+ * 5. Map آ أ إ ٱ -> ا, ى -> ي, ة -> ه, ؤ -> و, ئ -> ي
+ * 6. Per token, strip leading `ال` only when at least 3 characters remain
+ * 7. Collapse whitespace and trim
+ */
+export function normalizeSearchText(input: string): string {
+  if (!input) return '';
+  const cleaned = input
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(TASHKEEL_PATTERN, '')
+    .replace(TATWEEL_PATTERN, '')
+    .replace(ARABIC_INDIC_DIGIT_PATTERN, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(EXTENDED_ARABIC_INDIC_DIGIT_PATTERN, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(ALEF_VARIANTS_PATTERN, 'ا')
+    .replace(/\u0649/g, 'ي')
+    .replace(/\u0629/g, 'ه')
+    .replace(/\u0624/g, 'و')
+    .replace(/\u0626/g, 'ي');
+
+  return cleaned
+    .trim()
+    .split(WHITESPACE_PATTERN)
+    .filter((token) => token.length > 0)
+    .map((token) =>
+      token.startsWith(DEFINITE_ARTICLE) &&
+      token.length - DEFINITE_ARTICLE.length >= MIN_STEM_LENGTH_AFTER_ARTICLE
+        ? token.slice(DEFINITE_ARTICLE.length)
+        : token,
+    )
+    .join(' ');
+}
+
+/**
+ * Normalizes and splits a search query into unique non-empty tokens in original order.
+ */
+export function tokenizeSearchQuery(query: string): string[] {
+  const normalized = normalizeSearchText(query);
+  if (!normalized) return [];
+  const seen = new Set<string>();
+  const tokens: string[] = [];
+  for (const token of normalized.split(' ')) {
+    if (token.length === 0 || seen.has(token)) continue;
+    seen.add(token);
+    tokens.push(token);
+  }
+  return tokens;
+}
