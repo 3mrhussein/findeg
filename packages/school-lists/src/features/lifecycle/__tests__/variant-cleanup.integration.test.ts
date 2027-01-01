@@ -1,5 +1,7 @@
+import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
+import { generatePublicCode } from '@findeg/domain';
 import {
   businessPartners,
   products,
@@ -26,9 +28,15 @@ beforeAll(() => {
 
 afterAll(async () => {
   if (createdPartnerIds.length) {
+    // Published and archived lists are protected by the freeze_supply_list trigger.
     await testDb.db
       .delete(schoolSupplyLists)
-      .where(inArray(schoolSupplyLists.businessPartnerId, createdPartnerIds));
+      .where(
+        and(
+          inArray(schoolSupplyLists.businessPartnerId, createdPartnerIds),
+          eq(schoolSupplyLists.status, 'draft'),
+        ),
+      );
     await testDb.db.delete(businessPartners).where(inArray(businessPartners.id, createdPartnerIds));
   }
   if (createdProductIds.length) {
@@ -108,7 +116,7 @@ describe('cleanupDeletedVariantSupplyLists (without relying on FK actions)', () 
   });
 
   it('refuses deletion when variant is default on a published list item and leaves draft items unchanged', async () => {
-    const { partner, variant, suffix } = await seedPartnerAndVariant('pub');
+    const { partner, variant } = await seedPartnerAndVariant('pub');
     const [draftList] = await testDb.db
       .insert(schoolSupplyLists)
       .values({
@@ -128,11 +136,7 @@ describe('cleanupDeletedVariantSupplyLists (without relying on FK actions)', () 
       })
       .returning();
 
-    const code = `SL-${suffix
-      .replace(/[^A-Z0-9]/gi, '')
-      .slice(0, 8)
-      .toUpperCase()
-      .padEnd(8, '0')}`;
+    // Insert as draft and add items before publishing to satisfy freeze_supply_list_item.
     const [publishedList] = await testDb.db
       .insert(schoolSupplyLists)
       .values({
@@ -140,9 +144,7 @@ describe('cleanupDeletedVariantSupplyLists (without relying on FK actions)', () 
         grade: 'Grade 3',
         academicYear: '2026-2027',
         localizedTitle: { en: 'Published List' },
-        status: 'published',
-        publicCode: code,
-        publishedAt: new Date(),
+        status: 'draft',
       })
       .returning();
     await testDb.db.insert(schoolSupplyListItems).values({
@@ -150,6 +152,14 @@ describe('cleanupDeletedVariantSupplyLists (without relying on FK actions)', () 
       variantId: variant.id,
       localizedLabel: { en: 'Pen' },
     });
+    await testDb.db
+      .update(schoolSupplyLists)
+      .set({
+        status: 'published',
+        publicCode: generatePublicCode((length) => randomBytes(length)),
+        publishedAt: new Date(),
+      })
+      .where(eq(schoolSupplyLists.id, publishedList.id));
 
     await expect(
       testDb.db.transaction(async (tx) => {
@@ -165,12 +175,8 @@ describe('cleanupDeletedVariantSupplyLists (without relying on FK actions)', () 
   });
 
   it('refuses deletion when variant is default on an archived list item', async () => {
-    const { partner, variant, suffix } = await seedPartnerAndVariant('arch');
-    const code = `AR-${suffix
-      .replace(/[^A-Z0-9]/gi, '')
-      .slice(0, 8)
-      .toUpperCase()
-      .padEnd(8, '0')}`;
+    const { partner, variant } = await seedPartnerAndVariant('arch');
+    // Draft -> published -> archived respects both freeze triggers and check constraints.
     const [archivedList] = await testDb.db
       .insert(schoolSupplyLists)
       .values({
@@ -178,10 +184,7 @@ describe('cleanupDeletedVariantSupplyLists (without relying on FK actions)', () 
         grade: 'Grade 4',
         academicYear: '2025-2026',
         localizedTitle: { en: 'Archived List' },
-        status: 'archived',
-        publicCode: code,
-        publishedAt: new Date(),
-        archivedAt: new Date(),
+        status: 'draft',
       })
       .returning();
     await testDb.db.insert(schoolSupplyListItems).values({
@@ -189,6 +192,22 @@ describe('cleanupDeletedVariantSupplyLists (without relying on FK actions)', () 
       variantId: variant.id,
       localizedLabel: { en: 'Ruler' },
     });
+    const publishedAt = new Date();
+    await testDb.db
+      .update(schoolSupplyLists)
+      .set({
+        status: 'published',
+        publicCode: generatePublicCode((length) => randomBytes(length)),
+        publishedAt,
+      })
+      .where(eq(schoolSupplyLists.id, archivedList.id));
+    await testDb.db
+      .update(schoolSupplyLists)
+      .set({
+        status: 'archived',
+        archivedAt: new Date(),
+      })
+      .where(eq(schoolSupplyLists.id, archivedList.id));
 
     await expect(
       testDb.db.transaction(async (tx) => {
