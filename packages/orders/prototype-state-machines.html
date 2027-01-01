@@ -1,0 +1,1671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FindEg Prototype — Order, Payment &amp; Fulfilment State Machines</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --ok-bg: #f0fdf4;
+      --ok-border: #bbf7d0;
+      --ok-text: #166534;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --err-text: #991b1b;
+      --radius: 10px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.5;
+      padding: 28px 20px 64px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+    }
+
+    .badge-proto {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-radius: 999px;
+      padding: 2px 10px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      max-width: 880px;
+    }
+
+    .callout {
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 14px;
+    }
+    .callout.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .callout.err { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
+    .callout.info { background: var(--accent-soft); border-color: var(--accent-border); color: #1e3a8a; }
+    .callout strong { display: block; margin-bottom: 2px; }
+
+    .state-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .kv {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      padding: 5px 0;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 13.5px;
+    }
+    .kv:last-child { border-bottom: none; }
+    .kv .k { color: var(--muted); }
+    .kv .v { font-weight: 600; text-align: right; }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: #f1f5f9;
+      color: var(--text);
+    }
+    .pill.accent { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+    .pill.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .pill.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+    .pill.err { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
+
+    .alert-stack {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mini-alert {
+      font-size: 12.5px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+    .mini-alert.err {
+      border-color: var(--err-border);
+      background: var(--err-bg);
+      color: var(--err-text);
+    }
+
+    section.panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+    }
+
+    section.panel h2 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    section.panel .subtitle {
+      margin: 0 0 16px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .scenario-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 18px;
+      background: #fcfdff;
+    }
+
+    .scenario-box p {
+      margin: 0 0 14px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .step-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn.primary:hover { background: #1e40af; color: #ffffff; }
+    .btn.done {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+    .btn.next {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .btn.danger {
+      border-color: var(--err-border);
+      color: var(--err-text);
+    }
+    .btn.danger:hover { background: var(--err-bg); }
+
+    .freeplay-groups {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+
+    .group-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      background: var(--bg);
+    }
+
+    .group-box h3 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .btn-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .inline-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+
+    .inline-form input, .inline-form select {
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .empty { color: var(--muted); font-size: 13px; font-style: italic; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge-proto">Throwaway Logic Prototype · Wayfinder #643</span>
+      <h1>FindEg — Order, Payment &amp; Fulfilment State Machines</h1>
+      <p>
+        <strong>Question being tested:</strong> Does separating the order lifecycle
+        (<em>pending → confirmed → processing → shipped → delivered</em>, plus <em>cancelled</em>, <em>reopen as a new cycle</em>, and post-delivery <em>refunded</em>),
+        an append-only payment ledger with derived payment labels, and a Cairo calling-hours clock
+        (Sat–Thu, 10:00–20:00, no Friday, across daylight-saving changes) feel right across cancellation, delivery status, payment waiting, call deadlines, and overdue payments?
+      </p>
+    </header>
+
+    <div id="change-callout" class="callout info"></div>
+
+    <div class="state-grid" id="state-cards"></div>
+
+    <section class="panel">
+      <h2>Guided Walkthroughs</h2>
+      <p class="subtitle">Pick a product-requirement scenario. Each tab resets to a known starting point; click the numbered buttons in order to feel how the rules behave.</p>
+      <div class="tabs" id="scenario-tabs"></div>
+      <div class="scenario-box" id="scenario-body"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Free-Play Controls</h2>
+      <p class="subtitle">Every action is always clickable — try illegal transitions too to verify that guards reject them with clear reasons.</p>
+      <div class="freeplay-groups">
+        <div class="group-box">
+          <h3>Order &amp; Fulfilment Lifecycle</h3>
+          <div class="btn-wrap">
+            <button class="btn" data-action="ACCEPT_COD">New COD Order (350 EGP)</button>
+            <button class="btn" data-action="ACCEPT_TRANSFER">New Transfer Order (350 EGP)</button>
+            <button class="btn" data-action="LOG_MISSED_CALL">Log Missed Call Attempt</button>
+            <button class="btn primary" data-action="CONFIRM_ORDER">Confirm Order (Reserves Stock)</button>
+            <button class="btn" data-action="START_PROCESSING">Start Processing</button>
+            <button class="btn" data-action="SHIP_ORDER">Ship Order (Courier Handover)</button>
+            <button class="btn" data-action="DELIVER_ORDER">Mark Delivered (Consumes Stock)</button>
+            <button class="btn" data-action="REOPEN_ORDER">Reopen Cancelled Order (New Cycle)</button>
+            <button class="btn danger" data-action="REFUND_ORDER">Refund Delivered Order</button>
+          </div>
+          <div class="inline-form">
+            <label>Cancel reason:
+              <select id="cancel-reason">
+                <option value="customer_unreachable">Customer unreachable</option>
+                <option value="customer_requested">Customer requested</option>
+                <option value="out_of_stock">Out of stock / supplier unavailable</option>
+                <option value="refused_at_door">Refused at door</option>
+                <option value="payment_overdue">Payment overdue</option>
+              </select>
+            </label>
+            <label><input type="checkbox" id="parcel-back" /> Parcel back in warehouse</label>
+            <button class="btn danger" id="btn-cancel">Cancel Order</button>
+          </div>
+        </div>
+
+        <div class="group-box">
+          <h3>Payment Ledger (Append-Only Events)</h3>
+          <div class="btn-wrap">
+            <button class="btn" data-action="CUSTOMER_REPORT_FULL">Customer Reports Transfer (350 EGP)</button>
+            <button class="btn" data-action="VERIFY_PARTIAL">Ops Verifies 200 EGP (Underpaid)</button>
+            <button class="btn primary" data-action="VERIFY_REMAINING">Ops Verifies Remaining 150 EGP</button>
+            <button class="btn primary" data-action="VERIFY_FULL">Ops Verifies Full 350 EGP</button>
+            <button class="btn" data-action="VERIFY_EXCESS">Ops Verifies 400 EGP (Overpaid)</button>
+            <button class="btn primary" data-action="COD_COLLECTED">Record COD Cash Collected (350 EGP)</button>
+            <button class="btn" data-action="ADMIN_WRITE_OFF">Admin Approves Shortfall Write-Off</button>
+            <button class="btn danger" data-action="ISSUE_LEDGER_REFUND">Ops Issues Ledger Refund</button>
+          </div>
+        </div>
+
+        <div class="group-box">
+          <h3>Calling-Hours Clock (Africa/Cairo) &amp; Stock</h3>
+          <div class="btn-wrap">
+            <button class="btn" data-action="CLOCK_PLUS_1H">+1 Hour</button>
+            <button class="btn" data-action="CLOCK_PLUS_4H">+4 Hours</button>
+            <button class="btn" data-action="CLOCK_PLUS_1D">+1 Day</button>
+            <button class="btn" data-action="CLOCK_NEXT_WINDOW">Jump to Next Calling Window</button>
+            <button class="btn" data-action="CLOCK_PAST_DEADLINE">Jump Past 48h Call Deadline</button>
+            <button class="btn" data-action="CLOCK_DST_SPRING">Set Thu Apr 29 2027 16:00 (DST Spring)</button>
+            <button class="btn" data-action="CLOCK_DST_FALL">Set Thu Oct 28 2027 16:00 (DST Fall)</button>
+            <button class="btn" data-action="TOGGLE_STOCK">Toggle Stock Shortage (0 vs 5 on hand)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="two-col">
+      <section class="panel">
+        <h2>Payment Ledger Events</h2>
+        <p class="subtitle">Append-only facts. Payment label is always derived from these rows — never stored.</p>
+        <div id="ledger-table"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Audit &amp; Transition Log</h2>
+        <p class="subtitle">Every state change, reopen cycle, missed call, and blocked guard check.</p>
+        <div id="audit-table"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       PORTABLE PURE LOGIC MODULE
+       Zero DOM, zero document, zero UI handlers.
+       Liftable into packages/domain and packages/orders once validated.
+       ===================================================================== -->
+  <script id="portable-domain-module">
+    const FindEgStateModel = (() => {
+      // --- Money helpers (integer minor units / piasters, EGP) ---
+      function formatMoney(piasters) {
+        const sign = piasters < 0 ? "-" : "";
+        const abs = Math.abs(piasters);
+        return `${sign}${(abs / 100).toFixed(2)} EGP`;
+      }
+
+      // --- Cairo Calling-Hours Clock (CLK-1: Sat–Thu, 10:00–20:00 Africa/Cairo, no Friday) ---
+      const CAIRO_TZ = "Africa/Cairo";
+      const CALL_START_HOUR = 10;
+      const CALL_END_HOUR = 20;
+      const CALL_DEADLINE_HOURS = 48;
+      const PAYMENT_DEADLINE_HOURS = 48; // Calendar hours for transfer payment waiting (CLK-1)
+
+      const cairoPartsFormatter = new Intl.DateTimeFormat("en-CA", {
+        timeZone: CAIRO_TZ,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+
+      function getCairoParts(utcMs) {
+        const parts = cairoPartsFormatter.formatToParts(new Date(utcMs));
+        const map = {};
+        for (const p of parts) map[p.type] = p.value;
+        const hour = Number(map.hour) === 24 ? 0 : Number(map.hour);
+        return {
+          year: Number(map.year),
+          month: Number(map.month),
+          day: Number(map.day),
+          weekday: map.weekday, // Sun, Mon, Tue, Wed, Thu, Fri, Sat
+          hour,
+          minute: Number(map.minute),
+        };
+      }
+
+      function getCairoOffsetMinutes(utcMs) {
+        const p = getCairoParts(utcMs);
+        const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+        return Math.round((asUtc - utcMs) / 60000);
+      }
+
+      function cairoLocalToUtcMs(year, month, day, hour, minute = 0) {
+        // Two-pass fixed-point resolution handles Cairo DST spring-forward / fall-back cleanly.
+        const naiveUtc = Date.UTC(year, month - 1, day, hour, minute);
+        const offset1 = getCairoOffsetMinutes(naiveUtc);
+        const guess = naiveUtc - offset1 * 60000;
+        const offset2 = getCairoOffsetMinutes(guess);
+        return naiveUtc - offset2 * 60000;
+      }
+
+      function isCallingDay(weekday) {
+        return weekday !== "Fri";
+      }
+
+      function isInCallingHours(utcMs) {
+        const p = getCairoParts(utcMs);
+        if (!isCallingDay(p.weekday)) return false;
+        const mins = p.hour * 60 + p.minute;
+        return mins >= CALL_START_HOUR * 60 && mins < CALL_END_HOUR * 60;
+      }
+
+      function advanceCairoCalendarDay(year, month, day, deltaDays = 1) {
+        const d = new Date(Date.UTC(year, month - 1, day + deltaDays));
+        return {
+          year: d.getUTCFullYear(),
+          month: d.getUTCMonth() + 1,
+          day: d.getUTCDate(),
+        };
+      }
+
+      function nextCallingWindowStart(utcMs) {
+        let p = getCairoParts(utcMs);
+        const mins = p.hour * 60 + p.minute;
+        if (isCallingDay(p.weekday) && mins < CALL_START_HOUR * 60) {
+          return cairoLocalToUtcMs(p.year, p.month, p.day, CALL_START_HOUR, 0);
+        }
+        if (isCallingDay(p.weekday) && mins >= CALL_START_HOUR * 60 && mins < CALL_END_HOUR * 60) {
+          return utcMs;
+        }
+        let next = advanceCairoCalendarDay(p.year, p.month, p.day, 1);
+        while (true) {
+          const candidate = cairoLocalToUtcMs(next.year, next.month, next.day, CALL_START_HOUR, 0);
+          if (isCallingDay(getCairoParts(candidate).weekday)) return candidate;
+          next = advanceCairoCalendarDay(next.year, next.month, next.day, 1);
+        }
+      }
+
+      function addCallingHours(startUtcMs, hoursToAdd) {
+        let remainingMinutes = Math.round(hoursToAdd * 60);
+        let cursor = nextCallingWindowStart(startUtcMs);
+
+        while (remainingMinutes > 0) {
+          const p = getCairoParts(cursor);
+          const minsInDay = p.hour * 60 + p.minute;
+          const windowLeft = CALL_END_HOUR * 60 - minsInDay;
+
+          if (remainingMinutes <= windowLeft) {
+            const endMins = minsInDay + remainingMinutes;
+            return cairoLocalToUtcMs(
+              p.year,
+              p.month,
+              p.day,
+              Math.floor(endMins / 60),
+              endMins % 60
+            );
+          }
+
+          remainingMinutes -= windowLeft;
+          const nextDay = advanceCairoCalendarDay(p.year, p.month, p.day, 1);
+          cursor = nextCallingWindowStart(
+            cairoLocalToUtcMs(nextDay.year, nextDay.month, nextDay.day, 0, 0)
+          );
+        }
+        return cursor;
+      }
+
+      function remainingCallingMinutes(nowUtcMs, deadlineUtcMs) {
+        if (nowUtcMs >= deadlineUtcMs) return 0;
+        let cursor = nextCallingWindowStart(nowUtcMs);
+        let total = 0;
+
+        while (cursor < deadlineUtcMs) {
+          const p = getCairoParts(cursor);
+          const windowEnd = cairoLocalToUtcMs(p.year, p.month, p.day, CALL_END_HOUR, 0);
+          const segmentEnd = Math.min(windowEnd, deadlineUtcMs);
+          if (segmentEnd > cursor) {
+            total += Math.round((segmentEnd - cursor) / 60000);
+          }
+          if (segmentEnd >= deadlineUtcMs) break;
+          const nextDay = advanceCairoCalendarDay(p.year, p.month, p.day, 1);
+          cursor = nextCallingWindowStart(
+            cairoLocalToUtcMs(nextDay.year, nextDay.month, nextDay.day, 0, 0)
+          );
+        }
+        return total;
+      }
+
+      function formatCairo(utcMs) {
+        const p = getCairoParts(utcMs);
+        const offsetHrs = getCairoOffsetMinutes(utcMs) / 60;
+        const tzTag = offsetHrs === 3 ? "EEST (UTC+3)" : "EET (UTC+2)";
+        const hh = String(p.hour).padStart(2, "0");
+        const mm = String(p.minute).padStart(2, "0");
+        const mo = String(p.month).padStart(2, "0");
+        const da = String(p.day).padStart(2, "0");
+        return `${p.weekday} ${p.year}-${mo}-${da} ${hh}:${mm} ${tzTag}`;
+      }
+
+      // --- Customer-facing derived milestones (R54a-d) ---
+      function deriveCustomerMilestone(orderStatus) {
+        switch (orderStatus) {
+          case "pending":
+            return "Order Received";
+          case "confirmed":
+          case "processing":
+            return "Confirmed & Preparing";
+          case "shipped":
+            return "Out for Delivery";
+          case "delivered":
+            return "Delivered";
+          case "cancelled":
+            return "Cancelled";
+          case "refunded":
+            return "Refunded";
+          default:
+            return "Unknown";
+        }
+      }
+
+      // --- Derived payment label from append-only ledger (SM-2, PAY-2) ---
+      function derivePaymentView({
+        orderTotal,
+        paymentMethod,
+        orderStatus,
+        paymentEvents,
+        nowUtcMs,
+        paymentDeadlineUtcMs,
+      }) {
+        let totalVerified = 0;
+        let totalRefunded = 0;
+        let hasCustomerReport = false;
+        let hasWriteOff = false;
+        let writeOffAmount = 0;
+
+        for (const ev of paymentEvents) {
+          if (ev.type === "customer_reported") hasCustomerReport = true;
+          if (ev.type === "verified_received" || ev.type === "cod_collected") {
+            totalVerified += ev.amount;
+          }
+          if (ev.type === "refund_issued") {
+            totalRefunded += ev.amount;
+          }
+          if (ev.type === "write_off_approved") {
+            hasWriteOff = true;
+            writeOffAmount += ev.amount;
+          }
+        }
+
+        const verifiedNet = totalVerified - totalRefunded;
+        const effectivePaid = verifiedNet + writeOffAmount;
+        const shortfall = Math.max(0, orderTotal - effectivePaid);
+        const excess = Math.max(0, verifiedNet - orderTotal);
+        const hasUnverifiedReport = hasCustomerReport && totalVerified === 0;
+
+        const isPrepaid = paymentMethod === "manual_transfer";
+        const isLive = orderStatus !== "cancelled" && orderStatus !== "refunded";
+        const isOverdue =
+          isPrepaid &&
+          isLive &&
+          orderStatus !== "delivered" &&
+          shortfall > 0 &&
+          paymentDeadlineUtcMs !== null &&
+          nowUtcMs > paymentDeadlineUtcMs;
+
+        let code = "unpaid";
+        let label = "Unpaid";
+        let tone = "warn";
+        let explanation = isPrepaid
+          ? "Awaiting verified transfer receipt."
+          : "Cash on delivery — collected at delivery.";
+
+        if (orderStatus === "refunded" || (totalVerified > 0 && verifiedNet === 0 && totalRefunded > 0)) {
+          code = "refunded";
+          label = "Refunded";
+          tone = "accent";
+          explanation = `Verified receipts (${formatMoney(totalVerified)}) fully refunded.`;
+        } else if (orderStatus === "cancelled" && verifiedNet > 0) {
+          code = "refund_due";
+          label = "Refund Due";
+          tone = "err";
+          explanation = `Order cancelled with ${formatMoney(verifiedNet)} verified — Ops must issue refund.`;
+        } else if (verifiedNet > orderTotal) {
+          code = "overpaid";
+          label = "Overpaid (Excess)";
+          tone = "warn";
+          explanation = `Verified ${formatMoney(verifiedNet)} exceeds total by ${formatMoney(excess)}.`;
+        } else if (effectivePaid >= orderTotal && orderTotal > 0) {
+          code = "paid";
+          label = hasWriteOff ? "Paid (Admin Write-Off)" : "Paid";
+          tone = "ok";
+          explanation = hasWriteOff
+            ? `Verified ${formatMoney(verifiedNet)} + Admin write-off ${formatMoney(writeOffAmount)}.`
+            : `Full ${formatMoney(orderTotal)} verified in ledger.`;
+        } else if (verifiedNet > 0 && effectivePaid < orderTotal) {
+          code = "partially_paid";
+          label = "Partially Paid (Underpaid)";
+          tone = "warn";
+          explanation = `Verified ${formatMoney(verifiedNet)}; shortfall of ${formatMoney(shortfall)} remains.`;
+        } else if (hasUnverifiedReport) {
+          explanation = "Customer reported payment — awaiting independent Ops verification (status unchanged).";
+        }
+
+        const dispatchAllowed = !isPrepaid || code === "paid" || code === "overpaid";
+
+        return {
+          code,
+          label,
+          tone,
+          explanation,
+          totalVerified,
+          totalRefunded,
+          verifiedNet,
+          shortfall,
+          excess,
+          hasUnverifiedReport,
+          hasWriteOff,
+          isOverdue,
+          dispatchAllowed,
+        };
+      }
+
+      // --- Allowed Order Transitions Table (SM-1, SM-3, INV-2) ---
+      const ALLOWED_TRANSITIONS = {
+        pending: ["confirmed", "cancelled"],
+        confirmed: ["processing", "cancelled"],
+        processing: ["shipped", "cancelled"],
+        shipped: ["delivered", "cancelled"],
+        delivered: ["refunded"],
+        cancelled: ["pending"], // Only via explicit REOPEN_ORDER (new cycle)
+        refunded: [],
+      };
+
+      function createInitialState({
+        paymentMethod = "cod",
+        startUtcMs = cairoLocalToUtcMs(2027, 4, 28, 14, 0), // Wed Apr 28 2027 14:00 EET
+        stockOnHand = 5,
+        orderQty = 2,
+        orderTotal = 35000, // 350.00 EGP (300 items + 50 city delivery fee)
+      } = {}) {
+        const callDeadlineUtcMs = addCallingHours(startUtcMs, CALL_DEADLINE_HOURS);
+        const paymentDeadlineUtcMs =
+          paymentMethod === "manual_transfer"
+            ? startUtcMs + PAYMENT_DEADLINE_HOURS * 3600 * 1000
+            : null;
+
+        return {
+          reference: "FE-7K3Q9M",
+          paymentMethod,
+          orderTotal,
+          orderQty,
+          orderStatus: "pending",
+          cycle: 1,
+          callAttempts: 0,
+          cancellationReason: null,
+          cancelledFromStatus: null,
+          parcelLossNoted: false,
+          stock: {
+            onHand: stockOnHand,
+            reserved: 0, // INV-2: acceptance holds NO stock
+            orderReserved: 0,
+          },
+          nowUtcMs: startUtcMs,
+          acceptedAtUtcMs: startUtcMs,
+          cycleStartedAtUtcMs: startUtcMs,
+          callDeadlineUtcMs,
+          paymentDeadlineUtcMs,
+          paymentEvents: [],
+          auditLog: [
+            {
+              atUtcMs: startUtcMs,
+              actor: "Customer",
+              action: "Order Accepted",
+              detail: `Cycle 1 started (${paymentMethod === "cod" ? "COD" : "Manual Transfer"}, ${formatMoney(orderTotal)}). Prices frozen; no stock reserved yet.`,
+            },
+          ],
+        };
+      }
+
+      function cloneState(s) {
+        return {
+          ...s,
+          stock: { ...s.stock },
+          paymentEvents: s.paymentEvents.map((e) => ({ ...e })),
+          auditLog: s.auditLog.map((e) => ({ ...e })),
+        };
+      }
+
+      function pushAudit(s, actor, action, detail) {
+        s.auditLog.unshift({ atUtcMs: s.nowUtcMs, actor, action, detail });
+      }
+
+      function dispatchAction(prevState, action) {
+        if (action.type === "RESET") {
+          const next = createInitialState(action.config);
+          return {
+            state: next,
+            outcome: {
+              ok: true,
+              summary: `Accepted new ${next.paymentMethod === "cod" ? "COD" : "Manual Transfer"} order (${next.reference}).`,
+              changed: "Status: pending · Stock reserved: 0 · 48 calling-hour deadline set.",
+            },
+          };
+        }
+
+        const s = cloneState(prevState);
+        const payment = derivePaymentView(s);
+
+        switch (action.type) {
+          case "LOG_MISSED_CALL": {
+            if (s.orderStatus !== "pending") {
+              pushAudit(s, "Ops", "Blocked: Missed Call", `Cannot log confirmation call in status "${s.orderStatus}".`);
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: `Cannot log a confirmation call while order is "${s.orderStatus}".`,
+                  changed: "Calls only apply while awaiting confirmation (pending).",
+                },
+              };
+            }
+            s.callAttempts += 1;
+            const note =
+              s.callAttempts >= 3
+                ? `Attempt #${s.callAttempts} missed (no customer message sent, R49c). Threshold reached — ready for Ops to cancel as unreachable.`
+                : `Attempt #${s.callAttempts} missed (no customer message sent, R49c).`;
+            pushAudit(s, "Ops", "Missed Call Logged", note);
+            return {
+              state: s,
+              outcome: {
+                ok: true,
+                summary: `Logged missed confirmation call #${s.callAttempts}.`,
+                changed: note,
+              },
+            };
+          }
+
+          case "CONFIRM_ORDER": {
+            if (!ALLOWED_TRANSITIONS[s.orderStatus].includes("confirmed")) {
+              pushAudit(s, "Ops", "Blocked: Confirm", `Illegal transition ${s.orderStatus} → confirmed.`);
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: `Illegal transition: ${s.orderStatus} → confirmed.`,
+                  changed: "Only a pending order can be confirmed.",
+                },
+              };
+            }
+            const available = s.stock.onHand - s.stock.reserved;
+            if (available < s.orderQty) {
+              pushAudit(
+                s,
+                "Ops",
+                "Blocked: Confirm (Insufficient Stock)",
+                `Needed ${s.orderQty}, available ${available}. Order stays pending.`
+              );
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: `Confirmation rejected: insufficient stock (needed ${s.orderQty}, available ${available}).`,
+                  changed: "Order remains pending. No stock reserved (INV-2 / TX-1).",
+                },
+              };
+            }
+            s.orderStatus = "confirmed";
+            s.stock.reserved += s.orderQty;
+            s.stock.orderReserved += s.orderQty;
+            pushAudit(
+              s,
+              "Ops",
+              "Order Confirmed",
+              `Customer confirmed by phone (Cycle ${s.cycle}). Reserved ${s.orderQty} units in same transaction.`
+            );
+            return {
+              state: s,
+              outcome: {
+                ok: true,
+                summary: "Order confirmed and stock reserved.",
+                changed: `Status: pending → confirmed · Stock reserved: +${s.orderQty} units.`,
+              },
+            };
+          }
+
+          case "START_PROCESSING": {
+            if (!ALLOWED_TRANSITIONS[s.orderStatus].includes("processing")) {
+              pushAudit(s, "Ops", "Blocked: Start Processing", `Illegal transition ${s.orderStatus} → processing.`);
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: `Illegal transition: ${s.orderStatus} → processing.`,
+                  changed: "Order must be confirmed first.",
+                },
+              };
+            }
+            s.orderStatus = "processing";
+            pushAudit(s, "Ops", "Started Processing", "Warehouse pick & pack started.");
+            return {
+              state: s,
+              outcome: {
+                ok: true,
+                summary: "Order moved to processing.",
+                changed: "Status: confirmed → processing · Customer milestone stays Confirmed & Preparing.",
+              },
+            };
+          }
+
+          case "SHIP_ORDER": {
+            if (!ALLOWED_TRANSITIONS[s.orderStatus].includes("shipped")) {
+              pushAudit(s, "Ops", "Blocked: Ship", `Illegal transition ${s.orderStatus} → shipped.`);
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: `Illegal transition: ${s.orderStatus} → shipped.`,
+                  changed: "Order must be processing before shipping.",
+                },
+              };
+            }
+            if (!payment.dispatchAllowed) {
+              pushAudit(
+                s,
+                "Ops",
+                "Blocked: Dispatch Gate",
+                `Manual transfer order cannot ship while payment is "${payment.label}".`
+              );
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: `Dispatch blocked: manual transfer payment is "${payment.label}".`,
+                  changed: "Prepaid orders require verified payment (or Admin write-off) before dispatch.",
+                },
+              };
+            }
+            s.orderStatus = "shipped";
+            pushAudit(s, "Ops", "Order Shipped", "Handed to courier (manual shipment record).");
+            return {
+              state: s,
+              outcome: {
+                ok: true,
+                summary: "Order shipped.",
+                changed: "Status: processing → shipped · Customer milestone: Out for Delivery.",
+              },
+            };
+          }
+
+          case "DELIVER_ORDER": {
+            if (!ALLOWED_TRANSITIONS[s.orderStatus].includes("delivered")) {
+              pushAudit(s, "Ops", "Blocked: Deliver", `Illegal transition ${s.orderStatus} → delivered.`);
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: `Illegal transition: ${s.orderStatus} → delivered.`,
+                  changed: "Only a shipped order can be marked delivered.",
+                },
+              };
+            }
+            s.orderStatus = "delivered";
+            s.stock.onHand -= s.stock.orderReserved;
+            s.stock.reserved -= s.stock.orderReserved;
+            const consumed = s.stock.orderReserved;
+            s.stock.orderReserved = 0;
+            pushAudit(
+              s,
+              "Ops",
+              "Order Delivered",
+              `Delivered to customer. Stock consumed (${consumed} units).`
+            );
+            return {
+              state: s,
+              outcome: {
+                ok: true,
+                summary: "Order marked delivered and stock consumed.",
+                changed: `Status: shipped → delivered · On hand -${consumed}, Reserved -${consumed}.`,
+              },
+            };
+          }
+
+          case "CANCEL_ORDER": {
+            if (!ALLOWED_TRANSITIONS[s.orderStatus].includes("cancelled")) {
+              pushAudit(s, "Ops", "Blocked: Cancel", `Illegal transition ${s.orderStatus} → cancelled.`);
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: `Cannot cancel an order in status "${s.orderStatus}".`,
+                  changed:
+                    s.orderStatus === "delivered"
+                      ? "Post-delivery stops must use Refund, never Cancel (CO-13)."
+                      : "Order is already in a terminal state.",
+                },
+              };
+            }
+            if (s.orderStatus === "shipped" && !action.parcelBack) {
+              pushAudit(
+                s,
+                "Ops",
+                "Blocked: Shipped Cancel Guard",
+                "Staff must confirm parcel is back in warehouse before cancelling a shipped order (CO-13)."
+              );
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: "Shipped order cancellation blocked: parcel must be back in warehouse.",
+                  changed: 'Tick "Parcel back in warehouse" (or confirm return) to release reserved stock safely.',
+                },
+              };
+            }
+            const released = s.stock.orderReserved;
+            if (released > 0) {
+              s.stock.reserved -= released;
+              s.stock.orderReserved = 0;
+            }
+            const prev = s.orderStatus;
+            s.orderStatus = "cancelled";
+            s.cancelledFromStatus = prev;
+            s.cancellationReason = action.reason || "customer_requested";
+            const afterPayment = derivePaymentView(s);
+            const refundNote =
+              afterPayment.code === "refund_due"
+                ? ` Payment is now Refund Due (${formatMoney(afterPayment.verifiedNet)}).`
+                : "";
+            pushAudit(
+              s,
+              "Ops",
+              "Order Cancelled",
+              `Cancelled from ${prev} (reason: ${s.cancellationReason}). Released ${released} reserved units.${refundNote}`
+            );
+            return {
+              state: s,
+              outcome: {
+                ok: true,
+                summary: `Order cancelled (${s.cancellationReason}).`,
+                changed: `Status: ${prev} → cancelled · Stock released: ${released} units.${refundNote}`,
+              },
+            };
+          }
+
+          case "REOPEN_ORDER": {
+            if (s.orderStatus !== "cancelled") {
+              pushAudit(s, "Ops", "Blocked: Reopen", `Cannot reopen from "${s.orderStatus}".`);
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: `Cannot reopen an order in status "${s.orderStatus}".`,
+                  changed: "Only a pre-shipment cancelled order can be reopened as a new cycle (SM-3).",
+                },
+              };
+            }
+            if (s.cancelledFromStatus === "shipped") {
+              pushAudit(
+                s,
+                "Ops",
+                "Blocked: Reopen (Post-Shipment)",
+                "Order was cancelled after courier handover (shipped). Terminal — use a linked Replacement Order."
+              );
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: "Reopen blocked: post-shipment cancellations are terminal.",
+                  changed: "Create a linked Replacement Order (parentOrderId) instead of reopening a shipped order.",
+                },
+              };
+            }
+            const hasRefundEvent = s.paymentEvents.some((e) => e.type === "refund_issued");
+            if (hasRefundEvent) {
+              pushAudit(
+                s,
+                "Ops",
+                "Blocked: Reopen (Refund Issued)",
+                "Order already has a refund_issued ledger event. Terminal — use a linked Replacement Order."
+              );
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: "Reopen blocked: a refund has already been issued on this order's ledger.",
+                  changed: "Create a linked Replacement Order (parentOrderId) to keep ledger history immutable.",
+                },
+              };
+            }
+            s.orderStatus = "pending";
+            s.cycle += 1;
+            s.callAttempts = 0;
+            s.cancellationReason = null;
+            s.cancelledFromStatus = null;
+            s.cycleStartedAtUtcMs = s.nowUtcMs;
+            s.callDeadlineUtcMs = addCallingHours(s.nowUtcMs, CALL_DEADLINE_HOURS);
+            if (s.paymentMethod === "manual_transfer") {
+              s.paymentDeadlineUtcMs = s.nowUtcMs + PAYMENT_DEADLINE_HOURS * 3600 * 1000;
+            }
+            const reusedNote =
+              payment.verifiedNet > 0
+                ? ` Existing verified balance (${formatMoney(payment.verifiedNet)}) is reused.`
+                : "";
+            pushAudit(
+              s,
+              "Ops",
+              `Order Reopened (Cycle ${s.cycle})`,
+              `Reinstated to pending. Original prices kept; stock NOT reserved yet; fresh 48 calling-hour deadline started.${reusedNote}`
+            );
+            return {
+              state: s,
+              outcome: {
+                ok: true,
+                summary: `Order reopened as Cycle ${s.cycle}.`,
+                changed: `Status: cancelled → pending · Call attempts reset · New deadline: ${formatCairo(s.callDeadlineUtcMs)}.${reusedNote}`,
+              },
+            };
+          }
+
+          case "REFUND_ORDER": {
+            if (s.orderStatus !== "delivered") {
+              pushAudit(s, "Ops", "Blocked: Refund", `Illegal refund in status "${s.orderStatus}".`);
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: `Cannot refund an order in status "${s.orderStatus}".`,
+                  changed: "Order Refund only follows delivered (CO-13). Before delivery, cancel the order instead.",
+                },
+              };
+            }
+            if (payment.verifiedNet <= 0) {
+              pushAudit(s, "Ops", "Blocked: Refund (Unpaid)", "Cannot refund a delivered order with 0 verified net payment.");
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: "Refund blocked: order has no verified payment to refund.",
+                  changed: "Record COD cash collected (or verified transfer) before issuing a refund.",
+                },
+              };
+            }
+            const refundAmt = payment.verifiedNet;
+            s.paymentEvents.push({
+              atUtcMs: s.nowUtcMs,
+              actor: "Ops",
+              type: "refund_issued",
+              amount: refundAmt,
+              note: "Full post-delivery order refund",
+            });
+            s.orderStatus = "refunded";
+            pushAudit(
+              s,
+              "Ops",
+              "Order & Payment Refunded",
+              `Refunded ${formatMoney(refundAmt)}. Stock unchanged (physical restock is a manual inventory adjustment).`
+            );
+            return {
+              state: s,
+              outcome: {
+                ok: true,
+                summary: `Order & payment refunded (${formatMoney(refundAmt)}).`,
+                changed: "Status: delivered → refunded · Payment: Refunded · Stock: unchanged.",
+              },
+            };
+          }
+
+          case "RECORD_PAYMENT_EVENT": {
+            const { eventType, amount, actor, note } = action;
+            if (eventType === "cod_collected" && s.orderStatus !== "delivered") {
+              pushAudit(s, actor, "Blocked: COD Collected", `COD cash can only be recorded once delivered (currently "${s.orderStatus}").`);
+              return {
+                state: s,
+                outcome: {
+                  ok: false,
+                  summary: `Cannot record COD cash collected while status is "${s.orderStatus}".`,
+                  changed: "COD payment becomes paid only once the order is delivered.",
+                },
+              };
+            }
+            if (eventType === "refund_issued") {
+              const refundable =
+                s.orderStatus === "cancelled" ? payment.verifiedNet : payment.excess;
+              if (refundable <= 0) {
+                pushAudit(s, actor, "Blocked: Ledger Refund", "No excess or cancelled balance due for refund.");
+                return {
+                  state: s,
+                  outcome: {
+                    ok: false,
+                    summary: "No refundable balance due on ledger.",
+                    changed: "Use Refund Delivered Order for post-delivery refunds, or refund only excess / cancelled verified funds.",
+                  },
+                };
+              }
+              s.paymentEvents.push({
+                atUtcMs: s.nowUtcMs,
+                actor,
+                type: "refund_issued",
+                amount: refundable,
+                note: s.orderStatus === "cancelled" ? "Refund of cancelled prepaid order" : "Refund of overpayment excess",
+              });
+              const nextPay = derivePaymentView(s);
+              pushAudit(s, actor, "Ledger Refund Issued", `Refunded ${formatMoney(refundable)} → derived payment: ${nextPay.label}.`);
+              return {
+                state: s,
+                outcome: {
+                  ok: true,
+                  summary: `Issued ledger refund of ${formatMoney(refundable)}.`,
+                  changed: `Derived payment label is now: ${nextPay.label}.`,
+                },
+              };
+            }
+            if (eventType === "write_off_approved") {
+              if (payment.shortfall <= 0) {
+                return {
+                  state: s,
+                  outcome: {
+                    ok: false,
+                    summary: "No shortfall to write off.",
+                    changed: "Payment already covers the order total.",
+                  },
+                };
+              }
+              s.paymentEvents.push({
+                atUtcMs: s.nowUtcMs,
+                actor: "Administrator",
+                type: "write_off_approved",
+                amount: payment.shortfall,
+                note: "Admin-approved shortfall write-off",
+              });
+              const nextPay = derivePaymentView(s);
+              pushAudit(s, "Administrator", "Write-Off Approved", `Approved ${formatMoney(payment.shortfall)} write-off → ${nextPay.label}.`);
+              return {
+                state: s,
+                outcome: {
+                  ok: true,
+                  summary: `Administrator approved ${formatMoney(payment.shortfall)} shortfall write-off.`,
+                  changed: `Derived payment label is now: ${nextPay.label}. Dispatch gate unlocked.`,
+                },
+              };
+            }
+
+            s.paymentEvents.push({
+              atUtcMs: s.nowUtcMs,
+              actor,
+              type: eventType,
+              amount,
+              note,
+            });
+            const nextPay = derivePaymentView(s);
+            pushAudit(s, actor, `Ledger: ${eventType}`, `${formatMoney(amount)} — derived label: ${nextPay.label}.`);
+            return {
+              state: s,
+              outcome: {
+                ok: true,
+                summary: `Recorded ${eventType} (${formatMoney(amount)}).`,
+                changed:
+                  eventType === "customer_reported"
+                    ? `Derived payment label stayed "${nextPay.label}" (customer reports never change status).`
+                    : `Derived payment label is now "${nextPay.label}".`,
+              },
+            };
+          }
+
+          case "SET_CLOCK": {
+            s.nowUtcMs = action.utcMs;
+            pushAudit(s, "Clock", "Clock Moved", `Now ${formatCairo(s.nowUtcMs)}.`);
+            return {
+              state: s,
+              outcome: {
+                ok: true,
+                summary: `Clock set to ${formatCairo(s.nowUtcMs)}.`,
+                changed: isInCallingHours(s.nowUtcMs)
+                  ? "Inside Cairo calling hours (Sat–Thu 10:00–20:00)."
+                  : "Outside calling hours (evening, overnight, or Friday).",
+              },
+            };
+          }
+
+          case "TOGGLE_STOCK": {
+            s.stock.onHand = s.stock.onHand === 0 ? 5 : 0;
+            pushAudit(s, "Warehouse", "Stock Adjusted", `On-hand set to ${s.stock.onHand} units.`);
+            return {
+              state: s,
+              outcome: {
+                ok: true,
+                summary: `Warehouse on-hand set to ${s.stock.onHand} units.`,
+                changed: `Available stock is now ${Math.max(0, s.stock.onHand - s.stock.reserved)} units.`,
+              },
+            };
+          }
+
+          default:
+            return { state: s, outcome: { ok: false, summary: "Unknown action.", changed: "" } };
+        }
+      }
+
+      return {
+        formatMoney,
+        cairoLocalToUtcMs,
+        getCairoParts,
+        isInCallingHours,
+        addCallingHours,
+        remainingCallingMinutes,
+        nextCallingWindowStart,
+        formatCairo,
+        deriveCustomerMilestone,
+        derivePaymentView,
+        createInitialState,
+        dispatchAction,
+        CALL_DEADLINE_HOURS,
+      };
+    })();
+  </script>
+
+  <!-- =====================================================================
+       THROWAWAY UI SHELL
+       Calls into FindEgStateModel and renders state + guided scenarios.
+       ===================================================================== -->
+  <script>
+    const M = FindEgStateModel;
+
+    const SCENARIOS = [
+      {
+        id: "cod-happy",
+        title: "1. COD Happy Path",
+        description:
+          "Standard retail launch order. Notice that Order Acceptance holds zero stock — stock is reserved only when Staff confirms by phone, and consumed at delivery. COD becomes Paid only after delivery.",
+        init: { paymentMethod: "cod", stockOnHand: 5 },
+        steps: [
+          { label: "1. Confirm by phone (reserves 2 units)", action: { type: "CONFIRM_ORDER" } },
+          { label: "2. Start processing", action: { type: "START_PROCESSING" } },
+          { label: "3. Ship to courier", action: { type: "SHIP_ORDER" } },
+          { label: "4. Try COD collected before delivery (blocked!)", action: { type: "RECORD_PAYMENT_EVENT", eventType: "cod_collected", amount: 35000, actor: "Ops", note: "Premature COD attempt" } },
+          { label: "5. Mark delivered (consumes stock)", action: { type: "DELIVER_ORDER" } },
+          { label: "6. Record COD cash collected → Paid", action: { type: "RECORD_PAYMENT_EVENT", eventType: "cod_collected", amount: 35000, actor: "Ops", note: "Courier settled cash" } },
+        ],
+      },
+      {
+        id: "cancel-reopen",
+        title: "2. Cancel & Reopen Cycle",
+        description:
+          "Tests pre-shipment Cancel → Reopen as Cycle 2 (allowed: prices kept, stock NOT reserved yet, 48h deadline restarted), then tests shipped cancellation guard (parcel must be back in warehouse) and verifies that post-shipment cancellations are terminal (Reopen blocked → use linked Replacement Order).",
+        init: { paymentMethod: "cod", stockOnHand: 5 },
+        steps: [
+          { label: "1. Confirm (reserves 2 units)", action: { type: "CONFIRM_ORDER" } },
+          { label: "2. Cancel before shipping (releases stock)", action: { type: "CANCEL_ORDER", reason: "customer_requested", parcelBack: false } },
+          { label: "3. Advance clock +1 day", actionFn: (s) => ({ type: "SET_CLOCK", utcMs: s.nowUtcMs + 24 * 3600 * 1000 }) },
+          { label: "4. Reopen as Cycle 2 (allowed! fresh 48h deadline)", action: { type: "REOPEN_ORDER" } },
+          { label: "5. Re-confirm, process & ship in Cycle 2", actionSeq: [
+            { type: "CONFIRM_ORDER" },
+            { type: "START_PROCESSING" },
+            { type: "SHIP_ORDER" },
+          ] },
+          { label: "6. Cancel shipped WITHOUT parcel back (blocked!)", action: { type: "CANCEL_ORDER", reason: "refused_at_door", parcelBack: false } },
+          { label: "7. Confirm parcel back & Cancel (releases stock)", action: { type: "CANCEL_ORDER", reason: "refused_at_door", parcelBack: true } },
+          { label: "8. Try Reopen after shipped (blocked → Replacement Order)", action: { type: "REOPEN_ORDER" } },
+        ],
+      },
+      {
+        id: "transfer-gate",
+        title: "3. Transfer & Dispatch Gate",
+        description:
+          "Manual transfer (behind feature flag). Customer uploads transfer proof — derived payment status MUST remain Unpaid until Operations independently verifies. Dispatch is blocked until fully verified.",
+        init: { paymentMethod: "manual_transfer", stockOnHand: 5 },
+        steps: [
+          { label: "1. Customer reports transfer (status stays Unpaid!)", action: { type: "RECORD_PAYMENT_EVENT", eventType: "customer_reported", amount: 35000, actor: "Customer", note: "Uploaded InstaPay screenshot" } },
+          { label: "2. Confirm by phone (reserves stock)", action: { type: "CONFIRM_ORDER" } },
+          { label: "3. Start processing", action: { type: "START_PROCESSING" } },
+          { label: "4. Try shipping while Unpaid (blocked!)", action: { type: "SHIP_ORDER" } },
+          { label: "5. Ops verifies partial 200 EGP (Underpaid)", action: { type: "RECORD_PAYMENT_EVENT", eventType: "verified_received", amount: 20000, actor: "Ops", note: "Bank transfer #1" } },
+          { label: "6. Try shipping while Underpaid (blocked!)", action: { type: "SHIP_ORDER" } },
+          { label: "7. Ops verifies remaining 150 EGP → Paid", action: { type: "RECORD_PAYMENT_EVENT", eventType: "verified_received", amount: 15000, actor: "Ops", note: "Bank transfer #2" } },
+          { label: "8. Ship order (gate opens!)", action: { type: "SHIP_ORDER" } },
+        ],
+      },
+      {
+        id: "overdue-overpay",
+        title: "4. Overdue & Overpaid Cancel",
+        description:
+          "Walks an overdue transfer payment, an overpayment (400 EGP on a 350 EGP order), and cancelling a paid order before delivery — surfacing Refund Due until Ops records the ledger refund.",
+        init: { paymentMethod: "manual_transfer", stockOnHand: 5 },
+        steps: [
+          { label: "1. Advance clock +50h (Payment Overdue after 48h!)", actionFn: (s) => ({ type: "SET_CLOCK", utcMs: s.nowUtcMs + 50 * 3600 * 1000 }) },
+          { label: "2. Ops verifies 400 EGP (Overpaid +50 EGP)", action: { type: "RECORD_PAYMENT_EVENT", eventType: "verified_received", amount: 40000, actor: "Ops", note: "Customer over-transferred" } },
+          { label: "3. Cancel before delivery → Refund Due (400 EGP)", action: { type: "CANCEL_ORDER", reason: "customer_requested", parcelBack: false } },
+          { label: "4. Ops issues ledger refund → Refunded", action: { type: "RECORD_PAYMENT_EVENT", eventType: "refund_issued", amount: 0, actor: "Ops", note: "Refund transfer sent" } },
+          { label: "5. Try Reopen after refund issued (blocked!)", action: { type: "REOPEN_ORDER" } },
+        ],
+      },
+      {
+        id: "cairo-dst",
+        title: "5. Calling Hours & Cairo DST",
+        description:
+          "Order accepted Thu Apr 29, 2027 at 16:00 EET (UTC+2) — right before Egypt springs forward to EEST (UTC+3) on Friday Apr 30. Watch 48 calling hours skip Friday entirely and land in EEST without losing a calling hour, while missed calls send no customer message.",
+        init: {
+          paymentMethod: "cod",
+          startUtcMs: M.cairoLocalToUtcMs(2027, 4, 29, 16, 0),
+          stockOnHand: 5,
+        },
+        steps: [
+          { label: "1. Log missed call #1 (Thu 16:00 EET)", action: { type: "LOG_MISSED_CALL" } },
+          { label: "2. Advance +24h → Fri Apr 30 17:00 EEST (no calling hours!)", actionFn: (s) => ({ type: "SET_CLOCK", utcMs: s.nowUtcMs + 24 * 3600 * 1000 }) },
+          { label: "3. Jump to next calling window (Sat May 1 10:00 EEST)", actionFn: (s) => ({ type: "SET_CLOCK", utcMs: M.nextCallingWindowStart(s.nowUtcMs) }) },
+          { label: "4. Log missed call #2", action: { type: "LOG_MISSED_CALL" } },
+          { label: "5. Jump past 48 calling-hour deadline (Thu May 6 EEST)", actionFn: (s) => ({ type: "SET_CLOCK", utcMs: s.callDeadlineUtcMs + 30 * 60 * 1000 }) },
+          { label: "6. Log missed call #3 (breach flagged)", action: { type: "LOG_MISSED_CALL" } },
+          { label: "7. Ops cancels as Customer Unreachable", action: { type: "CANCEL_ORDER", reason: "customer_unreachable", parcelBack: false } },
+        ],
+      },
+      {
+        id: "post-delivery-refund",
+        title: "6. Post-Delivery Refund",
+        description:
+          "Once delivered and paid, Cancellation is illegal — only Refund is allowed. Refund moves Order Status and Payment Status to refunded together, and leaves warehouse stock unchanged (manual restock).",
+        init: { paymentMethod: "cod", stockOnHand: 5 },
+        steps: [
+          { label: "1. Confirm, process, ship & deliver", actionSeq: [
+            { type: "CONFIRM_ORDER" },
+            { type: "START_PROCESSING" },
+            { type: "SHIP_ORDER" },
+            { type: "DELIVER_ORDER" },
+          ] },
+          { label: "2. Try Refund before COD collected (blocked!)", action: { type: "REFUND_ORDER" } },
+          { label: "3. Record COD cash collected → Paid", action: { type: "RECORD_PAYMENT_EVENT", eventType: "cod_collected", amount: 35000, actor: "Ops", note: "Cash settled" } },
+          { label: "4. Try Cancel after delivery (blocked!)", action: { type: "CANCEL_ORDER", reason: "customer_requested", parcelBack: true } },
+          { label: "5. Refund delivered order (order + payment refunded, stock unchanged)", action: { type: "REFUND_ORDER" } },
+        ],
+      },
+    ];
+
+    let activeScenarioId = SCENARIOS[0].id;
+    let completedSteps = new Set();
+    let appState = M.createInitialState(SCENARIOS[0].init);
+    let lastOutcome = {
+      ok: true,
+      summary: "Prototype loaded on Scenario 1 (COD Happy Path).",
+      changed: "Click the numbered steps below or use Free-Play controls to test any transition.",
+    };
+
+    function runAction(action) {
+      const res = M.dispatchAction(appState, action);
+      appState = res.state;
+      lastOutcome = res.outcome;
+      render();
+    }
+
+    function selectScenario(id) {
+      const sc = SCENARIOS.find((x) => x.id === id);
+      activeScenarioId = id;
+      completedSteps = new Set();
+      const res = M.dispatchAction(appState, { type: "RESET", config: sc.init });
+      appState = res.state;
+      lastOutcome = {
+        ok: true,
+        summary: `Loaded scenario: ${sc.title}`,
+        changed: res.outcome.changed,
+      };
+      render();
+    }
+
+    function render() {
+      const s = appState;
+      const pay = M.derivePaymentView(s);
+      const milestone = M.deriveCustomerMilestone(s.orderStatus);
+      const remMins = M.remainingCallingMinutes(s.nowUtcMs, s.callDeadlineUtcMs);
+      const remHrs = (remMins / 60).toFixed(1);
+      const inWindow = M.isInCallingHours(s.nowUtcMs);
+      const callBreached = s.orderStatus === "pending" && remMins === 0;
+      const statusTone =
+        s.orderStatus === "delivered"
+          ? "ok"
+          : s.orderStatus === "cancelled" || s.orderStatus === "refunded"
+            ? "err"
+            : "accent";
+
+      // Callout
+      const callout = document.getElementById("change-callout");
+      callout.className = `callout ${lastOutcome.ok ? "ok" : "err"}`;
+      callout.innerHTML = `<strong>${lastOutcome.ok ? "✓ " : "✕ "}${lastOutcome.summary}</strong><span>${lastOutcome.changed}</span>`;
+
+      // State cards
+      const available = Math.max(0, s.stock.onHand - s.stock.reserved);
+      document.getElementById("state-cards").innerHTML = `
+        <div class="card">
+          <h2>Order &amp; Fulfilment</h2>
+          <div class="kv"><span class="k">Reference</span><span class="v mono">${s.reference}</span></div>
+          <div class="kv"><span class="k">Order Status</span><span class="v"><span class="pill ${statusTone}">${s.orderStatus}</span></span></div>
+          <div class="kv"><span class="k">Customer Milestone</span><span class="v">${milestone}</span></div>
+          <div class="kv"><span class="k">Cycle</span><span class="v">Cycle ${s.cycle}</span></div>
+          <div class="kv"><span class="k">Frozen Total</span><span class="v">${M.formatMoney(s.orderTotal)} (${s.orderQty} units)</span></div>
+          ${s.cancellationReason ? `<div class="kv"><span class="k">Cancel Reason</span><span class="v">${s.cancellationReason}</span></div>` : ""}
+        </div>
+
+        <div class="card">
+          <h2>Payment (Derived)</h2>
+          <div class="kv"><span class="k">Method</span><span class="v">${s.paymentMethod === "cod" ? "Cash on Delivery" : "Manual Transfer"}</span></div>
+          <div class="kv"><span class="k">Derived Label</span><span class="v"><span class="pill ${pay.tone}">${pay.label}</span></span></div>
+          <div class="kv"><span class="k">Verified Net</span><span class="v">${M.formatMoney(pay.verifiedNet)}</span></div>
+          <div class="kv"><span class="k">Dispatch Gate</span><span class="v">${pay.dispatchAllowed ? "Open" : "Blocked (prepaid)"}</span></div>
+          <div class="alert-stack">
+            <div class="mini-alert ${pay.tone === "err" ? "err" : ""}">${pay.explanation}</div>
+            ${pay.isOverdue ? `<div class="mini-alert err">Payment Overdue — 48h calendar transfer window passed.</div>` : ""}
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Warehouse Stock</h2>
+          <div class="kv"><span class="k">On Hand</span><span class="v">${s.stock.onHand} units</span></div>
+          <div class="kv"><span class="k">Total Reserved</span><span class="v">${s.stock.reserved} units</span></div>
+          <div class="kv"><span class="k">Available</span><span class="v">${available} units</span></div>
+          <div class="kv"><span class="k">Held by This Order</span><span class="v">${s.stock.orderReserved} units</span></div>
+          <div class="alert-stack">
+            <div class="mini-alert">INV-2: Stock is reserved at staff confirmation, not at acceptance, and consumed at delivery.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Calling-Hours Clock</h2>
+          <div class="kv"><span class="k">Cairo Now</span><span class="v mono">${M.formatCairo(s.nowUtcMs)}</span></div>
+          <div class="kv"><span class="k">Calling Window</span><span class="v"><span class="pill ${inWindow ? "ok" : "warn"}">${inWindow ? "Open (10–20)" : "Closed"}</span></span></div>
+          <div class="kv"><span class="k">48h Call Deadline</span><span class="v mono">${M.formatCairo(s.callDeadlineUtcMs)}</span></div>
+          <div class="kv"><span class="k">Calling Time Left</span><span class="v">${s.orderStatus === "pending" ? `${remHrs} calling hrs` : "N/A (not pending)"}</span></div>
+          <div class="kv"><span class="k">Missed Calls</span><span class="v">${s.callAttempts} / 3 (silent, R49c)</span></div>
+          <div class="alert-stack">
+            ${callBreached ? `<div class="mini-alert err">Call Deadline Breached — Ops queue flagged to cancel as unreachable.</div>` : ""}
+            ${!callBreached && s.orderStatus === "pending" && s.callAttempts >= 3 ? `<div class="mini-alert err">3 Missed Calls — Ops queue flagged to cancel as unreachable.</div>` : ""}
+          </div>
+        </div>
+      `;
+
+      // Scenario tabs
+      document.getElementById("scenario-tabs").innerHTML = SCENARIOS.map(
+        (sc) =>
+          `<button class="tab-btn ${sc.id === activeScenarioId ? "active" : ""}" data-scenario="${sc.id}">${sc.title}</button>`
+      ).join("");
+
+      const activeSc = SCENARIOS.find((x) => x.id === activeScenarioId);
+      const nextStepIdx = activeSc.steps.findIndex((_, i) => !completedSteps.has(i));
+      document.getElementById("scenario-body").innerHTML = `
+        <p>${activeSc.description}</p>
+        <div class="step-list">
+          ${activeSc.steps
+            .map((st, idx) => {
+              const cls = completedSteps.has(idx)
+                ? "btn done"
+                : idx === nextStepIdx
+                  ? "btn next"
+                  : "btn";
+              return `<button class="${cls}" data-step="${idx}">${st.label}</button>`;
+            })
+            .join("")}
+          <button class="btn" data-reset-scenario="1">↺ Reset Scenario</button>
+        </div>
+      `;
+
+      // Ledger table
+      const ledgerEl = document.getElementById("ledger-table");
+      if (s.paymentEvents.length === 0) {
+        ledgerEl.innerHTML = `<p class="empty">No payment ledger events recorded yet.</p>`;
+      } else {
+        ledgerEl.innerHTML = `
+          <table>
+            <thead><tr><th>Cairo Time</th><th>Actor</th><th>Event</th><th>Amount</th><th>Note</th></tr></thead>
+            <tbody>
+              ${s.paymentEvents
+                .map(
+                  (ev) => `<tr>
+                    <td class="mono">${M.formatCairo(ev.atUtcMs)}</td>
+                    <td>${ev.actor}</td>
+                    <td class="mono">${ev.type}</td>
+                    <td>${M.formatMoney(ev.amount)}</td>
+                    <td>${ev.note}</td>
+                  </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table>
+        `;
+      }
+
+      // Audit table
+      document.getElementById("audit-table").innerHTML = `
+        <table>
+          <thead><tr><th>Cairo Time</th><th>Actor</th><th>Action</th><th>Detail</th></tr></thead>
+          <tbody>
+            ${s.auditLog
+              .map(
+                (row) => `<tr>
+                  <td class="mono">${M.formatCairo(row.atUtcMs)}</td>
+                  <td>${row.actor}</td>
+                  <td><strong>${row.action}</strong></td>
+                  <td>${row.detail}</td>
+                </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    // Event delegation
+    document.addEventListener("click", (e) => {
+      const tabBtn = e.target.closest("[data-scenario]");
+      if (tabBtn) return selectScenario(tabBtn.dataset.scenario);
+
+      if (e.target.closest("[data-reset-scenario]")) return selectScenario(activeScenarioId);
+
+      const stepBtn = e.target.closest("[data-step]");
+      if (stepBtn) {
+        const idx = Number(stepBtn.dataset.step);
+        const sc = SCENARIOS.find((x) => x.id === activeScenarioId);
+        const step = sc.steps[idx];
+        completedSteps.add(idx);
+        if (step.actionSeq) {
+          for (const a of step.actionSeq) {
+            const res = M.dispatchAction(appState, a);
+            appState = res.state;
+            lastOutcome = res.outcome;
+          }
+          render();
+        } else if (step.actionFn) {
+          runAction(step.actionFn(appState));
+        } else {
+          runAction(step.action);
+        }
+        return;
+      }
+
+      if (e.target.id === "btn-cancel") {
+        const reason = document.getElementById("cancel-reason").value;
+        const parcelBack = document.getElementById("parcel-back").checked;
+        return runAction({ type: "CANCEL_ORDER", reason, parcelBack });
+      }
+
+      const actBtn = e.target.closest("[data-action]");
+      if (!actBtn) return;
+      const a = actBtn.dataset.action;
+
+      if (a === "ACCEPT_COD") return runAction({ type: "RESET", config: { paymentMethod: "cod" } });
+      if (a === "ACCEPT_TRANSFER") return runAction({ type: "RESET", config: { paymentMethod: "manual_transfer" } });
+      if (a === "CUSTOMER_REPORT_FULL")
+        return runAction({ type: "RECORD_PAYMENT_EVENT", eventType: "customer_reported", amount: 35000, actor: "Customer", note: "Customer submitted transfer proof" });
+      if (a === "VERIFY_PARTIAL")
+        return runAction({ type: "RECORD_PAYMENT_EVENT", eventType: "verified_received", amount: 20000, actor: "Ops", note: "Partial transfer verified" });
+      if (a === "VERIFY_REMAINING")
+        return runAction({ type: "RECORD_PAYMENT_EVENT", eventType: "verified_received", amount: 15000, actor: "Ops", note: "Remaining transfer verified" });
+      if (a === "VERIFY_FULL")
+        return runAction({ type: "RECORD_PAYMENT_EVENT", eventType: "verified_received", amount: 35000, actor: "Ops", note: "Full transfer verified" });
+      if (a === "VERIFY_EXCESS")
+        return runAction({ type: "RECORD_PAYMENT_EVENT", eventType: "verified_received", amount: 40000, actor: "Ops", note: "Excess transfer verified" });
+      if (a === "COD_COLLECTED")
+        return runAction({ type: "RECORD_PAYMENT_EVENT", eventType: "cod_collected", amount: 35000, actor: "Ops", note: "Courier settled COD cash" });
+      if (a === "ADMIN_WRITE_OFF")
+        return runAction({ type: "RECORD_PAYMENT_EVENT", eventType: "write_off_approved", amount: 0, actor: "Administrator", note: "Admin write-off" });
+      if (a === "ISSUE_LEDGER_REFUND")
+        return runAction({ type: "RECORD_PAYMENT_EVENT", eventType: "refund_issued", amount: 0, actor: "Ops", note: "Refund issued" });
+      if (a === "CLOCK_PLUS_1H") return runAction({ type: "SET_CLOCK", utcMs: appState.nowUtcMs + 3600 * 1000 });
+      if (a === "CLOCK_PLUS_4H") return runAction({ type: "SET_CLOCK", utcMs: appState.nowUtcMs + 4 * 3600 * 1000 });
+      if (a === "CLOCK_PLUS_1D") return runAction({ type: "SET_CLOCK", utcMs: appState.nowUtcMs + 24 * 3600 * 1000 });
+      if (a === "CLOCK_NEXT_WINDOW") return runAction({ type: "SET_CLOCK", utcMs: M.nextCallingWindowStart(appState.nowUtcMs) });
+      if (a === "CLOCK_PAST_DEADLINE") return runAction({ type: "SET_CLOCK", utcMs: appState.callDeadlineUtcMs + 30 * 60 * 1000 });
+      if (a === "CLOCK_DST_SPRING") return runAction({ type: "SET_CLOCK", utcMs: M.cairoLocalToUtcMs(2027, 4, 29, 16, 0) });
+      if (a === "CLOCK_DST_FALL") return runAction({ type: "SET_CLOCK", utcMs: M.cairoLocalToUtcMs(2027, 10, 28, 16, 0) });
+
+      runAction({ type: a });
+    });
+
+    render();
+  </script>
+</body>
+</html>
