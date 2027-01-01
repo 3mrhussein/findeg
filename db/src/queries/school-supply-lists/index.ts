@@ -5,6 +5,7 @@ import * as schema from '../../schema';
 export * from './lifecycle';
 export * from './public-read';
 export * from './list-offers';
+export * from './variant-cleanup';
 
 /**
  * School Supply List catalog queries: the candidate variants that feed
