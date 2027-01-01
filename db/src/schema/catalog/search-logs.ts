@@ -1,15 +1,15 @@
 /**
- * Search Logs Database Schema
+ * Search Logs Database Schema (catalog-owned, no PII user/session columns).
  */
 
 import { text, integer, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { platformSchema } from '../schemas';
+import { catalogSchema } from '../schemas';
 import { sql } from 'drizzle-orm';
 
 /**
- * search_logs
+ * catalog.search_logs
  */
-export const searchLogs = platformSchema.table('search_logs', {
+export const searchLogs = catalogSchema.table('search_logs', {
   id: uuid('id')
     .primaryKey()
     .default(sql`gen_random_uuid()`),
@@ -22,12 +22,6 @@ export const searchLogs = platformSchema.table('search_logs', {
 
   /** Results count shown to user */
   resultsCount: integer('results_count').notNull(),
-
-  /** Immutable user snapshot scalar — no outgoing FK from platform schema. */
-  userId: integer('user_id'),
-
-  /** Anonymized session identifier or userId */
-  sessionId: text('session_id'),
 
   /** Optional: recording the first result clicked */
   clickedProductId: integer('clicked_product_id'),

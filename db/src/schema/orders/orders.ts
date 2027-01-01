@@ -139,6 +139,14 @@ export const orderItems = ordersSchema.table(
     /** FK to the specific variant (SKU) that was purchased */
     variantId: integer('variant_id').references(() => productVariants.id, { onDelete: 'restrict' }),
 
+    /** Frozen base variant whose stock balance is checked, reserved, and consumed */
+    stockVariantId: integer('stock_variant_id').references(() => productVariants.id, {
+      onDelete: 'restrict',
+    }),
+
+    /** Frozen number of base units drawn per ordered unit (1 for base, >= 2 for pack) */
+    unitsPerItem: integer('units_per_item').default(1).notNull(),
+
     schoolSupplyListItemId: integer('school_supply_list_item_id').references(
       () => schoolSupplyListItems.id,
       { onDelete: 'restrict' },
@@ -176,6 +184,7 @@ export const orderItems = ordersSchema.table(
       sql`(${table.schoolSupplyListItemId} is null and ${table.isSubstitute} is null)
       or (${table.schoolSupplyListItemId} is not null and ${table.isSubstitute} is not null)`,
     ),
+    check('ck_order_items_units_per_item', sql`${table.unitsPerItem} >= 1`),
   ],
 );
 

@@ -8,14 +8,13 @@ const repoRoot = resolve(dbDir, '..');
 const require = createRequire(import.meta.url);
 
 /**
- * Architecture v2 nine-schema, 56-table ownership map (Spec #684, #699, #702 / docs/agents/architecture-guardrails.md).
+ * Architecture v2 nine-schema, 55-table ownership map (Spec #684, #699, #702, #706 / docs/agents/architecture-guardrails.md).
  */
 export const EXPECTED_SCHEMA_TABLES = Object.freeze({
   platform: Object.freeze([
     'audit_log',
     'notifications',
     'outbox',
-    'search_logs',
     'server_logs',
     'timers',
     'feature_flags',
@@ -42,15 +41,15 @@ export const EXPECTED_SCHEMA_TABLES = Object.freeze({
     'collections',
     'collection_tags',
     'attributes',
-    'product_attributes',
+    'category_attributes',
+    'attribute_options',
     'products',
     'product_variants',
     'variant_images',
     'variant_attributes',
     'tags',
     'product_tags',
-    'reviews',
-    'review_helpful_votes',
+    'search_logs',
   ]),
   partners: Object.freeze([
     'business_partners',
@@ -176,9 +175,9 @@ function findSchemaCycles(adjacency) {
 
 /**
  * Introspects Postgres system catalogs and checks:
- * 1. Exact 56-table, 9-schema ownership map (no missing, extra, or misplaced tables).
+ * 1. Exact 55-table, 9-schema ownership map (no missing, extra, or misplaced tables).
  * 2. Every cross-schema FK uses ON DELETE RESTRICT (confdeltype = 'r').
- * 3. Zero outgoing cross-schema FKs from `platform`.
+ * 3. Zero outgoing cross-schema FKs from `platform` and `catalog`.
  * 4. Strictly acyclic schema-level FK DAG.
  */
 export async function checkDatabaseIntegrity(sql) {
@@ -213,7 +212,7 @@ export async function checkDatabaseIntegrity(sql) {
       } else {
         violations.push({
           kind: 'extra_table',
-          message: `Unexpected table ${qualified} is not in the 56-table ownership map.`,
+          message: `Unexpected table ${qualified} is not in the 55-table ownership map.`,
         });
       }
     }
@@ -273,6 +272,13 @@ export async function checkDatabaseIntegrity(sql) {
       });
     }
 
+    if (fk.source_schema === 'catalog') {
+      violations.push({
+        kind: 'catalog_outgoing_fk',
+        message: `Forbidden outgoing FK from catalog schema: ${fkLabel}.`,
+      });
+    }
+
     if (fk.delete_action !== 'r') {
       const actionLabel = DELETE_ACTION_LABELS[fk.delete_action] ?? fk.delete_action;
       violations.push({
@@ -327,7 +333,7 @@ async function main() {
     }
 
     console.log(
-      `Database integrity OK: ${String(result.actualTableCount)} tables across ${String(result.schemaCount)} schemas, ${String(result.crossSchemaFkCount)} cross-schema RESTRICT FKs, zero platform outgoing FKs, acyclic schema FK DAG.`,
+      `Database integrity OK: ${String(result.actualTableCount)} tables across ${String(result.schemaCount)} schemas, ${String(result.crossSchemaFkCount)} cross-schema RESTRICT FKs, zero platform/catalog outgoing FKs, acyclic schema FK DAG.`,
     );
   } finally {
     await sql.end({ timeout: 5 });

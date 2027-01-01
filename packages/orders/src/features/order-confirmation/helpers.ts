@@ -49,21 +49,68 @@ export function createOrderConfirmation({
         }
 
         const items = await tx
-          .select({ variantId: orderItems.variantId, quantity: orderItems.quantity })
+          .select({
+            variantId: orderItems.variantId,
+            stockVariantId: orderItems.stockVariantId,
+            unitsPerItem: orderItems.unitsPerItem,
+            quantity: orderItems.quantity,
+          })
           .from(orderItems)
           .where(eq(orderItems.orderId, orderId));
-        const lines = items.map((item) => {
+
+        // Aggregate frozen base-unit demand per stockVariantId (zero catalog reads at confirmation).
+        const requestedByStockVariant = new Map<number, number>();
+        const lineVariantsByStockVariant = new Map<number, number[]>();
+        for (const item of items) {
+          const lineVariantId = item.variantId;
           assertInvariant(
-            item.variantId !== null && item.variantId > 0,
+            lineVariantId !== null && lineVariantId > 0,
             `Order ${String(orderId)} item is missing variantId`,
           );
-          return { variantId: item.variantId, quantity: item.quantity };
-        });
+          const stockVariantId = item.stockVariantId ?? lineVariantId;
+          const unitsPerItem = item.unitsPerItem;
+          assertInvariant(
+            Number.isInteger(unitsPerItem) && unitsPerItem >= 1,
+            `Order ${String(orderId)} item has invalid unitsPerItem`,
+          );
+          requestedByStockVariant.set(
+            stockVariantId,
+            (requestedByStockVariant.get(stockVariantId) ?? 0) + item.quantity * unitsPerItem,
+          );
+          const affected = lineVariantsByStockVariant.get(stockVariantId) ?? [];
+          if (!affected.includes(lineVariantId)) affected.push(lineVariantId);
+          lineVariantsByStockVariant.set(stockVariantId, affected);
+        }
+        const lines = [...requestedByStockVariant.entries()]
+          .sort(([a], [b]) => a - b)
+          .map(([variantId, quantity]) => ({ variantId, quantity }));
 
         const { reserve } = await loadInventory();
         const reservation = await reserve(tx, orderId, lines);
         if (!reservation.ok) {
-          return err('INVENTORY_INSUFFICIENT_STOCK', reservation.error.details);
+          const rawShortfalls = Array.isArray(reservation.error.details?.shortfalls)
+            ? (reservation.error.details.shortfalls as Array<{
+                variantId: number;
+                requested: number;
+                available: number;
+              }>)
+            : [];
+          const mappedShortfalls = rawShortfalls.flatMap((shortfall) => {
+            const affected = lineVariantsByStockVariant.get(shortfall.variantId) ?? [
+              shortfall.variantId,
+            ];
+            return affected.map((lineVariantId) => ({
+              variantId: lineVariantId,
+              requested: shortfall.requested,
+              available: shortfall.available,
+            }));
+          });
+          return err(
+            'INVENTORY_INSUFFICIENT_STOCK',
+            rawShortfalls.length > 0
+              ? { ...reservation.error.details, shortfalls: mappedShortfalls }
+              : reservation.error.details,
+          );
         }
 
         const changedAt = now();

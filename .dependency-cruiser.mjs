@@ -8,7 +8,7 @@
  * L0: domain-errors, domain, env (outside packages/)
  * L1: db (outside packages/), platform (future)
  * L2: catalog, identity, payments
- * L3: inventory (-> catalog), school-lists (-> catalog)
+ * L3: inventory, school-lists (-> catalog)
  * L4: pricing (-> catalog, school-lists)
  * L5: orders (-> catalog, inventory, pricing, identity, school-lists, payments)
  * L6: partners (-> identity, orders)
@@ -20,7 +20,7 @@ const CONTEXT_ALLOWED_PACKAGE_DEPS = {
   catalog: ['domain-errors', 'domain', 'platform'],
   identity: ['domain-errors', 'domain', 'platform'],
   payments: ['domain-errors', 'domain', 'platform'],
-  inventory: ['domain-errors', 'domain', 'platform', 'catalog'],
+  inventory: ['domain-errors', 'domain', 'platform'],
   'school-lists': ['domain-errors', 'domain', 'platform', 'catalog'],
   pricing: ['domain-errors', 'domain', 'platform', 'catalog', 'school-lists'],
   orders: [

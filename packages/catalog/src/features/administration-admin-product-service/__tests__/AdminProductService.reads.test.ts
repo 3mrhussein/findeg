@@ -132,8 +132,6 @@ describe('AdminProductService reads', () => {
       longDescription: 'Long',
       locale: 'en',
       isActive: true,
-      rating: '4.5',
-      reviewsCount: 3,
       variants: [
         {
           id: 10,
@@ -178,7 +176,6 @@ describe('AdminProductService reads', () => {
     expect(getAdminProductForEditRaw).toHaveBeenCalledWith(5);
     expect(result).toMatchObject({
       id: 5,
-      rating: 4.5,
       localizedContent: {
         name: { en: 'Notebook', ar: 'دفتر' },
         description: { en: 'Short', ar: 'قصير' },

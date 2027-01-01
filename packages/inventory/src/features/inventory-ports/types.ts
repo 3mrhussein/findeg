@@ -6,7 +6,6 @@
  */
 
 import { type ID } from '@findeg/db/types';
-import type { Variant } from '@findeg/catalog';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -31,7 +30,8 @@ export interface StockMovementInput {
 }
 
 export interface LowStockResult {
-  variant: Variant;
+  variantId: ID;
+  available: number;
   balance: InventoryBalanceResult;
 }
 

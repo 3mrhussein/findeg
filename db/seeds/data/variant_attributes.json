@@ -2,6 +2,37 @@
   {
     "variantId": 13,
     "attributeId": 1,
-    "valueText": "Blue"
+    "valueText": "blue",
+    "valueNumber": null
+  },
+  {
+    "variantId": 13,
+    "attributeId": 3,
+    "valueText": "Metal",
+    "valueNumber": null
+  },
+  {
+    "variantId": 14,
+    "attributeId": 1,
+    "valueText": "black",
+    "valueNumber": null
+  },
+  {
+    "variantId": 14,
+    "attributeId": 3,
+    "valueText": "Plastic",
+    "valueNumber": null
+  },
+  {
+    "variantId": 15,
+    "attributeId": 1,
+    "valueText": "red",
+    "valueNumber": null
+  },
+  {
+    "variantId": 16,
+    "attributeId": 1,
+    "valueText": "green",
+    "valueNumber": null
   }
 ]

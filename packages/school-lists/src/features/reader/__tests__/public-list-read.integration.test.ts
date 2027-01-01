@@ -63,7 +63,10 @@ describe('public School Supply List read on real Postgres', () => {
     sequence += 1;
     const [row] = await testDb.db
       .insert(categories)
-      .values({ slug: `read-category-${String(sequence)}` })
+      .values({
+        slug: `read-category-${String(sequence)}`,
+        localizedName: { en: 'Cat', ar: 'فئة' },
+      })
       .returning();
     return row.id;
   }
@@ -74,7 +77,7 @@ describe('public School Supply List read on real Postgres', () => {
       .insert(attributes)
       .values({
         key: `read-${label}-${String(sequence)}`,
-        dataType: 'text',
+        dataType: 'string',
         localizedLabel: { en: label },
       })
       .returning();
@@ -113,8 +116,9 @@ describe('public School Supply List read on real Postgres', () => {
       .values({
         slug: `read-product-${String(sequence)}`,
         localizedName: { en: `Pen ${String(sequence)}`, ar: `قلم ${String(sequence)}` },
-        localizedDescription: { en: '' },
-        localizedLongDescription: { en: '' },
+        localizedDescription: { en: 'Pen desc', ar: 'وصف قلم' },
+        localizedLongDescription: { en: '', ar: '' },
+        taxCategory: 'standard',
         categoryId,
         brandId,
       })

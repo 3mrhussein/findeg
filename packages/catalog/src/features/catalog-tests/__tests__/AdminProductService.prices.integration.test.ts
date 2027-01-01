@@ -22,7 +22,7 @@ describe('AdminProductService partial price writes on PostgreSQL', () => {
     const created = await service.createProduct({
       localizedName: { en: `Price fixture ${randomUUID()}`, ar: 'دفتر' },
       tagIds: [],
-      isActive: true,
+      isActive: false,
       pricingMode: 'per-variant',
       variants: [
         {

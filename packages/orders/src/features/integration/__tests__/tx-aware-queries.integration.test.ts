@@ -25,15 +25,19 @@ describe('tx-aware order and inventory queries on real Postgres', () => {
     sequence += 1;
     const [category] = await testDb.db
       .insert(categories)
-      .values({ slug: `tx-category-${String(sequence)}` })
+      .values({
+        slug: `tx-category-${String(sequence)}`,
+        localizedName: { en: 'Pens', ar: 'أقلام' },
+      })
       .returning();
     const [product] = await testDb.db
       .insert(products)
       .values({
         slug: `tx-product-${String(sequence)}`,
         localizedName: { en: 'Pen', ar: 'قلم' },
-        localizedDescription: { en: '' },
-        localizedLongDescription: { en: '' },
+        localizedDescription: { en: 'Pen desc', ar: 'وصف قلم' },
+        localizedLongDescription: { en: '', ar: '' },
+        taxCategory: 'standard',
         categoryId: category.id,
       })
       .returning();

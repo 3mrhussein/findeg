@@ -51,7 +51,11 @@ describe('Catalog search on real Postgres', () => {
     sequence += 1;
     const [row] = await testDb.db
       .insert(categories)
-      .values({ slug: `search-cat-${String(sequence)}`, localizedName: name, parentId: parent?.id })
+      .values({
+        slug: `search-cat-${String(sequence)}`,
+        localizedName: { en: name.en, ar: name.ar ?? name.en },
+        parentId: parent?.id,
+      })
       .returning();
     const path = `${parent?.path ?? '/'}${String(row.id)}/`;
     const [withPath] = await testDb.db
@@ -77,9 +81,19 @@ describe('Catalog search on real Postgres', () => {
       .insert(products)
       .values({
         slug: `search-product-${String(sequence)}`,
-        localizedName: input.name,
-        localizedDescription: input.description ?? { en: '' },
-        localizedLongDescription: { en: '' },
+        localizedName:
+          input.isActive === false
+            ? input.name
+            : { en: input.name.en, ar: input.name.ar ?? input.name.en },
+        localizedDescription:
+          input.isActive === false
+            ? (input.description ?? { en: '' })
+            : {
+                en: input.description?.en || 'desc',
+                ar: input.description?.ar || input.description?.en || 'وصف',
+              },
+        localizedLongDescription: { en: '', ar: '' },
+        taxCategory: 'standard',
         categoryId: input.categoryId,
         brandId: input.brandId,
         isActive: input.isActive ?? true,

@@ -112,13 +112,7 @@ export function Navbar() {
         </div>
         {/* Right: Actions */}
         <div className="flex items-center gap-2 sm:gap-4">
-          <Link
-            href={
-              isLoggedIn
-                ? '/my-account'
-                : { pathname: '/login', query: { returnTo } }
-            }
-          >
+          <Link href={isLoggedIn ? '/my-account' : { pathname: '/login', query: { returnTo } }}>
             <div className="flex size-10 items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors">
               <IconTooltip
                 icon={User}
@@ -183,7 +177,7 @@ export function Navbar() {
             <span>{t('Collections')}</span>
           </Link>
           <Link
-            href="/shop?discount=on-sale&sort=popular"
+            href="/shop?discount=on-sale&sort=newest"
             className="flex items-center gap-1.5 hover:text-amber-200 transition-colors whitespace-nowrap"
           >
             <Flame className="size-4 text-amber-400" />

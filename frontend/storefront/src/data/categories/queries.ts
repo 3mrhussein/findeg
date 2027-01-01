@@ -69,7 +69,6 @@ export async function getCategoryPageViewModel(
     facetCounts: {
       categories: {},
       brands: {},
-      ratings: {},
       discounts: {
         onSale: 0,
         bundleDeals: 0,

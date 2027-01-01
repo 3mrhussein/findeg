@@ -24,7 +24,7 @@ export interface ProductAttributeValueRow {
   valueText?: string;
 }
 
-export type ProductListingSort = 'newest' | 'price_asc' | 'price_desc' | 'rating' | 'popular';
+export type ProductListingSort = 'newest' | 'price_asc' | 'price_desc';
 
 export interface ProductFiltersInput {
   isActive?: boolean;
@@ -157,18 +157,6 @@ function listingOrder(
       return [sql`${defaultPriceCol} asc nulls last`, asc(products.id)];
     case 'price_desc':
       return [sql`${defaultPriceCol} desc nulls last`, desc(products.id)];
-    case 'rating':
-      return [
-        sql`${products.rating} desc nulls last`,
-        sql`${products.reviewsCount} desc nulls last`,
-        desc(products.id),
-      ];
-    case 'popular':
-      return [
-        sql`${products.reviewsCount} desc nulls last`,
-        sql`${products.rating} desc nulls last`,
-        desc(products.id),
-      ];
     case 'newest':
     default:
       return [desc(products.createdAt), desc(products.id)];

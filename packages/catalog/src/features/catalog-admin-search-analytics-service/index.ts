@@ -1,4 +1,4 @@
-import { searchLogs } from '@findeg/platform';
+import { searchLogs } from '../catalog-search-logs';
 import { IAdminSearchAnalyticsService } from '../catalog-i-admin-search-analytics-service/types';
 import {
   SearchAnalyticsMetrics,

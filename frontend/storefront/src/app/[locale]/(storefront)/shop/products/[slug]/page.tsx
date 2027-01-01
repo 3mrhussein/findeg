@@ -91,14 +91,6 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
         : 'https://schema.org/OutOfStock',
       url: `${siteUrl}/${locale}${vm.canonicalPath}`,
     },
-    aggregateRating:
-      vm.reviewSummary.totalReviews > 0
-        ? {
-            '@type': 'AggregateRating',
-            ratingValue: vm.reviewSummary.averageRating,
-            reviewCount: vm.reviewSummary.totalReviews,
-          }
-        : undefined,
   };
 
   return (

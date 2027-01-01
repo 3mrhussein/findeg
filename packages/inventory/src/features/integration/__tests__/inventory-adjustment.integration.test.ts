@@ -6,17 +6,17 @@ import {
   connectToTestDatabase,
   type TestDatabase,
 } from '../../../../../../configs/vitest/postgres';
-import { adjustStock, createAdminInventoryService } from '@findeg/inventory';
-import type { IAuditLogService } from '@findeg/catalog';
+import {
+  adjustStock,
+  createAdminInventoryService,
+  type InventoryAuditPort,
+} from '@findeg/inventory';
 
 describe('Admin inventory adjustment integration on real PostgreSQL', () => {
   let testDb: TestDatabase;
   let sequence = 0;
-  const mockAuditLog: IAuditLogService = {
+  const mockAuditLog: InventoryAuditPort = {
     logAction: () => Promise.resolve(),
-    getLogs: () => Promise.resolve({ data: [], total: 0 }),
-    getEntityLogs: () => Promise.resolve([]),
-    getRecentActivity: () => Promise.resolve([]),
   };
   const service = createAdminInventoryService(mockAuditLog);
 
@@ -32,15 +32,19 @@ describe('Admin inventory adjustment integration on real PostgreSQL', () => {
     sequence += 1;
     const [category] = await testDb.db
       .insert(categories)
-      .values({ slug: `inv-cat-${String(sequence)}-${String(Date.now())}` })
+      .values({
+        slug: `inv-cat-${String(sequence)}-${String(Date.now())}`,
+        localizedName: { en: 'Notebooks', ar: 'دفاتر' },
+      })
       .returning();
     const [product] = await testDb.db
       .insert(products)
       .values({
         slug: `inv-prod-${String(sequence)}-${String(Date.now())}`,
         localizedName: { en: 'Notebook', ar: 'دفتر' },
-        localizedDescription: { en: '', ar: '' },
+        localizedDescription: { en: 'Notebook desc', ar: 'وصف دفتر' },
         localizedLongDescription: { en: '', ar: '' },
+        taxCategory: 'standard',
         categoryId: category.id,
       })
       .returning();

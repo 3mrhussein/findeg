@@ -37,12 +37,14 @@ function candidate(
   category: number,
   attributes: Record<string, string> = {},
   status: { variant?: ActiveStatus; product?: ActiveStatus } = {},
+  baseUnitQuantity = 1,
 ): CandidateVariant {
   return {
     id: variantId(id),
     attributes,
     status: status.variant ?? 'active',
     product: { categoryId: categoryId(category), status: status.product ?? 'active' },
+    baseUnitQuantity,
   };
 }
 
@@ -132,6 +134,20 @@ describe('eligible variants (ADR-0004, CA-4)', () => {
     ])('excludes an Exact Item default on an %s', (_name, status) => {
       expect(eligibleVariants(exact(1), [candidate(1, 10, {}, status)])).toEqual([]);
     });
+  });
+
+  it('excludes packs as substitutes for a single-unit item and matches baseUnitQuantity', () => {
+    const singleItem = { ...specified(1, 10, { color: 'blue' }), defaultBaseUnitQuantity: 1 };
+    const pool = [
+      candidate(1, 10, { color: 'blue' }, {}, 1),
+      candidate(2, 10, { color: 'blue' }, {}, 1),
+      candidate(3, 10, { color: 'blue' }, {}, 12),
+    ];
+    expect(ids(eligibleVariants(singleItem, pool))).toEqual([1, 2]);
+
+    const packItem = { ...specified(3, 10, { color: 'blue' }), defaultBaseUnitQuantity: 12 };
+    const packPool = [...pool, candidate(4, 10, { color: 'blue' }, {}, 12)];
+    expect(ids(eligibleVariants(packItem, packPool))).toEqual([3, 4]);
   });
 });
 

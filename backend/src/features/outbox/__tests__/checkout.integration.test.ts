@@ -49,15 +49,17 @@ describe('Checkout feature integration tests on real Postgres', () => {
 
     const [category] = await testDb.db
       .insert(categories)
-      .values({ slug: `co-cat-${sequence}` })
+      .values({ slug: `co-cat-${sequence}`, localizedName: { en: 'Notebooks', ar: 'كشاكيل' } })
       .returning();
 
     const [product] = await testDb.db
       .insert(products)
       .values({
+        slug: `co-prod-${sequence}`,
         localizedName: { en: `Notebook ${sequence}`, ar: `كشكول ${sequence}` },
-        localizedDescription: { en: 'A nice notebook' },
-        localizedLongDescription: { en: 'A very nice notebook' },
+        localizedDescription: { en: 'A nice notebook', ar: 'كشكول جيد' },
+        localizedLongDescription: { en: 'A very nice notebook', ar: 'كشكول جيد جدا' },
+        taxCategory: 'standard',
         categoryId: category.id,
         isActive: productIsActive,
       })

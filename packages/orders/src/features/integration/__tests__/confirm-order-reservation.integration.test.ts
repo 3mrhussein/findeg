@@ -74,7 +74,10 @@ describe('Confirm order reservation, acceptance DB-diff, and concurrency on real
     sequence += 1;
     const categoryRows = await testDb.db
       .insert(categories)
-      .values({ slug: `cor-category-${String(sequence)}-${randomUUID().slice(0, 6)}` })
+      .values({
+        slug: `cor-category-${String(sequence)}-${randomUUID().slice(0, 6)}`,
+        localizedName: { en: 'Notebooks', ar: 'كشاكيل' },
+      })
       .returning();
     const category = categoryRows.at(0);
     if (!category) throw new Error('Failed to seed category');
@@ -84,8 +87,9 @@ describe('Confirm order reservation, acceptance DB-diff, and concurrency on real
       .values({
         slug: `cor-product-${String(sequence)}-${randomUUID().slice(0, 6)}`,
         localizedName: { en: 'Notebook', ar: 'كشكول' },
-        localizedDescription: { en: '' },
-        localizedLongDescription: { en: '' },
+        localizedDescription: { en: 'Notebook desc', ar: 'وصف كشكول' },
+        localizedLongDescription: { en: '', ar: '' },
+        taxCategory: 'standard',
         categoryId: category.id,
       })
       .returning();

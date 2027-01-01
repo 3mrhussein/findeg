@@ -34,7 +34,10 @@ describe('parseShopPlpQuery', () => {
     const backend = (sort: string) => parseShopPlpQuery({ sort }).backendSort;
     expect(backend('price-low-high')).toBe('price_asc');
     expect(backend('price-high-low')).toBe('price_desc');
-    expect(backend('popular')).toBe('popular');
+    expect(parseShopPlpQuery({ sort: 'popular' })).toMatchObject({
+      sort: 'newest',
+      backendSort: 'newest',
+    });
     expect(parseShopPlpQuery({ sort: 'bogus' })).toMatchObject({
       sort: 'newest',
       backendSort: 'newest',

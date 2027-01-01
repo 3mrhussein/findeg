@@ -1,14 +1,11 @@
 import { and, count, desc, eq, gte, sql } from 'drizzle-orm';
-import { searchLogs } from '@findeg/db/schema/platform';
-import { resolveExecutor } from '../../helpers';
-import type { PlatformExecutor } from '../../types';
+import { searchLogs as searchLogsTable } from '@findeg/db/schema/catalog';
+import { resolveCatalogExecutor, type CatalogExecutor } from '../../helpers/database';
 
 export interface SearchLogRecordInput {
   readonly query: string;
   readonly locale: string;
   readonly resultsCount: number;
-  readonly userId?: number | null;
-  readonly sessionId?: string | null;
 }
 
 export interface SearchAnalyticsMetrics {
@@ -55,48 +52,43 @@ function getStartDate(days?: number): Date | null {
 }
 
 /**
- * Appends a catalog search event to `platform.search_logs`.
+ * Appends a PII-free catalog search event to `catalog.search_logs`.
  * Truncates `query` to 255 characters to bound log row size.
  */
 export async function record(
   input: SearchLogRecordInput,
-  executor?: PlatformExecutor,
+  executor?: CatalogExecutor,
 ): Promise<void> {
-  const exec = await resolveExecutor(executor);
-  const { query, locale, resultsCount, userId, sessionId } = input;
-  await exec.insert(searchLogs).values({
-    query: query.substring(0, 255),
-    locale,
-    resultsCount,
-    userId: userId ?? null,
-    sessionId: sessionId || null,
+  const exec = await resolveCatalogExecutor(executor);
+  await exec.insert(searchLogsTable).values({
+    query: input.query.substring(0, 255),
+    locale: input.locale,
+    resultsCount: input.resultsCount,
   });
 }
 
-/**
- * Aggregates volume, zero-result rate, average result count, and CTR over `platform.search_logs`.
- */
 export async function getMetrics(
   days?: number,
-  executor?: PlatformExecutor,
+  executor?: CatalogExecutor,
 ): Promise<SearchAnalyticsMetrics> {
-  const exec = await resolveExecutor(executor);
+  const exec = await resolveCatalogExecutor(executor);
   const startDate = getStartDate(days);
-  const whereClause = startDate ? gte(searchLogs.createdAt, startDate) : undefined;
+  const whereClause = startDate ? gte(searchLogsTable.createdAt, startDate) : undefined;
 
   const rows = await exec
     .select({
       total: sql<number>`count(*)`.mapWith(Number),
-      zeroResults: sql<number>`count(case when ${searchLogs.resultsCount} = 0 then 1 end)`.mapWith(
-        Number,
-      ),
-      avgResults: sql<number>`avg(${searchLogs.resultsCount})`.mapWith(Number),
+      zeroResults:
+        sql<number>`count(case when ${searchLogsTable.resultsCount} = 0 then 1 end)`.mapWith(
+          Number,
+        ),
+      avgResults: sql<number>`avg(${searchLogsTable.resultsCount})`.mapWith(Number),
       clicks:
-        sql<number>`count(case when ${searchLogs.clickedProductId} is not null then 1 end)`.mapWith(
+        sql<number>`count(case when ${searchLogsTable.clickedProductId} is not null then 1 end)`.mapWith(
           Number,
         ),
     })
-    .from(searchLogs)
+    .from(searchLogsTable)
     .where(whereClause);
 
   const result = rows.at(0);
@@ -113,31 +105,28 @@ export async function getMetrics(
   };
 }
 
-/**
- * Returns the most frequent search queries ranked descending by count.
- */
 export async function getTopSearches(
   days?: number,
   limit: number = 50,
-  executor?: PlatformExecutor,
+  executor?: CatalogExecutor,
 ): Promise<TopSearchQuery[]> {
-  const exec = await resolveExecutor(executor);
+  const exec = await resolveCatalogExecutor(executor);
   const startDate = getStartDate(days);
-  const whereClause = startDate ? gte(searchLogs.createdAt, startDate) : undefined;
+  const whereClause = startDate ? gte(searchLogsTable.createdAt, startDate) : undefined;
 
   const results = await exec
     .select({
-      query: searchLogs.query,
+      query: searchLogsTable.query,
       count: sql<number>`count(*)`.mapWith(Number),
-      avgResults: sql<number>`avg(${searchLogs.resultsCount})`.mapWith(Number),
+      avgResults: sql<number>`avg(${searchLogsTable.resultsCount})`.mapWith(Number),
       clicks:
-        sql<number>`count(case when ${searchLogs.clickedProductId} is not null then 1 end)`.mapWith(
+        sql<number>`count(case when ${searchLogsTable.clickedProductId} is not null then 1 end)`.mapWith(
           Number,
         ),
     })
-    .from(searchLogs)
+    .from(searchLogsTable)
     .where(whereClause)
-    .groupBy(searchLogs.query)
+    .groupBy(searchLogsTable.query)
     .orderBy(desc(sql`count(*)`))
     .limit(limit);
 
@@ -150,29 +139,26 @@ export async function getTopSearches(
   }));
 }
 
-/**
- * Returns queries that yielded zero results, grouped by query text and locale.
- */
 export async function getZeroResultSearches(
   days?: number,
   limit: number = 50,
-  executor?: PlatformExecutor,
+  executor?: CatalogExecutor,
 ): Promise<ZeroResultSearch[]> {
-  const exec = await resolveExecutor(executor);
+  const exec = await resolveCatalogExecutor(executor);
   const startDate = getStartDate(days);
-  const filters = [eq(searchLogs.resultsCount, 0)];
-  if (startDate) filters.push(gte(searchLogs.createdAt, startDate));
+  const filters = [eq(searchLogsTable.resultsCount, 0)];
+  if (startDate) filters.push(gte(searchLogsTable.createdAt, startDate));
 
   const results = await exec
     .select({
-      query: searchLogs.query,
+      query: searchLogsTable.query,
       count: sql<number>`count(*)`.mapWith(Number),
-      lastSearchedAt: sql<Date>`max(${searchLogs.createdAt})`,
-      locale: searchLogs.locale,
+      lastSearchedAt: sql<Date>`max(${searchLogsTable.createdAt})`,
+      locale: searchLogsTable.locale,
     })
-    .from(searchLogs)
+    .from(searchLogsTable)
     .where(and(...filters))
-    .groupBy(searchLogs.query, searchLogs.locale)
+    .groupBy(searchLogsTable.query, searchLogsTable.locale)
     .orderBy(desc(sql`count(*)`))
     .limit(limit);
 
@@ -184,34 +170,31 @@ export async function getZeroResultSearches(
   }));
 }
 
-/**
- * Returns high-impression queries whose click-through rate is below 10%.
- */
 export async function getLowCTRSearches(
   days?: number,
   limit: number = 50,
   minImpressions: number = 10,
-  executor?: PlatformExecutor,
+  executor?: CatalogExecutor,
 ): Promise<LowCTRSearch[]> {
-  const exec = await resolveExecutor(executor);
+  const exec = await resolveCatalogExecutor(executor);
   const startDate = getStartDate(days);
-  const whereClause = startDate ? gte(searchLogs.createdAt, startDate) : undefined;
+  const whereClause = startDate ? gte(searchLogsTable.createdAt, startDate) : undefined;
 
   const results = await exec
     .select({
-      query: searchLogs.query,
+      query: searchLogsTable.query,
       impressions: sql<number>`count(*)`.mapWith(Number),
       clicks:
-        sql<number>`count(case when ${searchLogs.clickedProductId} is not null then 1 end)`.mapWith(
+        sql<number>`count(case when ${searchLogsTable.clickedProductId} is not null then 1 end)`.mapWith(
           Number,
         ),
     })
-    .from(searchLogs)
+    .from(searchLogsTable)
     .where(whereClause)
-    .groupBy(searchLogs.query)
+    .groupBy(searchLogsTable.query)
     .having(sql`count(*) >= ${minImpressions}`)
     .orderBy(
-      sql`(count(case when ${searchLogs.clickedProductId} is not null then 1 end)::float / count(*)) asc`,
+      sql`(count(case when ${searchLogsTable.clickedProductId} is not null then 1 end)::float / count(*)) asc`,
     )
     .limit(limit);
 
@@ -225,29 +208,26 @@ export async function getLowCTRSearches(
     .filter((entry) => entry.ctr < 10);
 }
 
-/**
- * Returns the share of recorded searches broken down by locale.
- */
 export async function getLanguageBreakdown(
   days?: number,
-  executor?: PlatformExecutor,
+  executor?: CatalogExecutor,
 ): Promise<LanguageBreakdown[]> {
-  const exec = await resolveExecutor(executor);
+  const exec = await resolveCatalogExecutor(executor);
   const startDate = getStartDate(days);
-  const whereClause = startDate ? gte(searchLogs.createdAt, startDate) : undefined;
+  const whereClause = startDate ? gte(searchLogsTable.createdAt, startDate) : undefined;
 
-  const totalRows = await exec.select({ total: count() }).from(searchLogs).where(whereClause);
+  const totalRows = await exec.select({ total: count() }).from(searchLogsTable).where(whereClause);
   const total = totalRows.at(0)?.total ?? 0;
   if (total === 0) return [];
 
   const results = await exec
     .select({
-      locale: searchLogs.locale,
+      locale: searchLogsTable.locale,
       count: count(),
     })
-    .from(searchLogs)
+    .from(searchLogsTable)
     .where(whereClause)
-    .groupBy(searchLogs.locale);
+    .groupBy(searchLogsTable.locale);
 
   return results.map((row) => ({
     locale: row.locale,
@@ -255,3 +235,12 @@ export async function getLanguageBreakdown(
     percentage: (row.count / total) * 100,
   }));
 }
+
+export const searchLogs = {
+  record,
+  getMetrics,
+  getTopSearches,
+  getZeroResultSearches,
+  getLowCTRSearches,
+  getLanguageBreakdown,
+};

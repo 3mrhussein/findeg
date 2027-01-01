@@ -63,6 +63,7 @@ vi.mock('@findeg/catalog', () => ({
           localizedLabel: unknown;
           productName: unknown;
           basePrice: string;
+          baseUnitQuantity?: number;
         };
         return {
           variantId: v.id,
@@ -72,8 +73,26 @@ vi.mock('@findeg/catalog', () => ({
           productName: v.productName,
           brandName: null,
           price: v.basePrice,
+          baseUnitQuantity: v.baseUnitQuantity ?? 1,
         };
       }),
+    ),
+  stockUnits: (variantIds: number[]) =>
+    Promise.resolve(
+      new Map(
+        variantIds.map((id) => {
+          const row = storage.catalog().find((r) => (r as { id: number }).id === id) as
+            { id: number; baseVariantId?: number | null; baseUnitQuantity?: number } | undefined;
+          const baseVariantId = row?.baseVariantId ?? null;
+          return [
+            id,
+            {
+              stockVariantId: baseVariantId ?? id,
+              unitsPerItem: baseVariantId !== null ? (row?.baseUnitQuantity ?? 1) : 1,
+            },
+          ] as const;
+        }),
+      ),
     ),
 }));
 

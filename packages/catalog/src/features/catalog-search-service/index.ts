@@ -1,4 +1,4 @@
-import { searchLogs } from '@findeg/platform';
+import { searchLogs } from '../catalog-search-logs';
 import {
   executeCatalogScoredSearchRaw,
   getCatalogSuggestionsRaw,
@@ -14,7 +14,6 @@ import {
 } from '../catalog-i-search-service/types';
 import { ProductService } from '../catalog-product-service/index';
 import { type Locale } from '../../helpers/index';
-import { type ID } from '@findeg/db/types';
 
 export interface SearchServicePorts {
   /** Supplies in-stock variant IDs from `@findeg/inventory` when `inStockOnly` is requested. */
@@ -68,13 +67,7 @@ export class SearchService implements ISearchService {
     return normalized.toLowerCase().trim();
   }
 
-  private async logSearch(
-    query: string,
-    locale: Locale,
-    resultsCount: number,
-    userId?: ID,
-    sessionId?: string,
-  ): Promise<void> {
+  private async logSearch(query: string, locale: Locale, resultsCount: number): Promise<void> {
     const normalizedQuery = query.trim();
     if (!normalizedQuery) {
       return;
@@ -85,8 +78,6 @@ export class SearchService implements ISearchService {
         query: normalizedQuery,
         locale,
         resultsCount,
-        userId: userId ?? undefined,
-        sessionId,
       });
     } catch (error) {
       console.error('[SearchService] Failed to log search:', error);
@@ -129,7 +120,7 @@ export class SearchService implements ISearchService {
         offset,
         sort: sort === 'relevance' ? undefined : sort,
       });
-      void this.logSearch(query, locale, result.total, undefined, undefined);
+      void this.logSearch(query, locale, result.total);
       return {
         items: result.products as unknown as SearchResult['items'],
         total: result.total,
@@ -142,7 +133,7 @@ export class SearchService implements ISearchService {
         ? await this.ports.getInStockVariantIds()
         : [];
       if (inStockVariantIds.length === 0) {
-        void this.logSearch(query, locale, 0, undefined, undefined);
+        void this.logSearch(query, locale, 0);
         return { items: [], total: 0 };
       }
     }
@@ -201,7 +192,7 @@ export class SearchService implements ISearchService {
 
     if (allScoredResults.length === 0) {
       // Log no results
-      void this.logSearch(query, locale, 0, undefined, undefined);
+      void this.logSearch(query, locale, 0);
       return { items: [], total: 0 };
     }
 
@@ -221,7 +212,7 @@ export class SearchService implements ISearchService {
     const finalItems = await this.productService.getByIds(pagedIds, locale);
     const total = scoredTotal - (pagedIds.length - finalItems.length);
 
-    void this.logSearch(query, locale, total, undefined, undefined);
+    void this.logSearch(query, locale, total);
 
     return {
       items: finalItems,

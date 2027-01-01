@@ -42,15 +42,19 @@ describe('Staff authorization for Dashboard order writes', () => {
     sequence += 1;
     const [category] = await testDb.db
       .insert(categories)
-      .values({ slug: `authz-category-${sequence}` })
+      .values({
+        slug: `authz-category-${sequence}`,
+        localizedName: { en: 'Notebooks', ar: 'كشاكيل' },
+      })
       .returning();
     const [product] = await testDb.db
       .insert(products)
       .values({
         slug: `authz-product-${sequence}`,
         localizedName: { en: 'Notebook', ar: 'كشكول' },
-        localizedDescription: { en: '' },
-        localizedLongDescription: { en: '' },
+        localizedDescription: { en: 'Notebook desc', ar: 'وصف كشكول' },
+        localizedLongDescription: { en: '', ar: '' },
+        taxCategory: 'standard',
         categoryId: category.id,
       })
       .returning();

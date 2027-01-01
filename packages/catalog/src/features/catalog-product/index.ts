@@ -20,7 +20,6 @@ import { pick } from '../../helpers/index';
 import {
   ID,
   IdSchema as idSchema,
-  RatingSchema as ratingSchema,
   TranslationMapSchema as translationMapSchema,
 } from '@findeg/db/types';
 import { LOCALES, type Locale } from '@findeg/domain';
@@ -61,10 +60,6 @@ const productSchema = z.object({
   // Media
   // Media (Now delegated to variants)
   isActive: z.boolean().default(true),
-
-  // Aggregate Ratings
-  rating: ratingSchema,
-  reviewsCount: z.number(),
 
   // Hydrated children
   hydratedDefaultVariant: variantSchema.optional(),

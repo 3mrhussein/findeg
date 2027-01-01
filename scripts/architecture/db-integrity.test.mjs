@@ -28,14 +28,14 @@ test('db:check-integrity passes on a fresh migrated Postgres 16 database', async
     const result = await checkDatabaseIntegrity(sql);
     assert.equal(result.ok, true, JSON.stringify(result.violations, null, 2));
     assert.equal(result.schemaCount, 9);
-    assert.equal(result.expectedTableCount, 56);
+    assert.equal(result.expectedTableCount, 55);
     assert.equal(result.actualTableCount, EXPECTED_TABLE_COUNT);
     assert.equal(result.schemaCount, EXPECTED_SCHEMA_COUNT);
     assert.ok(result.crossSchemaFkCount > 0, 'expected cross-schema RESTRICT FKs to be present');
 
     const cli = runCli(databaseUrl);
     assert.equal(cli.status, 0, cli.stdout + cli.stderr);
-    assert.match(cli.stdout, /56 tables across 9 schemas/);
+    assert.match(cli.stdout, /55 tables across 9 schemas/);
   });
 });
 
@@ -136,14 +136,38 @@ test('db:check-integrity fails on an outgoing platform FK even when ON DELETE RE
   });
 });
 
+test('db:check-integrity fails on an outgoing catalog FK even when ON DELETE RESTRICT', async () => {
+  await withMigratedDatabase(async ({ sql, databaseUrl }) => {
+    await sql.unsafe('ALTER TABLE catalog.brands ADD COLUMN test_user_id int');
+    await sql.unsafe(
+      `ALTER TABLE catalog.brands
+       ADD CONSTRAINT fk_seeded_catalog_outgoing
+       FOREIGN KEY (test_user_id) REFERENCES identity.users(id) ON DELETE RESTRICT`,
+    );
+
+    const result = await checkDatabaseIntegrity(sql);
+    assert.equal(result.ok, false);
+    assert.ok(
+      result.violations.some(
+        (v) => v.kind === 'catalog_outgoing_fk' && v.message.includes('catalog.brands'),
+      ),
+      JSON.stringify(result.violations),
+    );
+
+    const cli = runCli(databaseUrl);
+    assert.notEqual(cli.status, 0);
+    assert.match(cli.stderr, /catalog_outgoing_fk/);
+  });
+});
+
 test('db:check-integrity fails on a schema-level FK cycle', async () => {
   await withMigratedDatabase(async ({ sql, databaseUrl }) => {
-    // catalog.reviews -> identity.users already exists; adding identity -> catalog closes the cycle.
-    await sql.unsafe('ALTER TABLE identity.users ADD COLUMN test_brand_id int');
+    // partners.partner_memberships -> identity.users already exists; adding identity -> partners closes the cycle.
+    await sql.unsafe('ALTER TABLE identity.users ADD COLUMN test_partner_id int');
     await sql.unsafe(
       `ALTER TABLE identity.users
        ADD CONSTRAINT fk_seeded_schema_cycle
-       FOREIGN KEY (test_brand_id) REFERENCES catalog.brands(id) ON DELETE RESTRICT`,
+       FOREIGN KEY (test_partner_id) REFERENCES partners.business_partners(id) ON DELETE RESTRICT`,
     );
 
     const result = await checkDatabaseIntegrity(sql);
@@ -152,7 +176,7 @@ test('db:check-integrity fails on a schema-level FK cycle', async () => {
       result.violations.some(
         (v) =>
           v.kind === 'schema_fk_cycle' &&
-          v.message.includes('catalog') &&
+          v.message.includes('partners') &&
           v.message.includes('identity'),
       ),
       JSON.stringify(result.violations),

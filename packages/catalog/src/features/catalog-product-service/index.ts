@@ -51,9 +51,6 @@ export class ProductService implements IProductService {
       localizedName: nameMap,
       localizedDescription: descMap,
       localizedLongDescription: longDescMap,
-      // Metadata
-      rating: 0,
-      reviewsCount: 0,
       hydratedDefaultVariant,
       variants,
       tags,
