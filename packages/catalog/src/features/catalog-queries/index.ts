@@ -51,15 +51,6 @@ export {
 } from './helpers/admin-product-reads';
 
 export {
-  executeCatalogScoredSearchRaw,
-  getCatalogSuggestionsRaw,
-  type CatalogSearchQueryRawParams,
-  type CatalogSearchScoreRowRaw,
-  type CatalogSearchSuggestionCategoryRaw,
-  type CatalogSearchSuggestionProductRaw,
-} from './helpers/search';
-
-export {
   findVariantCandidatesForCategory,
   getVariantDisplayDetails,
   listAttributeValuesForCategory,

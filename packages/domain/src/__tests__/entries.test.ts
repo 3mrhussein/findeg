@@ -151,6 +151,7 @@ const ROOT_RUNTIME_EXPORTS = [
   'moneyFromDecimal',
   'moneyToDecimal',
   'multiplyMoney',
+  'normalizeSearchText',
   'orderReference',
   'orderedSelectionLines',
   'partnerInvitationExpiresAt',
@@ -183,6 +184,7 @@ const ROOT_RUNTIME_EXPORTS = [
   'subtractMoney',
   'sumMoney',
   'supplyListItem',
+  'tokenizeSearchQuery',
   'validatePackLink',
 ];
 

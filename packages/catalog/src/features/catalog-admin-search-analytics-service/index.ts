@@ -1,4 +1,4 @@
-import { searchLogs } from '../catalog-search-logs';
+import { searchLogs } from '../search';
 import { IAdminSearchAnalyticsService } from '../catalog-i-admin-search-analytics-service/types';
 import {
   SearchAnalyticsMetrics,

@@ -6,12 +6,17 @@ import {
   connectToTestDatabase,
   type TestDatabase,
 } from '../../../../../../configs/vitest/postgres/index';
-import { createSearchService } from '@findeg/catalog';
+import {
+  buildProductSearchFields,
+  createPostgresSearchPort,
+  createProductService,
+} from '@findeg/catalog';
 
 describe('Catalog search on real Postgres', () => {
   let testDb: TestDatabase;
   let sequence = 0;
-  const search = createSearchService({
+  const productService = createProductService();
+  const searchPort = createPostgresSearchPort({
     getInStockVariantIds: async () => {
       const rows = await testDb.db
         .select({ variantId: inventoryBalances.variantId })
@@ -28,6 +33,27 @@ describe('Catalog search on real Postgres', () => {
       return rows.map((r) => r.variantId);
     },
   });
+  const search = {
+    async search(params: {
+      query: string;
+      locale: 'en' | 'ar';
+      categoryId?: number;
+      brandId?: number;
+      minPrice?: number;
+      maxPrice?: number;
+      inStockOnly?: boolean;
+    }) {
+      const result = await searchPort.search(params);
+      const items = await productService.getByIds(
+        result.hits.map((hit) => hit.productId),
+        params.locale,
+      );
+      return { items, total: result.total };
+    },
+    async suggest(query: string, locale: 'en' | 'ar') {
+      return searchPort.suggest({ query, locale });
+    },
+  };
 
   beforeAll(() => {
     testDb = connectToTestDatabase();
@@ -77,23 +103,53 @@ describe('Catalog search on real Postgres', () => {
     stock?: number;
   }) {
     sequence += 1;
+    const localizedName =
+      input.isActive === false
+        ? input.name
+        : { en: input.name.en, ar: input.name.ar ?? input.name.en };
+    const localizedDescription =
+      input.isActive === false
+        ? (input.description ?? { en: '' })
+        : {
+            en: input.description?.en || 'desc',
+            ar: input.description?.ar || input.description?.en || 'وصف',
+          };
+    const skuValue = input.sku ?? `SEARCH-${String(sequence)}`;
+    const catRow = input.categoryId
+      ? (
+          await testDb.db
+            .select({ localizedName: categories.localizedName })
+            .from(categories)
+            .where(eq(categories.id, input.categoryId))
+            .limit(1)
+        ).at(0)
+      : undefined;
+    const brandRow = input.brandId
+      ? (
+          await testDb.db
+            .select({ localizedName: brands.localizedName })
+            .from(brands)
+            .where(eq(brands.id, input.brandId))
+            .limit(1)
+        ).at(0)
+      : undefined;
+    const searchFields = buildProductSearchFields({
+      localizedName,
+      localizedDescription,
+      skus: [skuValue],
+      categoryName: catRow?.localizedName,
+      brandName: brandRow?.localizedName,
+    });
     const [row] = await testDb.db
       .insert(products)
       .values({
         slug: `search-product-${String(sequence)}`,
-        localizedName:
-          input.isActive === false
-            ? input.name
-            : { en: input.name.en, ar: input.name.ar ?? input.name.en },
-        localizedDescription:
-          input.isActive === false
-            ? (input.description ?? { en: '' })
-            : {
-                en: input.description?.en || 'desc',
-                ar: input.description?.ar || input.description?.en || 'وصف',
-              },
+        localizedName,
+        localizedDescription,
         localizedLongDescription: { en: '', ar: '' },
         taxCategory: 'standard',
+        searchName: searchFields.searchName,
+        searchText: searchFields.searchText,
         categoryId: input.categoryId,
         brandId: input.brandId,
         isActive: input.isActive ?? true,
@@ -104,7 +160,7 @@ describe('Catalog search on real Postgres', () => {
       .values({
         productId: row.id,
         variantKey: 'default',
-        sku: input.sku ?? `SEARCH-${String(sequence)}`,
+        sku: skuValue,
         basePrice: input.price ?? '10.00',
         isDefault: true,
       })
