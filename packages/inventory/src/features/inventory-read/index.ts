@@ -1,16 +1,14 @@
 import { type ID } from '@findeg/db/types';
 import { type InventoryBalanceResult } from '../inventory-ports/types';
-
-const loadQueries = () => import('@findeg/db/queries');
+import { inventoryQueries } from '@findeg/db/queries';
 
 export class InventoryService {
   async getTotalAvailableStock(variantId: ID): Promise<number> {
-    const balances = await this.getWarehouseBalances(variantId);
+    const balances = await inventoryQueries.getAllBalances(variantId);
     return balances.reduce((total, bal) => total + bal.available, 0);
   }
 
   async getWarehouseBalances(variantId: ID): Promise<InventoryBalanceResult[]> {
-    const { inventoryQueries } = await loadQueries();
     return inventoryQueries.getAllBalances(variantId);
   }
 

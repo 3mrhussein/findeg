@@ -1,6 +1,6 @@
 'use server';
 
-import { bulkDeleteProducts, setProductStatus } from '@data/products/actions';
+import { deleteProduct, setProductStatus } from '@data/products/actions';
 
 type MutationResult = { success: boolean; error?: string };
 type BulkResult = MutationResult & { failedIds: number[] };
@@ -32,11 +32,6 @@ export async function bulkDeactivateAction(ids: number[]) {
   return applyToEach(ids, (id) => setProductStatus(id, false));
 }
 
-export async function bulkDeleteAction(ids: number[]): Promise<BulkResult> {
-  if (!ids.length) return { success: true, failedIds: [] };
-  const result = await bulkDeleteProducts(ids);
-  if (!result.success) {
-    return { success: false, error: result.error, failedIds: ids };
-  }
-  return { success: true, failedIds: [] };
+export async function bulkDeleteAction(ids: number[]) {
+  return applyToEach(ids, deleteProduct);
 }

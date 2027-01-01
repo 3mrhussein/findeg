@@ -2,12 +2,7 @@ import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERMISSION_CODES } from '@findeg/db';
 import * as q from '@findeg/db/queries/partners';
-import * as identity from '@findeg/identity';
 import { InvitationService } from '../index';
-
-vi.mock('@findeg/identity', () => ({
-  getPartnerUserById: vi.fn(),
-}));
 
 vi.mock('@findeg/db/queries/partners', () => ({
   getBusinessPartnerById: vi.fn(),
@@ -22,6 +17,7 @@ vi.mock('@findeg/db/queries/partners', () => ({
   lockBusinessPartnerById: vi.fn(),
   setPartnerInvitationExpiry: vi.fn(),
   setPartnerInvitationStatus: vi.fn(),
+  getPartnerUserById: vi.fn(),
   getCurrentPartnerMembership: vi.fn(),
 }));
 
@@ -60,7 +56,6 @@ function service(clock = () => NOW) {
 }
 
 const mq = vi.mocked(q);
-const mi = vi.mocked(identity);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -69,7 +64,7 @@ beforeEach(() => {
   mq.getCurrentPartnerMembershipByEmail.mockResolvedValue(undefined);
   mq.getPendingPartnerInvitationByEmail.mockResolvedValue(undefined);
   mq.lockBusinessPartnerById.mockResolvedValue(partner as never);
-  mi.getPartnerUserById.mockResolvedValue({ isActive: true } as never);
+  mq.getPartnerUserById.mockResolvedValue({ isActive: true } as never);
   mq.getCurrentPartnerMembership.mockResolvedValue({
     roles: ['partner-administrator'],
     status: 'active',

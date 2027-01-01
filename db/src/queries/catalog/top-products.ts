@@ -2,7 +2,7 @@ import { sql, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../../connection';
 import { products } from '../../schema/catalog';
-import { orderItems } from '../../schema/orders';
+import { orderItems } from '../../schema/sales';
 
 /**
  * Top selling products query

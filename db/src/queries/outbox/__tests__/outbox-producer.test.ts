@@ -37,7 +37,7 @@ describe('@findeg/db/queries/outbox', () => {
 
   it('inserts through the caller transaction and ignores a repeated id', async () => {
     const { enqueue } = await import('@findeg/db/queries/outbox');
-    const { outbox } = await import('../../../schema/platform/outbox');
+    const { outbox } = await import('../../../schema/system/outbox');
     const onConflictDoNothing = vi.fn().mockResolvedValue(undefined);
     const values = vi.fn(() => ({ onConflictDoNothing }));
     const insert = vi.fn(() => ({ values }));

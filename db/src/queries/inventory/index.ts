@@ -9,4 +9,3 @@ export {
   StockReservationStateError,
 } from './stock-reservations';
 export type { ReservationLine, ReservedStock, StockShortfall } from './stock-reservations';
-export { cleanupDeletedVariantStock, VariantHasStockReservationsError } from './variant-cleanup';

@@ -1,7 +1,6 @@
 import 'server-only';
 /** Dashboard composition wires infrastructure adapters into context services. */
 import type {
-  DbTransaction,
   IAdminBrandService,
   IAdminCategoryService,
   IAdminCollectionService,
@@ -28,11 +27,8 @@ import { createAuditLogService } from '@findeg/backend/features/audit';
 
 // Dashboard composition
 import { AdminDashboardService } from './dashboard-service';
-import {
-  createAdminSchoolSupplyListService,
-  cleanupDeletedVariantSupplyLists,
-} from '@findeg/school-lists';
-import { createAdminInventoryService, cleanupDeletedVariantStock } from '@findeg/inventory';
+import { createAdminSchoolSupplyListService } from '@findeg/school-lists';
+import { createAdminInventoryService } from '@findeg/inventory';
 
 /**
  * Create administration services with all dependencies wired
@@ -58,14 +54,8 @@ export function createAdministrationServices(): AdministrationServices {
   // Create audit log service (used by many admin services)
   const auditLogService = createAuditLogService();
 
-  // Compose cross-context variant deletion guards & cleanup without Catalog importing other contexts.
-  const beforeVariantsDelete = async (variantIds: number[], tx: DbTransaction) => {
-    await cleanupDeletedVariantStock(variantIds, tx);
-    await cleanupDeletedVariantSupplyLists(variantIds, tx);
-  };
-
   // Create admin product service (uses query primitives - no repositories needed)
-  const adminProductService = new AdminProductService(auditLogService, beforeVariantsDelete);
+  const adminProductService = new AdminProductService(auditLogService);
   const adminSchoolSupplyListService = createAdminSchoolSupplyListService();
 
   // Create admin services (inject repository dependencies)

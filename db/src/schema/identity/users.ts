@@ -2,10 +2,10 @@ import { serial, text, timestamp, boolean, varchar, integer } from 'drizzle-orm/
 import { portalRoleEnum } from '../enums';
 import { relations } from 'drizzle-orm';
 import { identitySchema } from '../schemas';
-import { orders } from '../orders/orders';
-import { reviews } from '../catalog/reviews';
+import { orders } from '../sales/orders';
+import { reviews } from '../sales/reviews';
 import { addresses } from './addresses';
-import { auditLog } from '../platform/audit-log';
+import { auditLog } from '../system/audit-log';
 
 /**
  * Users Table

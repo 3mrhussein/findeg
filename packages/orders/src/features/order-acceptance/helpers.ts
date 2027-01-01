@@ -83,10 +83,9 @@ function rejected(
   return { success: false, status, error: { code, message, ...extra } };
 }
 
-/** Loads the default connection, Order queries and Inventory stock helpers only when a database operation runs. */
+/** Loads the default connection and the Sales queries only when a database operation runs. */
 const loadDatabase = () => import('@findeg/db/connection').then(({ db }) => db);
 const loadQueries = () => import('@findeg/db/queries');
-const loadInventory = () => import('@findeg/inventory');
 
 export class CheckoutService implements ICheckoutService {
   private readonly clock: () => Date;
@@ -379,8 +378,7 @@ export class CheckoutService implements ICheckoutService {
     const { quote: freshQuote, variantMap } = calculation;
 
     // Domain confirms canonical terms and allocates against balances held FOR UPDATE.
-    const inventory = await loadInventory();
-    const balances = await inventory.lockOrderStock(
+    const balances = await queries.lockOrderStock(
       freshQuote.lines.map((line) => line.variantId),
       tx,
     );
@@ -481,7 +479,7 @@ export class CheckoutService implements ICheckoutService {
     if (!stored) throw new Error('Failed to create order');
     const { order } = stored;
 
-    await inventory.persistOrderStock(order.id, acceptance.stock, tx);
+    await queries.persistOrderStock(order.id, acceptance.stock, tx);
 
     // 6. Confirmation email goes to the outbox in this transaction; delivery happens afterwards
     await this.enqueue(tx, orderAcceptedId(order.orderReference), ORDER_ACCEPTED_KIND, {

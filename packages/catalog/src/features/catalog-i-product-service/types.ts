@@ -38,4 +38,5 @@ export interface IProductService {
 
   create(input: ProductInput): Promise<Product>;
   update(id: number, input: ProductInput): Promise<Product>;
+  delete(id: number): Promise<void>;
 }
