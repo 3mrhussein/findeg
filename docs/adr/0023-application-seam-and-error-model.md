@@ -1,0 +1,35 @@
+---
+status: accepted
+---
+
+# Application seam and error model
+
+Each app calls the bounded contexts in-process, from its own server modules. HTTP Route Handlers exist only for callers outside the app. Expected business rejections are returned as typed results. Throws are reserved for broken invariants and infrastructure failures.
+
+This is the target. Legacy files stay on allowlists until their phase rebuilds them (see Consequences).
+
+Sources: [#645](https://github.com/3mrhussein/findeg/issues/645), [#651](https://github.com/3mrhussein/findeg/issues/651), [#652](https://github.com/3mrhussein/findeg/issues/652), [#653](https://github.com/3mrhussein/findeg/issues/653).
+
+## Decisions
+
+- **In-process seam per app.** Each app has a `src/data/<context>/` layer. Each context slice has two server modules. `queries.ts` starts with `import 'server-only'`, checks scope, reads through the context and returns UI-safe data. `actions.ts` starts with `'use server'`, exports only wrapped actions and invalidates caches. UI modules (`src/app`, `src/components`) import only these modules, never a context package or the database. dependency-cruiser enforces this.
+- **HTTP only for outside callers.** Route Handlers serve callers outside the app: public JSON feeds, the worker calling the storefront to refresh cached pages, and payment webhooks once they exist. No Route Handler is a cron trigger, because the worker runs the timers.
+- **Context functions are plain.** A context exports plain functions and types through its public entry point. Each command or query takes an explicit actor and input, runs inside the caller's transaction when it writes, and returns a Result. Context packages never import Next.js or `server-only`, never read cookies or headers, and receive time and randomness as arguments ([ADR-0018](0018-domain-package-is-the-pure-rich-business-domain.md)). Ports exist only for external systems, such as email, file storage and payment providers.
+- **Every exported action is wrapped.** Every exported server action is created with `defineAction`. It declares a realm: staff with a named permission, customer, partner, guest order, or an explicit public opt-in. It validates raw input with a Zod schema, resolves the session from Identity, checks realm and permission, and passes a typed actor to the handler. Refusals return `AUTH_UNAUTHENTICATED` or `AUTH_FORBIDDEN`. Invalid input returns `VALIDATION_INVALID_INPUT`. Ownership checks on individual records happen inside the owning context, using the actor. Next.js `redirect` and `notFound` signals pass through. A CI test lists every `'use server'` export in both apps and fails on any that is not wrapped.
+- **Result for business rejections.** A Result is `{ ok: true; data: T } | { ok: false; error: { code: E; details?: Record<string, unknown> } }`. Validation failures, missing records, invalid state transitions, insufficient stock and refusals return `ok: false` with a stable code. Broken invariants and infrastructure failures throw. Next.js error boundaries catch them in pages, and Route Handlers answer with a generic 500. A lint rule forbids throwing business error classes and raw `new Error` in context command and query modules. Invariants use one helper, `assertInvariant`.
+- **The UI owns the text.** The UI turns a code and its details into Arabic and English messages. Contexts never return localized copy.
+- **Error codes per context.** Each context owns a table of its codes, named `<CONTEXT>_<REASON>` in SCREAMING_SNAKE_CASE. Platform owns three shared codes: `VALIDATION_INVALID_INPUT`, `AUTH_UNAUTHENTICATED` and `AUTH_FORBIDDEN`. Each table has the columns `Code | HTTP status (Route Handlers only) | Details shape | When returned`. No table has codes for server failures, because those throw.
+
+## Considered options
+
+- **REST Route Handlers for every app call.** Rejected: HTTP is only for outside callers. The apps' own calls do not need an HTTP contract.
+- **Typed RPC.** Rejected for now: there is no third client. A mobile app or partner integration would change this.
+- **Class services with ports for every dependency.** Rejected: plain functions with explicit arguments are less ceremony. Ports are kept for external systems only.
+- **Throwing for every failure**, or **Result for every failure.** Rejected in favour of the hybrid, which keeps business code free of HTTP status.
+- **Per-handler authorization checks**, or **a policy engine.** Rejected in favour of one wrapper, so every entry point follows the same rule.
+- **A central error catalog.** Replaced by the per-context code tables.
+
+## Consequences
+
+- Until the rebuild phases finish, legacy files sit on shrink-only allowlists for the no-throw rule and the action enumeration test. The rules do not yet hold for those files.
+- A third client, such as a mobile app, would need HTTP contracts for its calls. That is the point to revisit this decision.
