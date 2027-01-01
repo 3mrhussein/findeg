@@ -1,5 +1,7 @@
+import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
+import { generateOrderReference } from '@findeg/domain';
 import {
   inventoryBalances,
   orders,
@@ -17,25 +19,21 @@ import {
 
 let testDb: TestDatabase;
 const createdProductIds: number[] = [];
-const createdOrderIds: number[] = [];
-const createdWarehouseIds: number[] = [];
+const deletableWarehouseIds: number[] = [];
 
 beforeAll(() => {
   testDb = connectToTestDatabase();
 });
 
 afterAll(async () => {
-  if (createdOrderIds.length) {
-    await testDb.db
-      .delete(stockReservations)
-      .where(inArray(stockReservations.orderId, createdOrderIds));
-    await testDb.db.delete(orders).where(inArray(orders.id, createdOrderIds));
-  }
+  // orders and stock_reservations are protected by immutability triggers
+  // (freeze_order_snapshots and stock_reservation_immutable), and warehouses
+  // referenced by stock_reservations are restricted by FK.
   if (createdProductIds.length) {
     await testDb.db.delete(products).where(inArray(products.id, createdProductIds));
   }
-  if (createdWarehouseIds.length) {
-    await testDb.db.delete(warehouses).where(inArray(warehouses.id, createdWarehouseIds));
+  if (deletableWarehouseIds.length) {
+    await testDb.db.delete(warehouses).where(inArray(warehouses.id, deletableWarehouseIds));
   }
   await testDb.close();
 });
@@ -47,7 +45,7 @@ describe('cleanupDeletedVariantStock (without relying on FK actions)', () => {
       .insert(warehouses)
       .values({ code: `vc-del-${stamp}`, name: 'VC Del WH', isActive: true })
       .returning();
-    createdWarehouseIds.push(wh.id);
+    deletableWarehouseIds.push(wh.id);
 
     const [product] = await testDb.db
       .insert(products)
@@ -108,7 +106,6 @@ describe('cleanupDeletedVariantStock (without relying on FK actions)', () => {
       .insert(warehouses)
       .values({ code: `vc-res-${stamp}`, name: 'VC Res WH', isActive: true })
       .returning();
-    createdWarehouseIds.push(wh.id);
 
     const [product] = await testDb.db
       .insert(products)
@@ -132,12 +129,11 @@ describe('cleanupDeletedVariantStock (without relying on FK actions)', () => {
     const [order] = await testDb.db
       .insert(orders)
       .values({
-        orderReference: `VC-${stamp}`,
+        orderReference: generateOrderReference((length) => randomBytes(length)),
         subtotal: '10.00',
         totalAmount: '10.00',
       })
       .returning();
-    createdOrderIds.push(order.id);
 
     await testDb.db.insert(inventoryBalances).values([
       { variantId: clean.id, warehouseId: wh.id, onHand: 5, reserved: 0 },
