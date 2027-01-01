@@ -1,4 +1,5 @@
-import type { BeforeDeleteVariants } from '@findeg/db/queries';
+import type { BeforeDeleteVariants } from '../../helpers/database';
+import type { StockTotalsByVariantIdsPort } from '../catalog-queries';
 import type { ID } from '@findeg/db/types';
 import type { IAdminProductService } from '../administration-i-admin-product-service/types';
 import type { IAuditLogService } from '../administration-i-audit-log-service/types';
@@ -30,7 +31,7 @@ import { AdminProductVariantService } from '../administration-admin-product-vari
  * - SKU uniqueness validation
  * - Audit logging for all mutations
  *
- * Uses query primitives from @findeg/db/queries for all data access.
+ * Uses Catalog-owned query modules for all data access.
  */
 export class AdminProductService implements IAdminProductService {
   private readService: AdminProductReadService;
@@ -44,12 +45,14 @@ export class AdminProductService implements IAdminProductService {
    *
    * @param auditLogService - Optional service for tracking mutations.
    * @param beforeDeleteVariants - In-transaction cleanup hook invoked before deleting variants/products.
+   * @param getStockTotalsByVariantIds - Optional batch stock lookup port supplied by L3+/app composition.
    */
   constructor(
     private auditLogService: IAuditLogService | undefined,
     beforeDeleteVariants: BeforeDeleteVariants,
+    getStockTotalsByVariantIds?: StockTotalsByVariantIdsPort,
   ) {
-    this.readService = new AdminProductReadService();
+    this.readService = new AdminProductReadService(getStockTotalsByVariantIds);
     this.mutationService = new AdminProductMutationService({
       auditLogService: this.auditLogService,
       beforeDeleteVariants,

@@ -9,7 +9,7 @@ import {
   insertGeneratedProductVariants,
   updateProductVariantKey,
   upsertProductVariantImages,
-} from '@findeg/db/queries';
+} from '../catalog-queries';
 import {
   buildGeneratedProductVariants,
   buildVariantKeyUpdates,

@@ -12,7 +12,7 @@ const { reviewQueries, hasPurchasedProduct } = vi.hoisted(() => ({
   },
   hasPurchasedProduct: vi.fn(),
 }));
-vi.mock('@findeg/db/queries', () => ({ reviewQueries, hasPurchasedProduct }));
+vi.mock('../../catalog-queries', () => ({ reviewQueries }));
 
 const summary = { average: 4, count: 2, histogram: { 5: 2 } };
 
@@ -20,7 +20,7 @@ describe('ReviewService', () => {
   let service: ReviewService;
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new ReviewService();
+    service = new ReviewService({ hasPurchasedProduct });
     reviewQueries.getSummaryByProductId.mockResolvedValue(summary);
   });
 

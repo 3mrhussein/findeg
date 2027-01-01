@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { categoryQueries } from '@findeg/db/queries';
+import { categoryQueries } from '../catalog-queries';
 import { ID, Slug } from '@findeg/db/types';
 import type { ICategoryService } from '../catalog-i-category-service/types';
 import type { Category } from '../catalog-category/index';

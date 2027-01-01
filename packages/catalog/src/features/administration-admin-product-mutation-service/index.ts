@@ -4,6 +4,7 @@ import type {
   CreateProductWithVariantsInput,
   UpdateProductWithVariantsInput,
 } from '../catalog-variant-input/index';
+import type { BeforeDeleteVariants } from '../../helpers/database';
 import {
   bulkActivateProducts,
   bulkDeactivateProducts,
@@ -11,8 +12,7 @@ import {
   createProductWithVariantsInDb,
   duplicateProductWithVariants,
   updateProductWithVariantsInDb,
-  type BeforeDeleteVariants,
-} from '@findeg/db/queries';
+} from '../catalog-queries';
 import {
   assertCatalogueWriteRules,
   rethrowCatalogueWriteError,
@@ -46,7 +46,7 @@ interface AdminProductMutationDependencies {
  * Admin Product Mutation Service
  *
  * Handles all product write operations (create, update, delete, bulk operations).
- * Uses query primitives from @findeg/db/queries for all data mutations.
+ * Uses Catalog-owned query modules for all data mutations.
  * Tracks all mutations through audit logging.
  */
 export class AdminProductMutationService {

@@ -12,8 +12,7 @@ import {
   connectToTestDatabase,
   type TestDatabase,
 } from '../../../../../../configs/vitest/postgres';
-import { adjustStock } from '@findeg/db/queries';
-import { createAdminInventoryService } from '@findeg/inventory';
+import { adjustStock, createAdminInventoryService } from '@findeg/inventory';
 import type { IAuditLogService } from '@findeg/catalog';
 
 describe('Admin inventory adjustment integration on real PostgreSQL', () => {

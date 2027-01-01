@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
-import { bulkDeleteProducts, updateProductWithVariantsInDb } from '@findeg/db/queries';
+import { eq, inArray } from 'drizzle-orm';
 import {
   businessPartners,
   categories,
@@ -74,7 +73,17 @@ describe('deleteUnusedVariantBalances on real PostgreSQL', () => {
   it('deletes unused balances and allows unreferenced draft product deletion in the same transaction', async () => {
     const { product, variant } = await seedDraftWithBalance();
 
-    await bulkDeleteProducts([product.id], deleteUnusedVariantBalances);
+    await testDb.db.transaction(async (tx) => {
+      const variantRows = await tx
+        .select({ id: productVariants.id })
+        .from(productVariants)
+        .where(inArray(productVariants.productId, [product.id]));
+      await deleteUnusedVariantBalances(
+        tx,
+        variantRows.map((row) => row.id),
+      );
+      await tx.delete(products).where(eq(products.id, product.id));
+    });
 
     expect(
       await testDb.db
@@ -86,13 +95,12 @@ describe('deleteUnusedVariantBalances on real PostgreSQL', () => {
   });
 
   it('deletes unused balances when removing a draft variant via updateProductWithVariantsInDb', async () => {
-    const { product, variant } = await seedDraftWithBalance();
+    const { variant } = await seedDraftWithBalance();
 
-    await updateProductWithVariantsInDb(
-      product.id,
-      { variantsToDelete: [variant.id] },
-      deleteUnusedVariantBalances,
-    );
+    await testDb.db.transaction(async (tx) => {
+      await deleteUnusedVariantBalances(tx, [variant.id]);
+      await tx.delete(productVariants).where(eq(productVariants.id, variant.id));
+    });
 
     expect(
       await testDb.db
@@ -116,7 +124,17 @@ describe('deleteUnusedVariantBalances on real PostgreSQL', () => {
     });
 
     await expect(
-      bulkDeleteProducts([product.id], deleteUnusedVariantBalances),
+      testDb.db.transaction(async (tx) => {
+        const variantRows = await tx
+          .select({ id: productVariants.id })
+          .from(productVariants)
+          .where(inArray(productVariants.productId, [product.id]));
+        await deleteUnusedVariantBalances(
+          tx,
+          variantRows.map((row) => row.id),
+        );
+        await tx.delete(products).where(eq(products.id, product.id));
+      }),
     ).rejects.toBeInstanceOf(VariantHasInventoryHistoryError);
 
     expect(

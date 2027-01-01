@@ -6,7 +6,7 @@ import { type Product } from '../catalog-product/index';
 import { type Variant } from '../catalog-variant/index';
 import { type Locale } from '@findeg/domain';
 import type { ProductInput } from '../catalog-product-input/index';
-import { productQueries } from '@findeg/db/queries';
+import { productQueries } from '../catalog-queries';
 import { defaultVariant as domainDefaultVariant } from '@findeg/domain';
 import {
   asTranslationMap,

@@ -14,6 +14,14 @@ import {
   markProcessed as markOutboxProcessed,
 } from './features/outbox';
 import {
+  getLanguageBreakdown as getSearchLanguageBreakdown,
+  getLowCTRSearches,
+  getMetrics as getSearchMetrics,
+  getTopSearches,
+  getZeroResultSearches,
+  record as recordSearchLog,
+} from './features/search-logs';
+import {
   cancel as cancelTimer,
   claimDue as claimDueTimers,
   markCompleted as markTimerCompleted,
@@ -49,6 +57,15 @@ export const flags = {
   list: listFlags,
 };
 
+export const searchLogs = {
+  record: recordSearchLog,
+  getMetrics: getSearchMetrics,
+  getTopSearches,
+  getZeroResultSearches,
+  getLowCTRSearches,
+  getLanguageBreakdown: getSearchLanguageBreakdown,
+};
+
 export type {
   AuditLog,
   FeatureFlagRow,
@@ -62,6 +79,14 @@ export type {
 } from './types';
 export type { AuditRecordInput } from './features/audit';
 export type { FeatureFlagSetInput } from './features/flags';
+export type {
+  LanguageBreakdown,
+  LowCTRSearch,
+  SearchAnalyticsMetrics,
+  SearchLogRecordInput,
+  TopSearchQuery,
+  ZeroResultSearch,
+} from './features/search-logs';
 export type {
   OutboxClaimOptions,
   OutboxEnqueueInput,

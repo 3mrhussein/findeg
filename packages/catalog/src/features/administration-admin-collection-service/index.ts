@@ -13,7 +13,7 @@ import {
   setCollectionTags,
   updateCollectionSortOrders,
   checkCollectionSlugAvailable,
-} from '@findeg/db/queries';
+} from '../catalog-queries';
 
 /**
  * Admin Collection Service

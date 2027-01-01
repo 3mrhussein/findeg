@@ -11,7 +11,7 @@ const queries = vi.hoisted(() => ({
   updateCollectionSortOrders: vi.fn(),
   checkCollectionSlugAvailable: vi.fn(),
 }));
-vi.mock('@findeg/db/queries', () => queries);
+vi.mock('../../catalog-queries', () => queries);
 
 describe('AdminCollectionService', () => {
   let audit: { logAction: ReturnType<typeof vi.fn> };

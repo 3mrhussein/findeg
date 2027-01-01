@@ -4,7 +4,7 @@ import {
   getProductCountRaw,
   getCategoryCountRaw,
   getBrandCountRaw,
-} from '@findeg/db/queries';
+} from '../catalog-queries';
 import { QueryError } from './helpers';
 import type {
   CatalogHealthStats,

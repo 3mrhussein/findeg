@@ -13,7 +13,7 @@ const queries = vi.hoisted(() => ({
   getBrandById: vi.fn(),
   getProductById: vi.fn(),
 }));
-vi.mock('@findeg/db/queries', () => queries);
+vi.mock('../../catalog-queries', () => queries);
 
 describe('catalogue existence checks', () => {
   beforeEach(() => vi.clearAllMocks());

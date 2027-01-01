@@ -1,7 +1,7 @@
 import { like } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { brands, categories, products, productVariants } from '@findeg/db/schema';
-import type { ProductListingSort } from '@findeg/db/queries';
+import { brands, categories, products, productVariants } from '@findeg/db/schema/catalog';
+import type { ProductListingSort } from '../../catalog-queries';
 import {
   connectToTestDatabase,
   type TestDatabase,

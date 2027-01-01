@@ -1,4 +1,4 @@
-import type { ProductListingSort } from '@findeg/db/queries';
+import type { ProductListingSort } from '../catalog-queries';
 import { type ID } from '@findeg/db/types';
 import type { TagGroup } from '../catalog-tag/index';
 import type { AttributeFilter } from '../catalog-i-attribute-repository/types';

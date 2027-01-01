@@ -12,7 +12,7 @@ const queries = vi.hoisted(() => ({
   getBrandById: vi.fn(),
   getProductById: vi.fn(),
 }));
-vi.mock('@findeg/db/queries', () => queries);
+vi.mock('../../catalog-queries', () => queries);
 
 const variant = (overrides: Record<string, unknown> = {}) => ({
   sku: 'SKU-1',

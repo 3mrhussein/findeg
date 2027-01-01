@@ -4,7 +4,7 @@ import { AdminProductReadService } from '../../administration-admin-product-read
 import { AdminProductMutationService } from '../../administration-admin-product-mutation-service/index';
 import { AdminProductVariantService } from '../../administration-admin-product-variant-service/index';
 
-vi.mock('@findeg/db/queries', () => ({}));
+vi.mock('../../catalog-queries', () => ({}));
 
 describe('AdminProductService facade', () => {
   let service: AdminProductService;

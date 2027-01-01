@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getAdminProductForEditRaw, getAdminProductsListRaw } from '@findeg/db/queries';
+import { getAdminProductForEditRaw, getAdminProductsListRaw } from '../../catalog-queries';
 import { AdminProductService } from '../index';
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../catalog-queries', () => ({
   getAdminProductsListRaw: vi.fn(),
   getAdminProductForEditRaw: vi.fn(),
 }));
@@ -72,7 +72,11 @@ describe('AdminProductService reads', () => {
 
     const result = await service.getProductsList({ page: 1, pageSize: 20 });
 
-    expect(getAdminProductsListRaw).toHaveBeenCalledWith({ page: 1, pageSize: 20 });
+    expect(getAdminProductsListRaw).toHaveBeenCalledWith(
+      { page: 1, pageSize: 20 },
+      undefined,
+      undefined,
+    );
     expect(result).toEqual({
       products: [
         {
@@ -206,7 +210,7 @@ describe('AdminProductService reads', () => {
   });
 
   it('returns null when edit-form data is missing', async () => {
-    vi.mocked(getAdminProductForEditRaw).mockResolvedValue(undefined);
+    vi.mocked(getAdminProductForEditRaw).mockResolvedValue(null);
 
     await expect(service.getProductForEdit(999)).resolves.toBeNull();
   });

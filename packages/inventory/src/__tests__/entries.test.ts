@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@findeg/db/queries', () => ({ inventoryQueries: { getAllBalances: vi.fn() } }));
 vi.mock('@findeg/catalog', () => ({
   createProductService: () => ({}),
+  getVariantsByIds: vi.fn(),
 }));
 
 import {

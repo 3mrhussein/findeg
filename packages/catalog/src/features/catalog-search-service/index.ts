@@ -1,9 +1,9 @@
+import { searchLogs } from '@findeg/platform';
 import {
   executeCatalogScoredSearchRaw,
   getCatalogSuggestionsRaw,
-  logCatalogSearchRaw,
   getFilteredProducts,
-} from '@findeg/db/queries';
+} from '../catalog-queries';
 import {
   type ISearchService,
   type SearchParams,
@@ -16,8 +16,15 @@ import { ProductService } from '../catalog-product-service/index';
 import { type Locale } from '../../helpers/index';
 import { type ID } from '@findeg/db/types';
 
+export interface SearchServicePorts {
+  /** Supplies in-stock variant IDs from `@findeg/inventory` when `inStockOnly` is requested. */
+  getInStockVariantIds?: () => Promise<number[]>;
+}
+
 export class SearchService implements ISearchService {
   private readonly productService = new ProductService();
+
+  constructor(private readonly ports: SearchServicePorts = {}) {}
 
   public parseQuery(query: string): ParsedQuery {
     const arabicRegex = /[\u0600-\u06FF]+/g;
@@ -74,11 +81,11 @@ export class SearchService implements ISearchService {
     }
 
     try {
-      await logCatalogSearchRaw({
+      await searchLogs.record({
         query: normalizedQuery,
         locale,
         resultsCount,
-        userId: userId ? userId : undefined,
+        userId: userId ?? undefined,
         sessionId,
       });
     } catch (error) {
@@ -91,6 +98,7 @@ export class SearchService implements ISearchService {
     locale: Locale,
     params: SearchParams,
     isArabic: boolean,
+    inStockVariantIds?: number[],
   ): Promise<{ productId: number; score: number }[]> {
     if (!term) return [];
 
@@ -100,7 +108,14 @@ export class SearchService implements ISearchService {
       term,
       normalizedTerm,
       locale,
-      params,
+      params: {
+        categoryId: params.categoryId,
+        brandId: params.brandId,
+        minPrice: params.minPrice,
+        maxPrice: params.maxPrice,
+        inStockOnly: params.inStockOnly,
+        inStockVariantIds,
+      },
     });
   }
 
@@ -121,14 +136,37 @@ export class SearchService implements ISearchService {
       };
     }
 
+    let inStockVariantIds: number[] | undefined;
+    if (params.inStockOnly) {
+      inStockVariantIds = this.ports.getInStockVariantIds
+        ? await this.ports.getInStockVariantIds()
+        : [];
+      if (inStockVariantIds.length === 0) {
+        void this.logSearch(query, locale, 0, undefined, undefined);
+        return { items: [], total: 0 };
+      }
+    }
+
     const parsed = this.parseQuery(query);
     let allScoredResults: { productId: number; score: number }[];
 
     if (parsed.arabicTerms.length > 0 && parsed.englishTerms.length > 0) {
       // Mixed query: Search both and combine results
       const [arResults, enResults] = await Promise.all([
-        this.executeScoredSearch(parsed.arabicTerms.join(' '), locale, params, true),
-        this.executeScoredSearch(parsed.englishTerms.join(' '), locale, params, false),
+        this.executeScoredSearch(
+          parsed.arabicTerms.join(' '),
+          locale,
+          params,
+          true,
+          inStockVariantIds,
+        ),
+        this.executeScoredSearch(
+          parsed.englishTerms.join(' '),
+          locale,
+          params,
+          false,
+          inStockVariantIds,
+        ),
       ]);
 
       // Merge and sum scores for products found in both
@@ -149,6 +187,7 @@ export class SearchService implements ISearchService {
         locale,
         params,
         true,
+        inStockVariantIds,
       );
     } else {
       allScoredResults = await this.executeScoredSearch(
@@ -156,6 +195,7 @@ export class SearchService implements ISearchService {
         locale,
         params,
         false,
+        inStockVariantIds,
       );
     }
 

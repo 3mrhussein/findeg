@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getBrandById, updateBrand } from '@findeg/db/queries';
+import { getBrandById, updateBrand } from '../../catalog-queries';
 import { AdminBrandService } from '../index';
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../catalog-queries', () => ({
   getAllBrands: vi.fn(),
   getBrandById: vi.fn(),
   getBrandBySlug: vi.fn(),
@@ -54,7 +54,7 @@ describe('AdminBrandService', () => {
   });
 
   it('refuses deletion when brand is in use by products', async () => {
-    const { countProductsByBrandId, deleteBrand } = await import('@findeg/db/queries');
+    const { countProductsByBrandId, deleteBrand } = await import('../../catalog-queries');
     vi.mocked(countProductsByBrandId).mockResolvedValue(3);
 
     await expect(service.delete(14)).rejects.toThrow(
@@ -64,7 +64,7 @@ describe('AdminBrandService', () => {
   });
 
   it('allows deletion when brand has zero products', async () => {
-    const { countProductsByBrandId, deleteBrand } = await import('@findeg/db/queries');
+    const { countProductsByBrandId, deleteBrand } = await import('../../catalog-queries');
     vi.mocked(countProductsByBrandId).mockResolvedValue(0);
 
     await service.delete(14);
@@ -72,7 +72,7 @@ describe('AdminBrandService', () => {
   });
 
   it('checks slug availability correctly', async () => {
-    const { getBrandBySlug } = await import('@findeg/db/queries');
+    const { getBrandBySlug } = await import('../../catalog-queries');
     vi.mocked(getBrandBySlug).mockResolvedValue(storedBrand);
 
     expect(await service.checkSlugAvailable('faber', 14)).toBe(true);

@@ -10,7 +10,7 @@ const queries = vi.hoisted(() => ({
   deleteBrand: vi.fn(),
   countProductsByBrandId: vi.fn(),
 }));
-vi.mock('@findeg/db/queries', () => queries);
+vi.mock('../../catalog-queries', () => queries);
 
 const row = (overrides: Record<string, unknown> = {}) => ({
   id: 1,

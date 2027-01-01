@@ -1,8 +1,16 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
 import { products, productVariants, inventoryBalances, warehouses } from '@findeg/db/schema';
-import { getAvailableQuantities } from '@findeg/db/queries/school-supply-lists';
-import { getLowStockCountRaw, inventoryQueries } from '@findeg/db/queries';
+import {
+  getAllBalances,
+  getAvailableQuantitiesByVariantIds,
+  getInStockVariantIds,
+  getLowStock,
+  getLowStockCountRaw,
+  getStockFactsByVariantIds,
+  getStockTotalsByVariantIds,
+  reserveStock,
+} from '@findeg/inventory';
 import { availableStock, stockLevel, type StockBalance, type Warehouse } from '@findeg/domain';
 import {
   connectToTestDatabase,
@@ -87,17 +95,30 @@ it('availability and low-stock queries match the domain across active warehouses
     availableStock(row.id as StockBalance['variantId'], domainBalances, domainWarehouses),
   );
   expect(expected).toEqual([0, 0, 1, 5, 6, 6, 0]);
-  const quantities = await getAvailableQuantities(
-    testDb.db,
+  const quantities = await getAvailableQuantitiesByVariantIds(
     variants.map((row) => row.id),
+    testDb.db,
   );
   expect(variants.map((row) => quantities.get(row.id) ?? 0)).toEqual(expected);
-  const warehouseBalances = await inventoryQueries.getAllBalances(variants[3].id);
+  const totals = await getStockTotalsByVariantIds(
+    variants.map((row) => row.id),
+    testDb.db,
+  );
+  expect(variants.map((row) => totals.get(row.id) ?? 0)).toEqual(expected);
+  const inStockIds = await getInStockVariantIds(testDb.db);
+  for (let i = 0; i < variants.length; i++) {
+    expect(inStockIds.includes(variants[i].id)).toBe(expected[i] > 0);
+  }
+  const facts = await getStockFactsByVariantIds(
+    variants.map((row) => row.id),
+    testDb.db,
+  );
+  expect(facts.balances.length).toBe(balances.length);
+  expect(facts.warehouses.length).toBe(3);
+  const warehouseBalances = await getAllBalances(variants[3].id);
   expect(warehouseBalances.map((row) => row.available).sort((a, b) => a - b)).toEqual([0, 2, 3]);
-  expect(
-    await inventoryQueries.reserveStock(variants[6].id, inactive.id, 1, 'inactive-reservation'),
-  ).toBe(false);
-  const lowStock = await inventoryQueries.getLowStock();
+  expect(await reserveStock(variants[6].id, inactive.id, 1, 'inactive-reservation')).toBe(false);
+  const lowStock = await getLowStock();
   expect(
     [
       ...new Set(
