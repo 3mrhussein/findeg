@@ -122,7 +122,7 @@ describe('Partner Invitation acceptance', () => {
     await testDb.db.execute(sql`
       CREATE OR REPLACE FUNCTION ${sql.raw(triggerFn)}() RETURNS trigger AS $$
       BEGIN
-        IF NEW.business_partner_id = ${item.partner.id} AND NEW.action = 'membership.accepted' THEN
+        IF NEW.business_partner_id = ${sql.raw(String(item.partner.id))} AND NEW.action = 'membership.accepted' THEN
           RAISE EXCEPTION 'simulated failure after email verification';
         END IF;
         RETURN NEW;
