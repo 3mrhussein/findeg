@@ -13,12 +13,12 @@ import {
   lockBusinessPartnerById,
   setPartnerInvitationStatus,
   updatePartnerMembership,
+  type BusinessPartnerRow,
   type PartnerDatabase,
   type PartnerExecutor,
   type PartnerMembershipRow,
   type PartnerTransaction,
-} from '@findeg/db/queries/partners';
-import type { BusinessPartnerRow } from '@findeg/db/queries/partners';
+} from '../partner-queries';
 import { getPartnerUserById, getPartnerUsersByIds, verifyUserEmailIfUnset } from '@findeg/identity';
 import {
   acceptPartnerInvitation,

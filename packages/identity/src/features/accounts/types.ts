@@ -5,7 +5,7 @@ import type {
   PortalRole,
   RoleId,
   SavedPaymentMethod,
-} from '@findeg/db';
+} from '@findeg/db/types';
 import type {
   AdminUser,
   CreateAdminInput,

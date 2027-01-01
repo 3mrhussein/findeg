@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/db';
+import { PERMISSION_CODES } from '@findeg/db/types';
 import { canManagePartners, canViewPartners, fail, ok } from '../index';
 
 it('wraps successes and failures in the result shape', () => {

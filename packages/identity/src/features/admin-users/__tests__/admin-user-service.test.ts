@@ -7,12 +7,12 @@ import {
   listAdminUserIdsRaw,
   setAdminPermissionOverridesRaw,
   updateAdminUserRaw,
-} from '@findeg/db/queries';
+} from '../../admin-user-queries';
 import { AdminUserService } from '../helpers';
 
 vi.mock('bcryptjs', () => ({ default: { hash: vi.fn() } }));
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../admin-user-queries', () => ({
   listAdminUserIdsRaw: vi.fn(),
   getAdminUsersSnapshotRaw: vi.fn(),
   createAdminUserRaw: vi.fn(),

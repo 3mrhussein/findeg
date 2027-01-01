@@ -1,4 +1,4 @@
-import type { PartnerTransaction } from '@findeg/db/queries/partners';
+import type { PartnerTransaction } from '../../features/partner-queries';
 import type { PartnerInvitationStatus, PartnerRole } from '@findeg/domain';
 import type { PartnerActor, PartnerResult, StaffActor } from '../partner/types';
 

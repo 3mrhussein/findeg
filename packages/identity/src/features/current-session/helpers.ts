@@ -1,4 +1,4 @@
-import { userQueries } from '@findeg/db/queries';
+import { userQueries } from '../user-queries';
 import type { SessionPayload } from '@findeg/db/types';
 import { PERMISSION_CODES, createUserVO } from '../contracts';
 import type {

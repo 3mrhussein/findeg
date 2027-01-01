@@ -7,7 +7,7 @@ const queries = vi.hoisted(() => ({
   getAll: vi.fn(),
   getUnreadCount: vi.fn(),
 }));
-vi.mock('@findeg/db/queries', () => ({ notificationQueries: queries }));
+vi.mock('@findeg/platform', () => ({ notifications: queries }));
 import { createNotificationInbox } from '../../../index';
 describe('Account notification inbox', () => {
   beforeEach(() => vi.resetAllMocks());

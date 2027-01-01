@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/db';
-import * as q from '@findeg/db/queries/partners';
+import { PERMISSION_CODES } from '@findeg/db/types';
+import * as q from '../../partner-queries';
 import * as identity from '@findeg/identity';
 import { InvitationService } from '../index';
 
@@ -9,7 +9,7 @@ vi.mock('@findeg/identity', () => ({
   findPartnerUserIdsByEmail: vi.fn(),
   getPartnerUserById: vi.fn(),
 }));
-vi.mock('@findeg/db/queries/partners', () => ({
+vi.mock('../../partner-queries', () => ({
   getBusinessPartnerById: vi.fn(),
   getCurrentPartnerMembershipForUserIds: vi.fn(),
   getPartnerInvitationById: vi.fn(),

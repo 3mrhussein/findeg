@@ -1,8 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { EmailSchema as emailSchema } from '@findeg/db';
-import { userQueries } from '@findeg/db/queries';
-import type { SessionPayload } from '@findeg/db/types';
+import { EmailSchema as emailSchema, type SessionPayload } from '@findeg/db/types';
+import { userQueries } from '../user-queries';
 import { AUTH_ERROR_CATALOG } from '../../constants';
 import { adminSession, type AuthResult } from '../contracts';
 import { buildCurrentSessionPayload } from '../current-session';

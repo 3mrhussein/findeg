@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { userQueries } from '@findeg/db/queries';
+import { userQueries } from '../../user-queries';
 import { CurrentSessionIdentityResolver } from '../helpers';
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../user-queries', () => ({
   userQueries: { getById: vi.fn(), getAuthorizationContext: vi.fn() },
 }));
 

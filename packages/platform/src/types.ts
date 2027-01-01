@@ -32,4 +32,10 @@ export interface PlatformActor {
   readonly organizationId?: string;
 }
 
-export type { AuditLog, FeatureFlagRow, OutboxRow, TimerRow } from '@findeg/db/schema/platform';
+export type {
+  AuditLog,
+  FeatureFlagRow,
+  Notification as NotificationRow,
+  OutboxRow,
+  TimerRow,
+} from '@findeg/db/schema/platform';

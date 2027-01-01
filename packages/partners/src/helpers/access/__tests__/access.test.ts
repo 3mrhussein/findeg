@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/db';
+import { PERMISSION_CODES } from '@findeg/db/types';
 import { canViewPartnerReports, READ_SNAPSHOT } from '../index';
 
 it('lets staff with partner.reports.view read Partner Reports', () => {

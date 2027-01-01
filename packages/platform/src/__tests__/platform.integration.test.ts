@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import * as platformSchema from '@findeg/db/schema/platform';
-import { audit, flags, outbox, timers, withTransaction } from '../index';
+import { audit, flags, notifications, outbox, timers, withTransaction } from '../index';
 import { runWorkerTick } from '../features/worker';
 
 const client = postgres(inject('integrationDatabaseUrl'), {
@@ -18,6 +18,7 @@ beforeEach(async () => {
   await db.delete(platformSchema.auditLog);
   await db.delete(platformSchema.timers);
   await db.delete(platformSchema.featureFlags);
+  await db.delete(platformSchema.notifications);
 });
 
 afterAll(async () => {
@@ -202,6 +203,41 @@ describe('@findeg/platform Postgres integration', () => {
     await flags.set({ key: 'alpha.flag', enabled: true, now }, db);
     const listed = await flags.list(db);
     expect(listed.map((row) => row.key)).toEqual(['alpha.flag', 'checkout.v2']);
+  });
+
+  it('supports notification create, unread queries, pagination, markRead, and markAllRead', async () => {
+    const t1 = new Date('2027-01-01T10:00:00.000Z');
+    const t2 = new Date('2027-01-01T11:00:00.000Z');
+    const t3 = new Date('2027-01-01T12:00:00.000Z');
+
+    await notifications.create(
+      { userId: 42, type: 'order', titleEn: 'First', titleAr: 'الأول', createdAt: t1 },
+      db,
+    );
+    await notifications.create(
+      { userId: 42, type: 'order', titleEn: 'Second', titleAr: 'الثاني', createdAt: t2 },
+      db,
+    );
+    await notifications.create(
+      { userId: 42, type: 'promo', titleEn: 'Third', titleAr: 'الثالث', createdAt: t3 },
+      db,
+    );
+
+    expect(await notifications.getUnreadCount(42, db)).toBe(3);
+    const unread = await notifications.getUnread(42, 2, db);
+    expect(unread.map((row) => row.titleEn)).toEqual(['Third', 'Second']);
+
+    await notifications.markRead(unread[0].id, 42, db);
+    expect(await notifications.getUnreadCount(42, db)).toBe(2);
+
+    const onlyUnread = await notifications.getAll(42, 1, 10, true, db);
+    expect(onlyUnread.map((row) => row.titleEn)).toEqual(['Second', 'First']);
+
+    const page2 = await notifications.getAll(42, 2, 2, false, db);
+    expect(page2.map((row) => row.titleEn)).toEqual(['First']);
+
+    await notifications.markAllRead(42, db);
+    expect(await notifications.getUnreadCount(42, db)).toBe(0);
   });
 
   it('drains due outbox rows and timers in one worker tick', async () => {

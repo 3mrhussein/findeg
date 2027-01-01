@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/db';
-import type { PartnerSalesDatabase } from '@findeg/db/queries/partner-sales';
-import { getBusinessPartnerById } from '@findeg/db/queries/partners';
+import { PERMISSION_CODES } from '@findeg/db/types';
+import type { PartnerDatabase } from '../../partner-queries';
+import { getBusinessPartnerById } from '../../partner-queries';
 import {
   listAttributedOrders,
   getAttributedOrderTotals,
@@ -13,7 +13,7 @@ import { createPartnerSalesServices } from '../index';
 vi.mock('@findeg/db/connection', () => ({
   db: { transaction: (run: (tx: unknown) => unknown) => run({}) },
 }));
-vi.mock('@findeg/db/queries/partners', () => ({
+vi.mock('../../partner-queries', () => ({
   getBusinessPartnerById: vi.fn(() => Promise.resolve().then(() => ({ id: 1 }))),
 }));
 vi.mock('@findeg/db/queries/partner-sales', () => ({
@@ -36,7 +36,7 @@ describe('createPartnerSalesServices', () => {
     const services = createPartnerSalesServices({
       db: {
         transaction: (run: (tx: unknown) => unknown) => run({}),
-      } as unknown as PartnerSalesDatabase,
+      } as unknown as PartnerDatabase,
       now: () => new Date('2026-10-14T10:00:00Z'),
     });
     const report = await services.partnerReports.getStaffReport(reader, 1, {});

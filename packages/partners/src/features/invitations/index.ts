@@ -18,7 +18,7 @@ import {
   type PartnerExecutor,
   type PartnerInvitationRow,
   type PartnerTransaction,
-} from '@findeg/db/queries/partners';
+} from '../partner-queries';
 import {
   isPartnerInvitationExpired,
   issuePartnerInvitation,

@@ -6,15 +6,17 @@ import {
   listAdminUserIdsRaw,
   setAdminPermissionOverridesRaw,
   updateAdminUserRaw,
-  userQueries,
-} from '@findeg/db/queries';
+} from '../../admin-user-queries';
+import { userQueries } from '../../user-queries';
 import { ResourceNotFoundError } from '@findeg/domain-errors';
 import { UserService, getUserFullName } from '../helpers';
 
 vi.mock('bcryptjs', () => ({ default: { hash: vi.fn() } }));
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../user-queries', () => ({
   userQueries: { getById: vi.fn(), update: vi.fn() },
+}));
+vi.mock('../../admin-user-queries', () => ({
   listAdminUserIdsRaw: vi.fn(),
   getAdminUsersSnapshotRaw: vi.fn(),
   createAdminUserRaw: vi.fn(),

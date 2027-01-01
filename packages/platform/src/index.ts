@@ -8,6 +8,14 @@
 import { record as recordAudit } from './features/audit';
 import { get as getFlag, list as listFlags, set as setFlag } from './features/flags';
 import {
+  create as createNotification,
+  getAll as getAllNotifications,
+  getUnread as getUnreadNotifications,
+  getUnreadCount as getUnreadNotificationCount,
+  markAllRead as markAllNotificationsRead,
+  markRead as markNotificationRead,
+} from './features/notifications';
+import {
   claimPending as claimPendingOutbox,
   enqueue as enqueueOutbox,
   markFailed as markOutboxFailed,
@@ -49,9 +57,19 @@ export const flags = {
   list: listFlags,
 };
 
+export const notifications = {
+  create: createNotification,
+  markRead: markNotificationRead,
+  markAllRead: markAllNotificationsRead,
+  getUnread: getUnreadNotifications,
+  getAll: getAllNotifications,
+  getUnreadCount: getUnreadNotificationCount,
+};
+
 export type {
   AuditLog,
   FeatureFlagRow,
+  NotificationRow,
   OutboxRow,
   PlatformActor,
   PlatformDatabase,
@@ -62,6 +80,7 @@ export type {
 } from './types';
 export type { AuditRecordInput } from './features/audit';
 export type { FeatureFlagSetInput } from './features/flags';
+export type { CreateNotificationInput } from './features/notifications';
 export type {
   OutboxClaimOptions,
   OutboxEnqueueInput,

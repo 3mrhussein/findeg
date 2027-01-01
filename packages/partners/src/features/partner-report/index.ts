@@ -1,4 +1,9 @@
-import { getActiveMembershipRoles, getBusinessPartnerById } from '@findeg/db/queries/partners';
+import {
+  getActiveMembershipRoles,
+  getBusinessPartnerById,
+  type PartnerDatabase,
+  type PartnerExecutor,
+} from '../partner-queries';
 import {
   BUSINESS_TIME_ZONE,
   PAYMENT_STATUSES,
@@ -12,13 +17,8 @@ import {
   rollUpPartnerReport,
   type PartnerRole,
 } from '@findeg/domain';
-import {
-  getFirstAttributedOrderMonth,
-  listAttributedSalesRows,
-  type AttributedSalesRow,
-  type PartnerSalesDatabase,
-  type PartnerSalesExecutor,
-} from '@findeg/db/queries/partner-sales';
+import { defaultPartnerSalesReadPort } from '../sales/helpers';
+import type { AttributedSalesRow, PartnerSalesReadPort } from '../sales/types';
 import {
   canViewPartnerReports,
   fail,
@@ -170,18 +170,23 @@ export function projectPartnerSales(sales: readonly SalesRowView[]) {
  * opened for a consistent snapshot. Returns `undefined` for a month outside the picker range.
  */
 async function readMonthlySales(
-  tx: PartnerSalesExecutor,
+  tx: PartnerExecutor,
+  salesReadPort: PartnerSalesReadPort,
   businessPartnerId: number,
   input: { month?: string; locale: ReportLocale; asOf: Date },
 ): Promise<MonthlySalesView | undefined> {
   const currentMonth = businessMonthOf(input.asOf);
-  const firstMonth = await getFirstAttributedOrderMonth(tx, businessPartnerId, BUSINESS_TIME_ZONE);
+  const firstMonth = await salesReadPort.getFirstAttributedOrderMonth(
+    tx,
+    businessPartnerId,
+    BUSINESS_TIME_ZONE,
+  );
   const months =
     firstMonth && firstMonth <= currentMonth ? monthsBetween(firstMonth, currentMonth) : [];
   const month = input.month ?? currentMonth;
   if (months.length > 0 ? !months.includes(month) : month !== currentMonth) return undefined;
 
-  const rows = await listAttributedSalesRows(tx, {
+  const rows = await salesReadPort.listAttributedSalesRows(tx, {
     businessPartnerId,
     ...monthRange(month),
     timeZone: BUSINESS_TIME_ZONE,
@@ -216,8 +221,9 @@ export interface IPartnerReportService {
 
 export class PartnerReportService implements IPartnerReportService {
   constructor(
-    private readonly getDb: () => Promise<PartnerSalesDatabase>,
+    private readonly getDb: () => Promise<PartnerDatabase>,
     private readonly now: () => Date = () => new Date(),
+    private readonly salesReadPort: PartnerSalesReadPort = defaultPartnerSalesReadPort,
   ) {}
 
   async getPartnerReport(
@@ -250,8 +256,11 @@ export class PartnerReportService implements IPartnerReportService {
     return shared ? ok(shared) : fail('invalid-input');
   }
 
-  private read(db: PartnerSalesDatabase, businessPartnerId: number, options: PartnerReportOptions) {
+  private read(db: PartnerDatabase, businessPartnerId: number, options: PartnerReportOptions) {
     const input = { month: options.month, locale: options.locale ?? 'en', asOf: this.now() };
-    return db.transaction((tx) => readMonthlySales(tx, businessPartnerId, input), READ_SNAPSHOT);
+    return db.transaction(
+      (tx) => readMonthlySales(tx, this.salesReadPort, businessPartnerId, input),
+      READ_SNAPSHOT,
+    );
   }
 }

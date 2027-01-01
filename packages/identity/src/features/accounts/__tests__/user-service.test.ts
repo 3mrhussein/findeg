@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { UserService } from '../helpers';
-import { userQueries } from '@findeg/db/queries';
+import { userQueries } from '../../user-queries';
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../user-queries', () => ({
   userQueries: {
     update: vi.fn(),
     getById: vi.fn(),
   },
+}));
+vi.mock('../../admin-user-queries', () => ({
   listAdminUserIdsRaw: vi.fn(),
   getAdminUsersSnapshotRaw: vi.fn(),
   createAdminUserRaw: vi.fn(),

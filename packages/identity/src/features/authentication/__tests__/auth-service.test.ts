@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import bcrypt from 'bcryptjs';
-import { userQueries } from '@findeg/db/queries';
+import { userQueries } from '../../user-queries';
 import {
   AuthService,
   AuthCredentialsSchema as authCredentialsSchema,
@@ -11,7 +11,7 @@ vi.mock('bcryptjs', () => ({
   default: { compare: vi.fn(), hash: vi.fn() },
 }));
 
-vi.mock('@findeg/db/queries', () => ({
+vi.mock('../../user-queries', () => ({
   userQueries: {
     getByEmailWithPassword: vi.fn(),
     getByEmail: vi.fn(),
