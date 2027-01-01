@@ -1,5 +1,6 @@
 export { createCheckoutService, CheckoutService } from './helpers';
-export { ORDER_ACCEPTED_KIND, ORDER_SUCCESS_MESSAGES, orderAcceptedId } from './constants';
+export { ORDER_SUCCESS_MESSAGES } from './constants';
+export { ORDER_ACCEPTED_KIND, orderAcceptedId } from '../order-events';
 export type {
   CheckoutAcceptFailure,
   CheckoutAcceptResult,

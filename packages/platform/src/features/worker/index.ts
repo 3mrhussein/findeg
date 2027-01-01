@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { OutboxRow, TimerRow } from '@findeg/db/schema/platform';
+import { assertInvariant } from '@findeg/domain-errors';
 import { DEFAULT_CLAIM_LIMIT } from '../../constants';
 import {
   claimPending as claimPendingOutbox,
+  markExpired as markOutboxExpired,
   markFailed as markOutboxFailed,
   markProcessed as markOutboxProcessed,
 } from '../outbox';
@@ -13,8 +15,12 @@ import {
 } from '../timers';
 import type { PlatformExecutor } from '../../types';
 
-export type WorkerOutboxHandler = (row: OutboxRow) => Promise<void>;
+export const DEFAULT_WORKER_POLL_INTERVAL_MS = 2_000;
+
+export type WorkerOutboxHandlerOutcome = 'delivered' | 'expired';
+export type WorkerOutboxHandler = (row: OutboxRow) => Promise<WorkerOutboxHandlerOutcome>;
 export type WorkerTimerHandler = (row: TimerRow) => Promise<void>;
+export type WorkerLogWriter = (line: string) => void;
 
 export interface WorkerTickInput {
   readonly db: PlatformExecutor;
@@ -31,6 +37,7 @@ export interface WorkerTickResult {
   readonly outbox: {
     readonly claimed: number;
     readonly processed: number;
+    readonly expired: number;
     readonly failed: number;
     readonly exhausted: number;
   };
@@ -42,8 +49,45 @@ export interface WorkerTickResult {
   };
 }
 
+export interface StartWorkerOptions {
+  readonly db: PlatformExecutor;
+  readonly workerId?: string;
+  readonly pollIntervalMs?: number;
+  readonly outboxBatchSize?: number;
+  readonly timerBatchSize?: number;
+  readonly outboxHandlers: Readonly<Record<string, WorkerOutboxHandler | undefined>>;
+  readonly timerHandlers: Readonly<Record<string, WorkerTimerHandler | undefined>>;
+  readonly now?: () => Date;
+  readonly onStart?: (workerId: string) => Promise<void> | void;
+  readonly onTick?: (result: WorkerTickResult) => void;
+  readonly onError?: (error: unknown) => void;
+  readonly writeLog?: WorkerLogWriter;
+}
+
+export interface RunningWorker {
+  readonly workerId: string;
+  stop(): Promise<void>;
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function defaultWriteLog(line: string): void {
+  process.stdout.write(`${line}\n`);
+}
+
+/**
+ * Computes a deterministic interval-aligned dedupe key so recurring timers remain idempotent
+ * per slot while scheduling cleanly across future slots despite `timers.dedupe_key` uniqueness.
+ */
+export function recurringTimerDedupeKey(kind: string, runAt: Date, intervalMs: number): string {
+  assertInvariant(
+    Number.isFinite(intervalMs) && intervalMs > 0,
+    'intervalMs must be a positive finite number',
+  );
+  const slot = Math.floor(runAt.getTime() / intervalMs);
+  return `${kind}:${String(slot)}`;
 }
 
 /**
@@ -59,6 +103,7 @@ export async function runWorkerTick(input: WorkerTickInput): Promise<WorkerTickR
   });
 
   let outboxProcessed = 0;
+  let outboxExpired = 0;
   let outboxFailed = 0;
   let outboxExhausted = 0;
 
@@ -78,13 +123,18 @@ export async function runWorkerTick(input: WorkerTickInput): Promise<WorkerTickR
     }
 
     try {
-      await handler(row);
-      const updated = await markOutboxProcessed(input.db, {
-        id: row.id,
-        leaseToken,
-        processedAt: input.now,
-      });
-      if (updated) outboxProcessed += 1;
+      const outcome = await handler(row);
+      if (outcome === 'expired') {
+        const updated = await markOutboxExpired(row.id, leaseToken, input.db);
+        if (updated) outboxExpired += 1;
+      } else {
+        const updated = await markOutboxProcessed(input.db, {
+          id: row.id,
+          leaseToken,
+          processedAt: input.now,
+        });
+        if (updated) outboxProcessed += 1;
+      }
     } catch (error) {
       const outcome = await markOutboxFailed(input.db, {
         id: row.id,
@@ -150,6 +200,7 @@ export async function runWorkerTick(input: WorkerTickInput): Promise<WorkerTickR
     outbox: {
       claimed: outboxRows.length,
       processed: outboxProcessed,
+      expired: outboxExpired,
       failed: outboxFailed,
       exhausted: outboxExhausted,
     },
@@ -158,6 +209,96 @@ export async function runWorkerTick(input: WorkerTickInput): Promise<WorkerTickR
       completed: timersCompleted,
       failed: timersFailed,
       retried: timersRetried,
+    },
+  };
+}
+
+/**
+ * Starts the long-running worker poll loop around `runWorkerTick` with non-overlapping ticks,
+ * non-PII readiness/shutdown logs, error resilience, and graceful shutdown.
+ */
+export async function startWorker(options: StartWorkerOptions): Promise<RunningWorker> {
+  const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_WORKER_POLL_INTERVAL_MS;
+  assertInvariant(
+    Number.isFinite(pollIntervalMs) && pollIntervalMs > 0,
+    'pollIntervalMs must be a positive finite number',
+  );
+  const workerId = options.workerId ?? `worker-${randomUUID()}`;
+  const now = options.now ?? (() => new Date());
+  const writeLog = options.writeLog ?? defaultWriteLog;
+
+  await options.onStart?.(workerId);
+
+  let stopping = false;
+  let sleepTimer: ReturnType<typeof setTimeout> | null = null;
+  let wakeSleep: (() => void) | null = null;
+  let stopPromise: Promise<void> | null = null;
+
+  const sleep = () =>
+    new Promise<void>((resolve) => {
+      if (stopping) {
+        resolve();
+        return;
+      }
+      wakeSleep = () => {
+        if (sleepTimer) {
+          clearTimeout(sleepTimer);
+          sleepTimer = null;
+        }
+        wakeSleep = null;
+        resolve();
+      };
+      sleepTimer = setTimeout(() => {
+        sleepTimer = null;
+        wakeSleep = null;
+        resolve();
+      }, pollIntervalMs);
+    });
+
+  const loop = async () => {
+    while (!stopping) {
+      try {
+        const result = await runWorkerTick({
+          db: options.db,
+          now: now(),
+          workerId,
+          outboxHandlers: options.outboxHandlers,
+          timerHandlers: options.timerHandlers,
+          outboxBatchSize: options.outboxBatchSize,
+          timerBatchSize: options.timerBatchSize,
+        });
+        options.onTick?.(result);
+      } catch (error) {
+        if (options.onError) {
+          options.onError(error);
+        } else {
+          writeLog(
+            JSON.stringify({
+              event: 'worker.tick_error',
+              workerId,
+              error: errorMessage(error),
+            }),
+          );
+        }
+      }
+      await sleep();
+    }
+  };
+
+  writeLog(JSON.stringify({ event: 'worker.ready', workerId, pollIntervalMs }));
+  const loopPromise = loop();
+
+  return {
+    workerId,
+    stop() {
+      if (!stopPromise) {
+        stopping = true;
+        wakeSleep?.();
+        stopPromise = loopPromise.then(() => {
+          writeLog(JSON.stringify({ event: 'worker.stopped', workerId }));
+        });
+      }
+      return stopPromise;
     },
   };
 }

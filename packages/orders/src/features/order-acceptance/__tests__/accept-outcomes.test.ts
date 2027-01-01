@@ -219,12 +219,17 @@ describe('acceptance outcomes', () => {
       { idempotencyKey: 'collision' },
     );
     expect(result).toMatchObject({ success: true, status: 201 });
+    if (!result.success) throw new Error('accept failed');
     expect(storage.create).toHaveBeenCalledTimes(2);
     expect(storage.enqueue).toHaveBeenCalledWith(
       expect.anything(),
-      expect.stringMatching(/^order-accepted:/),
-      'order-accepted',
-      { orderId: 2 },
+      'order.accepted:2',
+      'order.accepted',
+      {
+        orderId: 2,
+        amountDue: result.data.order.totalAmount,
+        method: 'cod',
+      },
     );
   });
 });

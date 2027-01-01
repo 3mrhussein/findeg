@@ -1,5 +1,8 @@
-import { ORDER_CONFIRMED_KIND, ORDER_STATUS_KIND } from './constants';
+import { ORDER_ACCEPTED_KIND, ORDER_CONFIRMED_KIND, ORDER_STATUS_KIND } from './constants';
 import type { NotifiedOrderStatus } from './types';
+
+/** Row id for an order acceptance event (v1): one per Order ID. */
+export const orderAcceptedId = (orderId: number) => `${ORDER_ACCEPTED_KIND}:${String(orderId)}`;
 
 /** Row id for a status email: one per Order Reference and status. */
 export const orderStatusId = (orderReference: string, status: NotifiedOrderStatus) =>

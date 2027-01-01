@@ -53,4 +53,28 @@ describe('backend environment', () => {
 
     expect(env.JWT_SECRET).toBe('j'.repeat(32));
   });
+
+  it('accepts MAIL_ADAPTER values resend or log and omits OUTBOX_SWEEPER_SECRET', async () => {
+    setEnvironment({
+      DATABASE_URL: backendOnlyDatabase,
+      ...publicUrls,
+      MAIL_ADAPTER: 'log',
+      OUTBOX_SWEEPER_SECRET: 'short',
+    });
+
+    const { env } = await import('../backend');
+
+    expect(env.MAIL_ADAPTER).toBe('log');
+    expect('OUTBOX_SWEEPER_SECRET' in env).toBe(false);
+  });
+
+  it('rejects unsupported MAIL_ADAPTER values', async () => {
+    setEnvironment({
+      DATABASE_URL: backendOnlyDatabase,
+      ...publicUrls,
+      MAIL_ADAPTER: 'smtp',
+    });
+
+    await expect(import('../backend')).rejects.toThrow(/MAIL_ADAPTER/);
+  });
 });

@@ -3,7 +3,7 @@ import React from 'react';
 import { orderQueries, OrderStatusSchema } from '@findeg/orders';
 import { DEFAULT_LOCALE } from '@findeg/catalog';
 import { OrderStatusUpdateEmail } from '../../notifications';
-import { isNotifiedOrderStatus, type OutboxHandler } from '../domain/types';
+import { isNotifiedOrderStatus, ORDER_STATUS_KIND, type OutboxHandler } from '../domain/types';
 import type { EmailProvider } from './EmailProvider';
 
 const SUBJECTS = {
@@ -49,6 +49,11 @@ export function createOrderStatusHandler(emailProvider: EmailProvider): OutboxHa
         locale,
       }),
       idempotencyKey: rowId,
+      meta: {
+        eventId: rowId,
+        kind: ORDER_STATUS_KIND,
+        orderId: order.id,
+      },
     });
     return 'delivered';
   };

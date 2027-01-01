@@ -3,7 +3,7 @@ import { guestAccessQueries, hashCode, mintCode } from '@findeg/orders';
 import { DEFAULT_LOCALE } from '@findeg/catalog';
 import { GuestAccessCodeEmail } from '../../notifications';
 import { requireGuestAccessSecret } from './guest-access-secret';
-import type { OutboxHandler } from '../domain/types';
+import { GUEST_ACCESS_KIND, type OutboxHandler } from '../domain/types';
 import type { EmailProvider } from './EmailProvider';
 
 /**
@@ -35,6 +35,11 @@ export function createGuestAccessHandler(emailProvider: EmailProvider): OutboxHa
         locale,
       }),
       idempotencyKey: `${rowId}:${attempt}`,
+      meta: {
+        eventId: rowId,
+        kind: GUEST_ACCESS_KIND,
+        orderId: request.orderId,
+      },
     });
     return 'delivered';
   };

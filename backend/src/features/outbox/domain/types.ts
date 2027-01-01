@@ -34,7 +34,9 @@ export {
   GUEST_ACCESS_KIND,
   guestAccessId,
   ORDER_ACCEPTED_KIND,
+  ORDER_CONFIRMED_KIND,
   orderAcceptedId,
+  orderConfirmedId,
 } from '@findeg/orders';
 
 export { ORDER_STATUS_KIND, orderStatusId } from '@findeg/orders';

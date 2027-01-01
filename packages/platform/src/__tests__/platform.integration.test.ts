@@ -271,7 +271,7 @@ describe('@findeg/platform Postgres integration', () => {
       outboxHandlers: {
         'demo.outbox': (row) => {
           handledOutbox.push(row.id);
-          return Promise.resolve();
+          return Promise.resolve('delivered');
         },
       },
       timerHandlers: {
@@ -285,7 +285,7 @@ describe('@findeg/platform Postgres integration', () => {
     expect(handledOutbox).toEqual(['evt-worker-1']);
     expect(handledTimers).toEqual(['demo.timer']);
     expect(result).toEqual({
-      outbox: { claimed: 1, processed: 1, failed: 0, exhausted: 0 },
+      outbox: { claimed: 1, processed: 1, expired: 0, failed: 0, exhausted: 0 },
       timers: { claimed: 1, completed: 1, failed: 0, retried: 0 },
     });
 

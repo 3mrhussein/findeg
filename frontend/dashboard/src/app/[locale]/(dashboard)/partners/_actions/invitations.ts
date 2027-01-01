@@ -5,7 +5,7 @@ import { requireStaffAction } from '@lib/auth-guard';
 import { PERMISSION_CODES } from '@findeg/identity/types';
 import type { Locale } from '@findeg/domain';
 import { createPartnerMembershipServices, type PartnerRole } from '@findeg/partners';
-import { createInvitationServices, drainOutboxAfterResponse } from '../_lib/invitationServices';
+import { createInvitationServices } from '../_lib/invitationServices';
 import { toStaffActor } from '../_lib/toStaffActor';
 
 export interface InvitationActionState {
@@ -48,7 +48,6 @@ export async function inviteAction(
       roles: formData.getAll('roles').map(String) as PartnerRole[],
     });
     if (!result.success) return fail(result.error);
-    drainOutboxAfterResponse();
     refresh();
     return { status: 'done', link: linkFor(locale, result.data.token) };
   } catch {
@@ -69,7 +68,6 @@ export async function resendInvitationAction(
     const invitations = createInvitationServices();
     const result = await invitations.resendInvitation(actor, invitationId);
     if (!result.success) return fail(result.error);
-    drainOutboxAfterResponse();
     refresh();
     return { status: 'done', link: linkFor(locale, result.data.token) };
   } catch {
