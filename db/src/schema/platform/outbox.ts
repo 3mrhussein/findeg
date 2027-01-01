@@ -7,7 +7,7 @@
 
 import { text, integer, jsonb, timestamp, index, check } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { systemSchema } from '../schemas';
+import { platformSchema } from '../schemas';
 import { inList } from '../sql-values';
 
 export const OUTBOX_STATUSES = [
@@ -19,7 +19,7 @@ export const OUTBOX_STATUSES = [
 ] as const;
 export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
 
-export const outbox = systemSchema.table(
+export const outbox = platformSchema.table(
   'outbox',
   {
     /** Derived from the business fact, e.g. `order-accepted:FE-ABC123`; makes enqueue idempotent. */

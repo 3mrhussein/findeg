@@ -185,7 +185,7 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
   it('has dropped every legacy school list table and the order item kit column', async () => {
     const tables = await testDb.sql`
       select table_name from information_schema.tables
-      where table_schema = 'school_engine'
+      where table_schema = 'school_lists'
         and table_name in ('school_lists', 'school_list_items', 'school_list_item_alternatives', 'school_list_parent_sessions', 'cart_kits')`;
     const columns = await testDb.sql`
       select column_name from information_schema.columns
@@ -352,10 +352,10 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
       skuSnapshot: defaultVariant.sku,
     });
     const priceColumns =
-      await testDb.sql`select column_name from information_schema.columns where table_schema = 'school_engine' and table_name = 'school_supply_list_items' and column_name like '%price%'`;
+      await testDb.sql`select column_name from information_schema.columns where table_schema = 'school_lists' and table_name = 'school_supply_list_items' and column_name like '%price%'`;
     expect(priceColumns).toEqual([]);
     await expect(
-      testDb.sql`update school_engine.school_supply_lists set public_code = ${published.list.publicCode} where id = ${another.list.id}`,
+      testDb.sql`update school_lists.school_supply_lists set public_code = ${published.list.publicCode} where id = ${another.list.id}`,
     ).rejects.toMatchObject({ code: '23514' });
   });
 
@@ -389,7 +389,7 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
   it('direct SQL cannot skip publication by archiving a draft', async () => {
     const list = await draft();
     await expect(
-      testDb.sql`update school_engine.school_supply_lists set status = 'archived', public_code = 'cccccccccccccccccccccccccccccccc', published_at = now(), archived_at = now() where id = ${list.id}`,
+      testDb.sql`update school_lists.school_supply_lists set status = 'archived', public_code = 'cccccccccccccccccccccccccccccccc', published_at = now(), archived_at = now() where id = ${list.id}`,
     ).rejects.toMatchObject({ code: '23514' });
     expect(data(await service.getById(staff, list.id))).toMatchObject({
       status: 'draft',
@@ -719,20 +719,20 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
         expect(result).toEqual({ success: false, error: 'not-draft' });
       const queries = [
         () =>
-          testDb.sql`update school_engine.school_supply_lists set localized_title = '{"en":"tampered"}' where id = ${list.id}`,
-        () => testDb.sql`delete from school_engine.school_supply_lists where id = ${list.id}`,
+          testDb.sql`update school_lists.school_supply_lists set localized_title = '{"en":"tampered"}' where id = ${list.id}`,
+        () => testDb.sql`delete from school_lists.school_supply_lists where id = ${list.id}`,
         () =>
-          testDb.sql`update school_engine.school_supply_list_items set quantity = 3 where id = ${item.id}`,
+          testDb.sql`update school_lists.school_supply_list_items set quantity = 3 where id = ${item.id}`,
         () =>
-          testDb.sql`update school_engine.school_supply_list_items set specification = '{"categoryId":1,"attributes":{}}' where id = ${item.id}`,
-        () => testDb.sql`delete from school_engine.school_supply_list_items where id = ${item.id}`,
+          testDb.sql`update school_lists.school_supply_list_items set specification = '{"categoryId":1,"attributes":{}}' where id = ${item.id}`,
+        () => testDb.sql`delete from school_lists.school_supply_list_items where id = ${item.id}`,
         () =>
-          testDb.sql`insert into school_engine.school_supply_list_items (list_id, localized_label) values (${list.id}, '{"en":"injected"}')`,
+          testDb.sql`insert into school_lists.school_supply_list_items (list_id, localized_label) values (${list.id}, '{"en":"injected"}')`,
         () =>
-          testDb.sql`update school_engine.school_supply_lists set status = 'draft', public_code = null, published_at = null, archived_at = null where id = ${list.id}`,
+          testDb.sql`update school_lists.school_supply_lists set status = 'draft', public_code = null, published_at = null, archived_at = null where id = ${list.id}`,
       ];
       for (const query of queries) await expect(query()).rejects.toMatchObject({ code: '23514' });
-      await testDb.sql`update school_engine.school_supply_lists set updated_at = now() where id = ${list.id}`;
+      await testDb.sql`update school_lists.school_supply_lists set updated_at = now() where id = ${list.id}`;
       expect(data(await service.getById(staff, list.id)).items).toHaveLength(1);
     },
   );
@@ -742,14 +742,14 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
     const second = await readyDraft();
     data(await service.publish(staff, first.list.id));
     await expect(
-      testDb.sql`update school_engine.school_supply_list_items set list_id = ${first.list.id} where id = ${second.item.id}`,
+      testDb.sql`update school_lists.school_supply_list_items set list_id = ${first.list.id} where id = ${second.item.id}`,
     ).rejects.toMatchObject({ code: '23514' });
     await expect(
-      testDb.sql`update school_engine.school_supply_list_items set list_id = ${second.list.id} where id = ${first.item.id}`,
+      testDb.sql`update school_lists.school_supply_list_items set list_id = ${second.list.id} where id = ${first.item.id}`,
     ).rejects.toMatchObject({ code: '23514' });
-    await testDb.sql`update school_engine.school_supply_lists set status = 'archived', archived_at = now(), updated_at = now() where id = ${first.list.id}`;
+    await testDb.sql`update school_lists.school_supply_lists set status = 'archived', archived_at = now(), updated_at = now() where id = ${first.list.id}`;
     await expect(
-      testDb.sql`update school_engine.school_supply_lists set status = 'published', archived_at = null where id = ${first.list.id}`,
+      testDb.sql`update school_lists.school_supply_lists set status = 'published', archived_at = null where id = ${first.list.id}`,
     ).rejects.toMatchObject({ code: '23514' });
   });
 
@@ -758,11 +758,11 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
     const original = data(await service.publish(staff, first.list.id)).list;
     const same = await readyDraft(first.list.businessPartnerId);
     await expect(
-      testDb.sql`update school_engine.school_supply_lists set status = 'published', public_code = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', published_at = now() where id = ${same.list.id}`,
+      testDb.sql`update school_lists.school_supply_lists set status = 'published', public_code = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', published_at = now() where id = ${same.list.id}`,
     ).rejects.toMatchObject({ code: '23505', constraint_name: 'uq_supply_list_published_slot' });
     const other = await draft(first.list.businessPartnerId, 'Grade 10');
     await expect(
-      testDb.sql`update school_engine.school_supply_lists set status = 'published', public_code = ${original.publicCode}, published_at = now() where id = ${other.id}`,
+      testDb.sql`update school_lists.school_supply_lists set status = 'published', public_code = ${original.publicCode}, published_at = now() where id = ${other.id}`,
     ).rejects.toMatchObject({
       code: '23505',
       constraint_name: 'school_supply_lists_public_code_unique',
@@ -775,16 +775,16 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
     const clone = data(await service.cloneToDraft(staff, list.id));
     // Force a failure only after snapshots and source archival have been written.
     await testDb.sql.unsafe(
-      `create function school_engine.fail_lifecycle_test_publish() returns trigger language plpgsql as $$ begin if NEW.id = ${String(clone.id)} and NEW.status = 'published' then raise exception 'forced publication failure'; end if; return NEW; end $$`,
+      `create function school_lists.fail_lifecycle_test_publish() returns trigger language plpgsql as $$ begin if NEW.id = ${String(clone.id)} and NEW.status = 'published' then raise exception 'forced publication failure'; end if; return NEW; end $$`,
     );
-    await testDb.sql`create trigger fail_lifecycle_test_publish before update on school_engine.school_supply_lists for each row execute function school_engine.fail_lifecycle_test_publish()`;
+    await testDb.sql`create trigger fail_lifecycle_test_publish before update on school_lists.school_supply_lists for each row execute function school_lists.fail_lifecycle_test_publish()`;
     try {
       await expect(service.publish(staff, clone.id)).rejects.toMatchObject({
         cause: { message: 'forced publication failure' },
       });
     } finally {
-      await testDb.sql`drop trigger fail_lifecycle_test_publish on school_engine.school_supply_lists`;
-      await testDb.sql`drop function school_engine.fail_lifecycle_test_publish()`;
+      await testDb.sql`drop trigger fail_lifecycle_test_publish on school_lists.school_supply_lists`;
+      await testDb.sql`drop function school_lists.fail_lifecycle_test_publish()`;
     }
     expect(data(await service.getById(staff, list.id))).toMatchObject({
       status: 'published',
@@ -867,15 +867,15 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
     await runConcurrently(
       async (sql, peer) =>
         sql.begin(async (tx) => {
-          await tx`select id from school_engine.school_supply_lists where id = ${list.id} for update`;
+          await tx`select id from school_lists.school_supply_lists where id = ${list.id} for update`;
           releaseEdit();
           await waitUntilBlocked(testDb.sql, peer.pid);
-          await tx`update school_engine.school_supply_lists set status = 'published', public_code = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', published_at = now() where id = ${list.id}`;
+          await tx`update school_lists.school_supply_lists set status = 'published', public_code = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', published_at = now() where id = ${list.id}`;
         }),
       async (sql) => {
         await parentLocked;
         await expect(
-          sql`update school_engine.school_supply_list_items set quantity = 99 where id = ${item.id}`,
+          sql`update school_lists.school_supply_list_items set quantity = 99 where id = ${item.id}`,
         ).rejects.toMatchObject({ code: '23514' });
       },
     );

@@ -1,6 +1,6 @@
-CREATE SCHEMA IF NOT EXISTS "school_engine";
+CREATE SCHEMA IF NOT EXISTS "school_lists";
 --> statement-breakpoint
-CREATE TABLE "school_engine"."partner_school_profiles" (
+CREATE TABLE "school_lists"."partner_school_profiles" (
 	"business_partner_id" integer PRIMARY KEY NOT NULL,
 	"governorate" text,
 	"area" text,
@@ -9,7 +9,7 @@ CREATE TABLE "school_engine"."partner_school_profiles" (
 	"logo_url" text
 );
 --> statement-breakpoint
-CREATE TABLE "school_engine"."school_supply_list_items" (
+CREATE TABLE "school_lists"."school_supply_list_items" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"list_id" integer NOT NULL,
 	"variant_id" integer,
@@ -25,10 +25,10 @@ CREATE TABLE "school_engine"."school_supply_list_items" (
 	"sku_snapshot" text,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL,
-	CONSTRAINT "ck_supply_list_item_quantity" CHECK ("school_engine"."school_supply_list_items"."quantity" between 1 and 999)
+	CONSTRAINT "ck_supply_list_item_quantity" CHECK ("school_lists"."school_supply_list_items"."quantity" between 1 and 999)
 );
 --> statement-breakpoint
-CREATE TABLE "school_engine"."school_supply_lists" (
+CREATE TABLE "school_lists"."school_supply_lists" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"business_partner_id" integer NOT NULL,
 	"grade" text NOT NULL,
@@ -46,28 +46,28 @@ CREATE TABLE "school_engine"."school_supply_lists" (
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL,
 	CONSTRAINT "school_supply_lists_public_code_unique" UNIQUE("public_code"),
-	CONSTRAINT "ck_supply_list_status" CHECK ("school_engine"."school_supply_lists"."status" in ('draft', 'published', 'archived')),
-	CONSTRAINT "ck_supply_list_publication" CHECK (("school_engine"."school_supply_lists"."status" = 'draft' and "school_engine"."school_supply_lists"."public_code" is null and "school_engine"."school_supply_lists"."published_at" is null and "school_engine"."school_supply_lists"."archived_at" is null)
-        or ("school_engine"."school_supply_lists"."status" = 'published' and "school_engine"."school_supply_lists"."public_code" ~ '^[0-9a-f]{32}$' and "school_engine"."school_supply_lists"."public_code" is not null and "school_engine"."school_supply_lists"."published_at" is not null and "school_engine"."school_supply_lists"."archived_at" is null)
-        or ("school_engine"."school_supply_lists"."status" = 'archived' and "school_engine"."school_supply_lists"."public_code" ~ '^[0-9a-f]{32}$' and "school_engine"."school_supply_lists"."public_code" is not null and "school_engine"."school_supply_lists"."published_at" is not null and "school_engine"."school_supply_lists"."archived_at" is not null))
+	CONSTRAINT "ck_supply_list_status" CHECK ("school_lists"."school_supply_lists"."status" in ('draft', 'published', 'archived')),
+	CONSTRAINT "ck_supply_list_publication" CHECK (("school_lists"."school_supply_lists"."status" = 'draft' and "school_lists"."school_supply_lists"."public_code" is null and "school_lists"."school_supply_lists"."published_at" is null and "school_lists"."school_supply_lists"."archived_at" is null)
+        or ("school_lists"."school_supply_lists"."status" = 'published' and "school_lists"."school_supply_lists"."public_code" ~ '^[0-9a-f]{32}$' and "school_lists"."school_supply_lists"."public_code" is not null and "school_lists"."school_supply_lists"."published_at" is not null and "school_lists"."school_supply_lists"."archived_at" is null)
+        or ("school_lists"."school_supply_lists"."status" = 'archived' and "school_lists"."school_supply_lists"."public_code" ~ '^[0-9a-f]{32}$' and "school_lists"."school_supply_lists"."public_code" is not null and "school_lists"."school_supply_lists"."published_at" is not null and "school_lists"."school_supply_lists"."archived_at" is not null))
 );
 --> statement-breakpoint
-ALTER TABLE "school_engine"."school_supply_list_items" ADD CONSTRAINT "school_supply_list_items_list_id_school_supply_lists_id_fk" FOREIGN KEY ("list_id") REFERENCES "school_engine"."school_supply_lists"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "school_lists"."school_supply_list_items" ADD CONSTRAINT "school_supply_list_items_list_id_school_supply_lists_id_fk" FOREIGN KEY ("list_id") REFERENCES "school_lists"."school_supply_lists"("id") ON DELETE cascade ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "school_engine"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_source_list_id_school_supply_lists_id_fk" FOREIGN KEY ("source_list_id") REFERENCES "school_engine"."school_supply_lists"("id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "school_lists"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_source_list_id_school_supply_lists_id_fk" FOREIGN KEY ("source_list_id") REFERENCES "school_lists"."school_supply_lists"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "school_engine"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_replaces_list_id_school_supply_lists_id_fk" FOREIGN KEY ("replaces_list_id") REFERENCES "school_engine"."school_supply_lists"("id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "school_lists"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_replaces_list_id_school_supply_lists_id_fk" FOREIGN KEY ("replaces_list_id") REFERENCES "school_lists"."school_supply_lists"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "school_engine"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_replaced_by_id_school_supply_lists_id_fk" FOREIGN KEY ("replaced_by_id") REFERENCES "school_engine"."school_supply_lists"("id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "school_lists"."school_supply_lists" ADD CONSTRAINT "school_supply_lists_replaced_by_id_school_supply_lists_id_fk" FOREIGN KEY ("replaced_by_id") REFERENCES "school_lists"."school_supply_lists"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-CREATE INDEX "idx_supply_list_item_list" ON "school_engine"."school_supply_list_items" USING btree ("list_id");
+CREATE INDEX "idx_supply_list_item_list" ON "school_lists"."school_supply_list_items" USING btree ("list_id");
 --> statement-breakpoint
-CREATE UNIQUE INDEX "uq_supply_list_published_slot" ON "school_engine"."school_supply_lists" USING btree ("business_partner_id","academic_year","grade") WHERE "school_engine"."school_supply_lists"."status" = 'published';
+CREATE UNIQUE INDEX "uq_supply_list_published_slot" ON "school_lists"."school_supply_lists" USING btree ("business_partner_id","academic_year","grade") WHERE "school_lists"."school_supply_lists"."status" = 'published';
 --> statement-breakpoint
-CREATE INDEX "idx_supply_list_partner" ON "school_engine"."school_supply_lists" USING btree ("business_partner_id");
+CREATE INDEX "idx_supply_list_partner" ON "school_lists"."school_supply_lists" USING btree ("business_partner_id");
 --> statement-breakpoint
 -- The service gives readable errors; these triggers protect every SQL writer.
-CREATE FUNCTION "school_engine"."freeze_supply_list"() RETURNS trigger
+CREATE FUNCTION "school_lists"."freeze_supply_list"() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   IF OLD.status = 'draft' THEN
@@ -98,10 +98,10 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
-CREATE TRIGGER "freeze_supply_list" BEFORE UPDATE OR DELETE ON "school_engine"."school_supply_lists"
-FOR EACH ROW EXECUTE FUNCTION "school_engine"."freeze_supply_list"();
+CREATE TRIGGER "freeze_supply_list" BEFORE UPDATE OR DELETE ON "school_lists"."school_supply_lists"
+FOR EACH ROW EXECUTE FUNCTION "school_lists"."freeze_supply_list"();
 --> statement-breakpoint
-CREATE FUNCTION "school_engine"."freeze_supply_list_item"() RETURNS trigger
+CREATE FUNCTION "school_lists"."freeze_supply_list_item"() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
   old_list_id integer;
@@ -113,7 +113,7 @@ BEGIN
   -- Lock both parents when moving an item, so neither side can be frozen while
   -- a direct SQL write races publication. INSERT must obey the freeze as well.
   FOR parent IN
-    SELECT status FROM "school_engine"."school_supply_lists"
+    SELECT status FROM "school_lists"."school_supply_lists"
     WHERE id IN (old_list_id, new_list_id) ORDER BY id FOR UPDATE
   LOOP
     IF parent.status <> 'draft' THEN
@@ -125,5 +125,5 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
-CREATE TRIGGER "freeze_supply_list_item" BEFORE INSERT OR UPDATE OR DELETE ON "school_engine"."school_supply_list_items"
-FOR EACH ROW EXECUTE FUNCTION "school_engine"."freeze_supply_list_item"();
+CREATE TRIGGER "freeze_supply_list_item" BEFORE INSERT OR UPDATE OR DELETE ON "school_lists"."school_supply_list_items"
+FOR EACH ROW EXECUTE FUNCTION "school_lists"."freeze_supply_list_item"();

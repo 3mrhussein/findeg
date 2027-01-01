@@ -1,5 +1,5 @@
 {
-  "id": "229eccb8-720a-401f-84bc-d320d02a774e",
+  "id": "925c1452-5ef2-4100-971e-ea3e98c44ac9",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -539,118 +539,6 @@
         "password_credentials_user_id_users_id_fk": {
           "name": "password_credentials_user_id_users_id_fk",
           "tableFrom": "password_credentials",
-          "tableTo": "users",
-          "schemaTo": "identity",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "identity.payment_methods": {
-      "name": "payment_methods",
-      "schema": "identity",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider": {
-          "name": "provider",
-          "type": "varchar(40)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token_reference": {
-          "name": "token_reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "display_label": {
-          "name": "display_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_default": {
-          "name": "is_default",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "uq_payment_methods_user_provider": {
-          "name": "uq_payment_methods_user_provider",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "provider",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_payment_methods_user_id": {
-          "name": "idx_payment_methods_user_id",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "payment_methods_user_id_users_id_fk": {
-          "name": "payment_methods_user_id_users_id_fk",
-          "tableFrom": "payment_methods",
           "tableTo": "users",
           "schemaTo": "identity",
           "columnsFrom": ["user_id"],
@@ -1239,543 +1127,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "identity.business_partners": {
-      "name": "business_partners",
-      "schema": "identity",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "varchar(120)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_en": {
-          "name": "name_en",
-          "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name_ar": {
-          "name": "name_ar",
-          "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'onboarding'"
-        },
-        "authorization_version": {
-          "name": "authorization_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "business_partners_code_unique": {
-          "name": "business_partners_code_unique",
-          "nullsNotDistinct": false,
-          "columns": ["code"]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_business_partners_status": {
-          "name": "ck_business_partners_status",
-          "value": "\"identity\".\"business_partners\".\"status\" in ('onboarding', 'active', 'suspended', 'closed')"
-        },
-        "ck_business_partners_code_format": {
-          "name": "ck_business_partners_code_format",
-          "value": "\"identity\".\"business_partners\".\"code\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "identity.partner_access_history": {
-      "name": "partner_access_history",
-      "schema": "identity",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "business_partner_id": {
-          "name": "business_partner_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "membership_id": {
-          "name": "membership_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invitation_id": {
-          "name": "invitation_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "actor_user_id": {
-          "name": "actor_user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "actor_kind": {
-          "name": "actor_kind",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "action": {
-          "name": "action",
-          "type": "varchar(40)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "before": {
-          "name": "before",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "after": {
-          "name": "after",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "idx_partner_access_history_partner": {
-          "name": "idx_partner_access_history_partner",
-          "columns": [
-            {
-              "expression": "business_partner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "partner_access_history_business_partner_id_business_partners_id_fk": {
-          "name": "partner_access_history_business_partner_id_business_partners_id_fk",
-          "tableFrom": "partner_access_history",
-          "tableTo": "business_partners",
-          "schemaTo": "identity",
-          "columnsFrom": ["business_partner_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "partner_access_history_membership_id_partner_memberships_id_fk": {
-          "name": "partner_access_history_membership_id_partner_memberships_id_fk",
-          "tableFrom": "partner_access_history",
-          "tableTo": "partner_memberships",
-          "schemaTo": "identity",
-          "columnsFrom": ["membership_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "partner_access_history_invitation_id_partner_invitations_id_fk": {
-          "name": "partner_access_history_invitation_id_partner_invitations_id_fk",
-          "tableFrom": "partner_access_history",
-          "tableTo": "partner_invitations",
-          "schemaTo": "identity",
-          "columnsFrom": ["invitation_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "partner_access_history_actor_user_id_users_id_fk": {
-          "name": "partner_access_history_actor_user_id_users_id_fk",
-          "tableFrom": "partner_access_history",
-          "tableTo": "users",
-          "schemaTo": "identity",
-          "columnsFrom": ["actor_user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_partner_access_history_actor_kind": {
-          "name": "ck_partner_access_history_actor_kind",
-          "value": "\"identity\".\"partner_access_history\".\"actor_kind\" in ('staff', 'partner', 'self')"
-        },
-        "ck_partner_access_history_action": {
-          "name": "ck_partner_access_history_action",
-          "value": "\"identity\".\"partner_access_history\".\"action\" in ('partner.created', 'partner.updated', 'partner.status_changed', 'invitation.issued', 'invitation.resent', 'invitation.revoked', 'membership.accepted', 'membership.roles_changed', 'membership.suspended', 'membership.reactivated', 'membership.ended', 'membership.left')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "identity.partner_invitation_tokens": {
-      "name": "partner_invitation_tokens",
-      "schema": "identity",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "invitation_id": {
-          "name": "invitation_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token_digest": {
-          "name": "token_digest",
-          "type": "varchar(64)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "partner_invitation_tokens_invitation_id_partner_invitations_id_fk": {
-          "name": "partner_invitation_tokens_invitation_id_partner_invitations_id_fk",
-          "tableFrom": "partner_invitation_tokens",
-          "tableTo": "partner_invitations",
-          "schemaTo": "identity",
-          "columnsFrom": ["invitation_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "partner_invitation_tokens_token_digest_unique": {
-          "name": "partner_invitation_tokens_token_digest_unique",
-          "nullsNotDistinct": false,
-          "columns": ["token_digest"]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "identity.partner_invitations": {
-      "name": "partner_invitations",
-      "schema": "identity",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "business_partner_id": {
-          "name": "business_partner_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "varchar(255)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "roles": {
-          "name": "roles",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "invited_by_user_id": {
-          "name": "invited_by_user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "uq_partner_invitations_pending": {
-          "name": "uq_partner_invitations_pending",
-          "columns": [
-            {
-              "expression": "business_partner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "email",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"identity\".\"partner_invitations\".\"status\" = 'pending'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "partner_invitations_business_partner_id_business_partners_id_fk": {
-          "name": "partner_invitations_business_partner_id_business_partners_id_fk",
-          "tableFrom": "partner_invitations",
-          "tableTo": "business_partners",
-          "schemaTo": "identity",
-          "columnsFrom": ["business_partner_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "partner_invitations_invited_by_user_id_users_id_fk": {
-          "name": "partner_invitations_invited_by_user_id_users_id_fk",
-          "tableFrom": "partner_invitations",
-          "tableTo": "users",
-          "schemaTo": "identity",
-          "columnsFrom": ["invited_by_user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "ck_partner_invitations_status": {
-          "name": "ck_partner_invitations_status",
-          "value": "\"identity\".\"partner_invitations\".\"status\" in ('pending', 'accepted', 'revoked')"
-        },
-        "ck_partner_invitations_roles": {
-          "name": "ck_partner_invitations_roles",
-          "value": "cardinality(\"identity\".\"partner_invitations\".\"roles\") > 0 and \"identity\".\"partner_invitations\".\"roles\" <@ array['partner-administrator', 'list-manager', 'collection-staff', 'report-viewer']::text[]"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "identity.partner_memberships": {
-      "name": "partner_memberships",
-      "schema": "identity",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "business_partner_id": {
-          "name": "business_partner_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "invitation_id": {
-          "name": "invitation_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "roles": {
-          "name": "roles",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'active'"
-        },
-        "authorization_version": {
-          "name": "authorization_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "uq_partner_memberships_current": {
-          "name": "uq_partner_memberships_current",
-          "columns": [
-            {
-              "expression": "business_partner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"identity\".\"partner_memberships\".\"status\" <> 'ended'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "partner_memberships_business_partner_id_business_partners_id_fk": {
-          "name": "partner_memberships_business_partner_id_business_partners_id_fk",
-          "tableFrom": "partner_memberships",
-          "tableTo": "business_partners",
-          "schemaTo": "identity",
-          "columnsFrom": ["business_partner_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "partner_memberships_user_id_users_id_fk": {
-          "name": "partner_memberships_user_id_users_id_fk",
-          "tableFrom": "partner_memberships",
-          "tableTo": "users",
-          "schemaTo": "identity",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "partner_memberships_invitation_id_partner_invitations_id_fk": {
-          "name": "partner_memberships_invitation_id_partner_invitations_id_fk",
-          "tableFrom": "partner_memberships",
-          "tableTo": "partner_invitations",
-          "schemaTo": "identity",
-          "columnsFrom": ["invitation_id"],
-          "columnsTo": ["id"],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "partner_memberships_invitation_id_unique": {
-          "name": "partner_memberships_invitation_id_unique",
-          "nullsNotDistinct": false,
-          "columns": ["invitation_id"]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_partner_memberships_status": {
-          "name": "ck_partner_memberships_status",
-          "value": "\"identity\".\"partner_memberships\".\"status\" in ('active', 'suspended', 'ended')"
-        },
-        "ck_partner_memberships_roles": {
-          "name": "ck_partner_memberships_roles",
-          "value": "cardinality(\"identity\".\"partner_memberships\".\"roles\") > 0 and \"identity\".\"partner_memberships\".\"roles\" <@ array['partner-administrator', 'list-manager', 'collection-staff', 'report-viewer']::text[]"
-        }
-      },
       "isRLSEnabled": false
     },
     "catalog.brands": {
@@ -3871,6 +3222,107 @@
       },
       "isRLSEnabled": false
     },
+    "payments.payment_methods": {
+      "name": "payment_methods",
+      "schema": "payments",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_reference": {
+          "name": "token_reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_label": {
+          "name": "display_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_default": {
+          "name": "is_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_payment_methods_user_provider": {
+          "name": "uq_payment_methods_user_provider",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "provider",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_payment_methods_user_id": {
+          "name": "idx_payment_methods_user_id",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "inventory.inventory_balances": {
       "name": "inventory_balances",
       "schema": "inventory",
@@ -4292,9 +3744,516 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "school_engine.partner_school_profiles": {
+    "partners.business_partners": {
+      "name": "business_partners",
+      "schema": "partners",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_en": {
+          "name": "name_en",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name_ar": {
+          "name": "name_ar",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'onboarding'"
+        },
+        "authorization_version": {
+          "name": "authorization_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "business_partners_code_unique": {
+          "name": "business_partners_code_unique",
+          "nullsNotDistinct": false,
+          "columns": ["code"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_business_partners_status": {
+          "name": "ck_business_partners_status",
+          "value": "\"partners\".\"business_partners\".\"status\" in ('onboarding', 'active', 'suspended', 'closed')"
+        },
+        "ck_business_partners_code_format": {
+          "name": "ck_business_partners_code_format",
+          "value": "\"partners\".\"business_partners\".\"code\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "partners.partner_access_history": {
+      "name": "partner_access_history",
+      "schema": "partners",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "business_partner_id": {
+          "name": "business_partner_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "invitation_id": {
+          "name": "invitation_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_kind": {
+          "name": "actor_kind",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "before": {
+          "name": "before",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "after": {
+          "name": "after",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_partner_access_history_partner": {
+          "name": "idx_partner_access_history_partner",
+          "columns": [
+            {
+              "expression": "business_partner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "partner_access_history_business_partner_id_business_partners_id_fk": {
+          "name": "partner_access_history_business_partner_id_business_partners_id_fk",
+          "tableFrom": "partner_access_history",
+          "tableTo": "business_partners",
+          "schemaTo": "partners",
+          "columnsFrom": ["business_partner_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "partner_access_history_membership_id_partner_memberships_id_fk": {
+          "name": "partner_access_history_membership_id_partner_memberships_id_fk",
+          "tableFrom": "partner_access_history",
+          "tableTo": "partner_memberships",
+          "schemaTo": "partners",
+          "columnsFrom": ["membership_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "partner_access_history_invitation_id_partner_invitations_id_fk": {
+          "name": "partner_access_history_invitation_id_partner_invitations_id_fk",
+          "tableFrom": "partner_access_history",
+          "tableTo": "partner_invitations",
+          "schemaTo": "partners",
+          "columnsFrom": ["invitation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_partner_access_history_actor_kind": {
+          "name": "ck_partner_access_history_actor_kind",
+          "value": "\"partners\".\"partner_access_history\".\"actor_kind\" in ('staff', 'partner', 'self')"
+        },
+        "ck_partner_access_history_action": {
+          "name": "ck_partner_access_history_action",
+          "value": "\"partners\".\"partner_access_history\".\"action\" in ('partner.created', 'partner.updated', 'partner.status_changed', 'invitation.issued', 'invitation.resent', 'invitation.revoked', 'membership.accepted', 'membership.roles_changed', 'membership.suspended', 'membership.reactivated', 'membership.ended', 'membership.left')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "partners.partner_invitation_tokens": {
+      "name": "partner_invitation_tokens",
+      "schema": "partners",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "invitation_id": {
+          "name": "invitation_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_digest": {
+          "name": "token_digest",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "partner_invitation_tokens_invitation_id_partner_invitations_id_fk": {
+          "name": "partner_invitation_tokens_invitation_id_partner_invitations_id_fk",
+          "tableFrom": "partner_invitation_tokens",
+          "tableTo": "partner_invitations",
+          "schemaTo": "partners",
+          "columnsFrom": ["invitation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "partner_invitation_tokens_token_digest_unique": {
+          "name": "partner_invitation_tokens_token_digest_unique",
+          "nullsNotDistinct": false,
+          "columns": ["token_digest"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "partners.partner_invitations": {
+      "name": "partner_invitations",
+      "schema": "partners",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "business_partner_id": {
+          "name": "business_partner_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "roles": {
+          "name": "roles",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "invited_by_user_id": {
+          "name": "invited_by_user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_partner_invitations_pending": {
+          "name": "uq_partner_invitations_pending",
+          "columns": [
+            {
+              "expression": "business_partner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"partners\".\"partner_invitations\".\"status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "partner_invitations_business_partner_id_business_partners_id_fk": {
+          "name": "partner_invitations_business_partner_id_business_partners_id_fk",
+          "tableFrom": "partner_invitations",
+          "tableTo": "business_partners",
+          "schemaTo": "partners",
+          "columnsFrom": ["business_partner_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ck_partner_invitations_status": {
+          "name": "ck_partner_invitations_status",
+          "value": "\"partners\".\"partner_invitations\".\"status\" in ('pending', 'accepted', 'revoked')"
+        },
+        "ck_partner_invitations_roles": {
+          "name": "ck_partner_invitations_roles",
+          "value": "cardinality(\"partners\".\"partner_invitations\".\"roles\") > 0 and \"partners\".\"partner_invitations\".\"roles\" <@ array['partner-administrator', 'list-manager', 'collection-staff', 'report-viewer']::text[]"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "partners.partner_memberships": {
+      "name": "partner_memberships",
+      "schema": "partners",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "business_partner_id": {
+          "name": "business_partner_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invitation_id": {
+          "name": "invitation_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "roles": {
+          "name": "roles",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "authorization_version": {
+          "name": "authorization_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_partner_memberships_current": {
+          "name": "uq_partner_memberships_current",
+          "columns": [
+            {
+              "expression": "business_partner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"partners\".\"partner_memberships\".\"status\" <> 'ended'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "partner_memberships_business_partner_id_business_partners_id_fk": {
+          "name": "partner_memberships_business_partner_id_business_partners_id_fk",
+          "tableFrom": "partner_memberships",
+          "tableTo": "business_partners",
+          "schemaTo": "partners",
+          "columnsFrom": ["business_partner_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "partner_memberships_invitation_id_partner_invitations_id_fk": {
+          "name": "partner_memberships_invitation_id_partner_invitations_id_fk",
+          "tableFrom": "partner_memberships",
+          "tableTo": "partner_invitations",
+          "schemaTo": "partners",
+          "columnsFrom": ["invitation_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "partner_memberships_invitation_id_unique": {
+          "name": "partner_memberships_invitation_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["invitation_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "ck_partner_memberships_status": {
+          "name": "ck_partner_memberships_status",
+          "value": "\"partners\".\"partner_memberships\".\"status\" in ('active', 'suspended', 'ended')"
+        },
+        "ck_partner_memberships_roles": {
+          "name": "ck_partner_memberships_roles",
+          "value": "cardinality(\"partners\".\"partner_memberships\".\"roles\") > 0 and \"partners\".\"partner_memberships\".\"roles\" <@ array['partner-administrator', 'list-manager', 'collection-staff', 'report-viewer']::text[]"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "school_lists.partner_school_profiles": {
       "name": "partner_school_profiles",
-      "schema": "school_engine",
+      "schema": "school_lists",
       "columns": {
         "business_partner_id": {
           "name": "business_partner_id",
@@ -4341,9 +4300,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "school_engine.school_supply_list_items": {
+    "school_lists.school_supply_list_items": {
       "name": "school_supply_list_items",
-      "schema": "school_engine",
+      "schema": "school_lists",
       "columns": {
         "id": {
           "name": "id",
@@ -4464,7 +4423,7 @@
           "name": "school_supply_list_items_list_id_school_supply_lists_id_fk",
           "tableFrom": "school_supply_list_items",
           "tableTo": "school_supply_lists",
-          "schemaTo": "school_engine",
+          "schemaTo": "school_lists",
           "columnsFrom": ["list_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
@@ -4477,14 +4436,14 @@
       "checkConstraints": {
         "ck_supply_list_item_quantity": {
           "name": "ck_supply_list_item_quantity",
-          "value": "\"school_engine\".\"school_supply_list_items\".\"quantity\" between 1 and 999"
+          "value": "\"school_lists\".\"school_supply_list_items\".\"quantity\" between 1 and 999"
         }
       },
       "isRLSEnabled": false
     },
-    "school_engine.school_supply_lists": {
+    "school_lists.school_supply_lists": {
       "name": "school_supply_lists",
-      "schema": "school_engine",
+      "schema": "school_lists",
       "columns": {
         "id": {
           "name": "id",
@@ -4610,7 +4569,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"school_engine\".\"school_supply_lists\".\"status\" = 'published'",
+          "where": "\"school_lists\".\"school_supply_lists\".\"status\" = 'published'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4636,7 +4595,7 @@
           "name": "school_supply_lists_source_list_id_school_supply_lists_id_fk",
           "tableFrom": "school_supply_lists",
           "tableTo": "school_supply_lists",
-          "schemaTo": "school_engine",
+          "schemaTo": "school_lists",
           "columnsFrom": ["source_list_id"],
           "columnsTo": ["id"],
           "onDelete": "restrict",
@@ -4646,7 +4605,7 @@
           "name": "school_supply_lists_replaces_list_id_school_supply_lists_id_fk",
           "tableFrom": "school_supply_lists",
           "tableTo": "school_supply_lists",
-          "schemaTo": "school_engine",
+          "schemaTo": "school_lists",
           "columnsFrom": ["replaces_list_id"],
           "columnsTo": ["id"],
           "onDelete": "restrict",
@@ -4656,7 +4615,7 @@
           "name": "school_supply_lists_replaced_by_id_school_supply_lists_id_fk",
           "tableFrom": "school_supply_lists",
           "tableTo": "school_supply_lists",
-          "schemaTo": "school_engine",
+          "schemaTo": "school_lists",
           "columnsFrom": ["replaced_by_id"],
           "columnsTo": ["id"],
           "onDelete": "restrict",
@@ -4675,18 +4634,18 @@
       "checkConstraints": {
         "ck_supply_list_status": {
           "name": "ck_supply_list_status",
-          "value": "\"school_engine\".\"school_supply_lists\".\"status\" in ('draft', 'published', 'archived')"
+          "value": "\"school_lists\".\"school_supply_lists\".\"status\" in ('draft', 'published', 'archived')"
         },
         "ck_supply_list_publication": {
           "name": "ck_supply_list_publication",
-          "value": "(\"school_engine\".\"school_supply_lists\".\"status\" = 'draft' and \"school_engine\".\"school_supply_lists\".\"public_code\" is null and \"school_engine\".\"school_supply_lists\".\"published_at\" is null and \"school_engine\".\"school_supply_lists\".\"archived_at\" is null)\n        or (\"school_engine\".\"school_supply_lists\".\"status\" = 'published' and \"school_engine\".\"school_supply_lists\".\"public_code\" ~ '^[0-9a-f]{32}$' and \"school_engine\".\"school_supply_lists\".\"public_code\" is not null and \"school_engine\".\"school_supply_lists\".\"published_at\" is not null and \"school_engine\".\"school_supply_lists\".\"archived_at\" is null)\n        or (\"school_engine\".\"school_supply_lists\".\"status\" = 'archived' and \"school_engine\".\"school_supply_lists\".\"public_code\" ~ '^[0-9a-f]{32}$' and \"school_engine\".\"school_supply_lists\".\"public_code\" is not null and \"school_engine\".\"school_supply_lists\".\"published_at\" is not null and \"school_engine\".\"school_supply_lists\".\"archived_at\" is not null)"
+          "value": "(\"school_lists\".\"school_supply_lists\".\"status\" = 'draft' and \"school_lists\".\"school_supply_lists\".\"public_code\" is null and \"school_lists\".\"school_supply_lists\".\"published_at\" is null and \"school_lists\".\"school_supply_lists\".\"archived_at\" is null)\n        or (\"school_lists\".\"school_supply_lists\".\"status\" = 'published' and \"school_lists\".\"school_supply_lists\".\"public_code\" ~ '^[0-9a-f]{32}$' and \"school_lists\".\"school_supply_lists\".\"public_code\" is not null and \"school_lists\".\"school_supply_lists\".\"published_at\" is not null and \"school_lists\".\"school_supply_lists\".\"archived_at\" is null)\n        or (\"school_lists\".\"school_supply_lists\".\"status\" = 'archived' and \"school_lists\".\"school_supply_lists\".\"public_code\" ~ '^[0-9a-f]{32}$' and \"school_lists\".\"school_supply_lists\".\"public_code\" is not null and \"school_lists\".\"school_supply_lists\".\"published_at\" is not null and \"school_lists\".\"school_supply_lists\".\"archived_at\" is not null)"
         }
       },
       "isRLSEnabled": false
     },
-    "system.audit_log": {
+    "platform.audit_log": {
       "name": "audit_log",
-      "schema": "system",
+      "schema": "platform",
       "columns": {
         "id": {
           "name": "id",
@@ -4758,9 +4717,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "system.server_logs": {
+    "platform.server_logs": {
       "name": "server_logs",
-      "schema": "system",
+      "schema": "platform",
       "columns": {
         "id": {
           "name": "id",
@@ -4857,9 +4816,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "system.search_logs": {
+    "platform.search_logs": {
       "name": "search_logs",
-      "schema": "system",
+      "schema": "platform",
       "columns": {
         "id": {
           "name": "id",
@@ -4920,9 +4879,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "system.notifications": {
+    "platform.notifications": {
       "name": "notifications",
-      "schema": "system",
+      "schema": "platform",
       "columns": {
         "id": {
           "name": "id",
@@ -5012,9 +4971,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "system.outbox": {
+    "platform.outbox": {
       "name": "outbox",
-      "schema": "system",
+      "schema": "platform",
       "columns": {
         "id": {
           "name": "id",
@@ -5117,7 +5076,7 @@
       "checkConstraints": {
         "ck_outbox_status": {
           "name": "ck_outbox_status",
-          "value": "\"system\".\"outbox\".\"status\" in ('pending', 'processing', 'delivered', 'exhausted', 'expired')"
+          "value": "\"platform\".\"outbox\".\"status\" in ('pending', 'processing', 'delivered', 'exhausted', 'expired')"
         }
       },
       "isRLSEnabled": false
@@ -5163,9 +5122,11 @@
     "identity": "identity",
     "inventory": "inventory",
     "orders": "orders",
+    "partners": "partners",
+    "payments": "payments",
+    "platform": "platform",
     "pricing": "pricing",
-    "school_engine": "school_engine",
-    "system": "system"
+    "school_lists": "school_lists"
   },
   "sequences": {},
   "roles": {},

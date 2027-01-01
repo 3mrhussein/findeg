@@ -7,9 +7,11 @@ const schemas = [
   'catalog',
   'orders',
   'pricing',
+  'payments',
   'inventory',
-  'school_engine',
-  'system',
+  'partners',
+  'school_lists',
+  'platform',
 ];
 const dialect = new PgDialect();
 const column = {

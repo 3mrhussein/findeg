@@ -66,11 +66,11 @@ describe('checkDatabaseOwnership', () => {
       tables,
       foreignKeys: [
         {
-          name: 'partner_memberships_user_id_users_id_fk',
-          sourceSchema: 'identity',
+          name: 'partner_memberships_business_partner_id_business_partners_id_fk',
+          sourceSchema: 'partners',
           sourceTable: 'partner_memberships',
-          targetSchema: 'identity',
-          targetTable: 'users',
+          targetSchema: 'partners',
+          targetTable: 'business_partners',
         },
       ],
     });
@@ -141,16 +141,18 @@ describe('checkDatabaseOwnership', () => {
 });
 
 describe('db/migrations baselines', () => {
-  it('contains one baseline SQL file per current schema (7 total)', () => {
+  it('contains one baseline SQL file per target schema (9 total)', () => {
     const { files } = parseMigrationsSql();
     assert.deepEqual(files, [
       '0000_identity_baseline.sql',
       '0001_catalog_baseline.sql',
       '0002_orders_baseline.sql',
       '0003_pricing_baseline.sql',
-      '0004_inventory_baseline.sql',
-      '0005_school_engine_baseline.sql',
-      '0006_system_baseline.sql',
+      '0004_payments_baseline.sql',
+      '0005_inventory_baseline.sql',
+      '0006_partners_baseline.sql',
+      '0007_school_lists_baseline.sql',
+      '0008_platform_baseline.sql',
     ]);
   });
 
@@ -164,11 +166,11 @@ describe('db/migrations baselines', () => {
     const { combinedSql } = parseMigrationsSql();
 
     const expectedObjects = [
-      /CREATE (?:OR REPLACE )?FUNCTION "identity"\."reject_partner_access_history_change"\(\)/,
+      /CREATE (?:OR REPLACE )?FUNCTION "partners"\."reject_partner_access_history_change"\(\)/,
       /CREATE TRIGGER "partner_access_history_append_only"/,
-      /CREATE (?:OR REPLACE )?FUNCTION "school_engine"\."freeze_supply_list"\(\)/,
+      /CREATE (?:OR REPLACE )?FUNCTION "school_lists"\."freeze_supply_list"\(\)/,
       /CREATE TRIGGER "freeze_supply_list"/,
-      /CREATE (?:OR REPLACE )?FUNCTION "school_engine"\."freeze_supply_list_item"\(\)/,
+      /CREATE (?:OR REPLACE )?FUNCTION "school_lists"\."freeze_supply_list_item"\(\)/,
       /CREATE TRIGGER "freeze_supply_list_item"/,
       /CREATE (?:OR REPLACE )?FUNCTION "inventory"\."stock_reservation_immutable"\(\)/,
       /CREATE TRIGGER "stock_reservation_immutable"/,

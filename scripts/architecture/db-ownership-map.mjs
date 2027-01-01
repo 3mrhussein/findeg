@@ -1,25 +1,18 @@
 /**
- * Single authoritative table-ownership map for the current Postgres schemas.
+ * Single authoritative table-ownership map for the 9 target Postgres schemas.
  *
- * Phase 2a (#674): retires the legacy `sales` schema, moving its tables into
- * `orders`, `pricing`, and `identity` (7 schemas, 52 tables total, zero
- * cross-schema foreign keys). Later Phase 2a tickets finish re-homing into
- * the 9 target bounded-context schemas.
+ * Phase 2a (#675): all 52 tables sit in the nine bounded-context schemas
+ * (`identity`, `catalog`, `orders`, `pricing`, `payments`, `inventory`,
+ * `partners`, `school_lists`, `platform`) with zero cross-schema foreign keys.
  */
 export const TABLE_OWNERSHIP_MAP = Object.freeze({
   identity: Object.freeze([
     'addresses',
     'auth_accounts',
-    'business_partners',
     'guest_principals',
     'organization_memberships',
     'organizations',
-    'partner_access_history',
-    'partner_invitation_tokens',
-    'partner_invitations',
-    'partner_memberships',
     'password_credentials',
-    'payment_methods',
     'permissions',
     'role_permissions',
     'roles',
@@ -52,18 +45,26 @@ export const TABLE_OWNERSHIP_MAP = Object.freeze({
     'orders',
   ]),
   pricing: Object.freeze(['discount_rules', 'list_offers']),
+  payments: Object.freeze(['payment_methods']),
   inventory: Object.freeze([
     'inventory_balances',
     'stock_movements',
     'stock_reservations',
     'warehouses',
   ]),
-  school_engine: Object.freeze([
+  partners: Object.freeze([
+    'business_partners',
+    'partner_access_history',
+    'partner_invitation_tokens',
+    'partner_invitations',
+    'partner_memberships',
+  ]),
+  school_lists: Object.freeze([
     'partner_school_profiles',
     'school_supply_list_items',
     'school_supply_lists',
   ]),
-  system: Object.freeze(['audit_log', 'notifications', 'outbox', 'search_logs', 'server_logs']),
+  platform: Object.freeze(['audit_log', 'notifications', 'outbox', 'search_logs', 'server_logs']),
 });
 
 export const MANAGED_SCHEMAS = Object.freeze(Object.keys(TABLE_OWNERSHIP_MAP));

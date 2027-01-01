@@ -382,18 +382,18 @@ describe('transitionOrderStatus on real Postgres', () => {
     const before = await api.detail(orderId);
     const stockBefore = await stockEffect(orderId, variantId);
     await testDb.db
-      .execute(sql`create function system.reject_test_status_email() returns trigger language plpgsql as $$
+      .execute(sql`create function platform.reject_test_status_email() returns trigger language plpgsql as $$
       begin if NEW.kind = 'order-status' then raise exception 'test enqueue failure'; end if; return NEW; end; $$`);
     await testDb.db
-      .execute(sql`create trigger reject_test_status_email before insert on system.outbox
-      for each row execute function system.reject_test_status_email()`);
+      .execute(sql`create trigger reject_test_status_email before insert on platform.outbox
+      for each row execute function platform.reject_test_status_email()`);
     try {
       await expect(api.changeStatus(writer, orderId, { status: 'cancelled' })).rejects.toThrow();
       expect(await api.detail(orderId)).toEqual(before);
       expect(await stockEffect(orderId, variantId)).toEqual(stockBefore);
     } finally {
-      await testDb.db.execute(sql`drop trigger reject_test_status_email on system.outbox`);
-      await testDb.db.execute(sql`drop function system.reject_test_status_email()`);
+      await testDb.db.execute(sql`drop trigger reject_test_status_email on platform.outbox`);
+      await testDb.db.execute(sql`drop function platform.reject_test_status_email()`);
     }
   });
 

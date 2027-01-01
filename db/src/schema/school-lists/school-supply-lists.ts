@@ -20,7 +20,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import type { TranslationMap } from '../catalog/types';
-import { schoolEngineSchema } from '../schemas';
+import { schoolListsSchema } from '../schemas';
 
 export interface SupplyListSpecification {
   categoryId: number;
@@ -28,7 +28,7 @@ export interface SupplyListSpecification {
 }
 
 /** A Business Partner's school-specific profile, separate from its lists. */
-export const partnerSchoolProfiles = schoolEngineSchema.table('partner_school_profiles', {
+export const partnerSchoolProfiles = schoolListsSchema.table('partner_school_profiles', {
   businessPartnerId: integer('business_partner_id').primaryKey(),
   governorate: text('governorate'),
   area: text('area'),
@@ -38,7 +38,7 @@ export const partnerSchoolProfiles = schoolEngineSchema.table('partner_school_pr
 });
 
 /** A School Supply List owned by a Partner School, moving through draft, published and archived. */
-export const schoolSupplyLists = schoolEngineSchema.table(
+export const schoolSupplyLists = schoolListsSchema.table(
   'school_supply_lists',
   {
     id: serial('id').primaryKey(),
@@ -82,7 +82,7 @@ export const schoolSupplyLists = schoolEngineSchema.table(
   ],
 );
 
-export const schoolSupplyListItems = schoolEngineSchema.table(
+export const schoolSupplyListItems = schoolListsSchema.table(
   'school_supply_list_items',
   {
     id: serial('id').primaryKey(),

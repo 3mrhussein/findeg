@@ -299,19 +299,6 @@ describe('Partner Invitation acceptance', () => {
     expect(second.data.membership.id).not.toBe(first.data.membership.id);
   });
 
-  it('prevents deleting the user behind a membership', async () => {
-    const item = await fixture();
-    const accepted = await services.memberships.acceptInvitation(item.token, item.session);
-    if (!accepted.success) throw new Error(accepted.error);
-
-    await expect(testDb.db.delete(users).where(eq(users.id, item.user.id))).rejects.toThrow();
-    expect(
-      await services.memberships.resolvePartnerContext(item.session, item.partner.code),
-    ).toMatchObject({
-      success: true,
-    });
-  });
-
   it('resolves active membership context, suspended for suspended members, otherwise not-found', async () => {
     const item = await fixture();
     expect(

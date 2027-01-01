@@ -5,7 +5,7 @@ import { identitySchema } from '../schemas';
 import { orders } from '../orders/orders';
 import { reviews } from '../catalog/reviews';
 import { addresses } from './addresses';
-import { auditLog } from '../system/audit-log';
+import { auditLog } from '../platform/audit-log';
 
 /**
  * Users Table

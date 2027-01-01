@@ -5,13 +5,13 @@
 import { text, integer, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { users } from '../identity/users';
-import { systemSchema } from '../schemas';
+import { platformSchema } from '../schemas';
 import { sql } from 'drizzle-orm';
 
 /**
  * search_logs
  */
-export const searchLogs = systemSchema.table('search_logs', {
+export const searchLogs = platformSchema.table('search_logs', {
   id: uuid('id')
     .primaryKey()
     .default(sql`gen_random_uuid()`),

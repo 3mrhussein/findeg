@@ -5,12 +5,12 @@
 import { serial, text, timestamp, boolean, integer, index } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import { users } from '../identity/users';
-import { systemSchema } from '../schemas';
+import { platformSchema } from '../schemas';
 
 /**
  * Notifications Table
  */
-export const notifications = systemSchema.table(
+export const notifications = platformSchema.table(
   'notifications',
   {
     id: serial('id').primaryKey(),

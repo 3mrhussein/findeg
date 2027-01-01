@@ -16,18 +16,34 @@ This project uses Docker to run a PostgreSQL database for development.
    cp .env.example .env.local
    ```
 
-3. **Run database migrations:**
+3. **Apply migrations and seed the database:**
 
    ```bash
-   npm run db:migrate
+   pnpm --filter @findeg/db db:setup
    ```
 
-4. **(Optional) Seed the database:**
+   Or run the steps separately:
+
    ```bash
-   npm run db:seed
+   pnpm --filter @findeg/db db:migrate
+   pnpm --filter @findeg/db db:seed
    ```
 
-Seeding truncates the managed application schemas before loading fixtures. After
+## Managed Schemas (9 Target Bounded-Context Schemas)
+
+The database contains 52 tables across nine Postgres schemas, with one fresh migration baseline per schema and zero cross-schema foreign keys:
+
+- `identity` (12 tables) — users, auth accounts, credentials, organizations, roles, permissions, guest principals, addresses
+- `catalog` (14 tables) — brands, categories, collections, attributes, products, variants, images, tags, reviews
+- `orders` (6 tables) — orders, order items, order notes, checkout idempotency, guest access requests/codes
+- `pricing` (2 tables) — discount rules, list offers
+- `payments` (1 table) — payment methods
+- `inventory` (4 tables) — warehouses, inventory balances, stock movements, stock reservations
+- `partners` (5 tables) — business partners, partner access history, invitations, invitation tokens, memberships
+- `school_lists` (3 tables) — partner school profiles, school supply lists, school supply list items
+- `platform` (5 tables) — audit log, notifications, outbox, search logs, server logs
+
+Seeding truncates the nine managed application schemas before loading fixtures. After
 fixtures are inserted, their serial sequences are synchronized with the highest
 stored IDs, so creating a user or catalog item cannot collide with a fixture ID.
 Empty tables retain their first generated ID. Schemas outside the application
@@ -41,8 +57,10 @@ seed command exit unsuccessfully after closing its database connection.
 - `npm run db:reset` - Reset the database (⚠️ deletes all data)
 - `npm run db:logs` - View database container logs
 - `npm run db:studio` - Open Drizzle Studio to browse the database
-- `npm run db:generate` - Generate migration files
-- `npm run db:migrate` - Run migrations
+- `pnpm --filter @findeg/db db:generate` - Generate migration files
+- `pnpm --filter @findeg/db db:migrate` - Apply migration baselines
+- `pnpm --filter @findeg/db db:seed` - Truncate managed schemas and insert fixtures
+- `pnpm --filter @findeg/db db:setup` - Run `db:migrate` followed by `db:seed`
 
 ## Database Connection Details
 
