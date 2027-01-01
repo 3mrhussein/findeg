@@ -23,6 +23,7 @@ Contexts follow the bounded-context model of [ADR-0022](docs/adr/0022-bounded-co
 - **School Lists → Partners**: every School Supply List is published for one Partner School
 - **Orders → School Lists**: one Order can mix retail lines with lines from several School Supply Lists, with one delivery fee and one confirmation call; each list line records its list, list version, partner and the List Offer applied
 - **Orders → Inventory**: Order Acceptance holds no stock; staff confirmation reserves Stock Reservations in the same transaction, and cancellation releases them
+- **Orders → Payments**: Orders read derived payment status synchronously from Payments directly; Payments never imports Orders
 - **Partners → Orders**: the Attributed Order is the only link; Partner Reports count Live Orders only
 - **Identity → Orders, Partners**: Customers and Guests place Orders; Partner Membership is separate from Staff access
 - **Every context → Shared**: business values come from the Domain Package, never redeclared
