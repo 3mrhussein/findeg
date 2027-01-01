@@ -80,17 +80,14 @@ function withFixtureRepo(extraFiles, fn) {
       'db/package.json': JSON.stringify({
         name: '@findeg/db',
         type: 'module',
-        exports: {
-          './schema': './src/schema/index.ts',
-          ...Object.fromEntries(
-            ['platform', ...contexts].map((ctx) => [
-              `./schema/${ctx}`,
-              `./src/schema/${ctx}/index.ts`,
-            ]),
-          ),
-        },
+        exports: Object.fromEntries(
+          ['platform', ...contexts].map((ctx) => [
+            `./schema/${ctx}`,
+            `./src/schema/${ctx}/index.ts`,
+          ]),
+        ),
       }),
-      'db/src/schema/index.ts': 'export const rootBarrel = true;\n',
+      'db/src/schema/enums.ts': 'export const sharedEnum = true;\n',
       ...Object.fromEntries(
         ['platform', ...contexts].map((ctx) => [
           `db/src/schema/${ctx}/index.ts`,
@@ -184,7 +181,7 @@ test('dependency-cruiser passes on the real repository with zero cross-package c
   assert.deepEqual(findCrossPackageCycles(result.modules), []);
 });
 
-test('dependency-cruiser permits valid Architecture v2 edges, own schema subpath, and root barrel', () => {
+test('dependency-cruiser permits valid Architecture v2 edges and own schema subpath', () => {
   withFixtureRepo(
     {
       'packages/orders/src/index.ts': [
@@ -195,8 +192,7 @@ test('dependency-cruiser permits valid Architecture v2 edges, own schema subpath
         "import { value as schoolLists } from '@findeg/school-lists';",
         "import { value as payments } from '@findeg/payments';",
         "import { ordersTable } from '@findeg/db/schema/orders';",
-        "import { rootBarrel } from '@findeg/db/schema';",
-        'export const all = [catalog, inventory, pricing, identity, schoolLists, payments, ordersTable, rootBarrel];',
+        'export const all = [catalog, inventory, pricing, identity, schoolLists, payments, ordersTable];',
       ].join('\n'),
       'packages/partners/src/index.ts': [
         "import { all } from '@findeg/orders';",
@@ -276,6 +272,21 @@ test('dependency-cruiser fails closed on wrong @findeg/db/schema/<other> and db/
       );
     },
   );
+
+  withFixtureRepo(
+    {
+      'packages/payments/src/index.ts':
+        "import { sharedEnum } from '../../../db/src/schema/enums';\nexport { sharedEnum };\n",
+    },
+    (tmp) => {
+      const result = runDepcruise(tmp, ['packages', 'db/src']);
+      assert.ok(result.error > 0);
+      assert.ok(
+        result.violations.some((v) => v.rule.name === 'db-schema-scope-payments'),
+        JSON.stringify(result.violations),
+      );
+    },
+  );
 });
 
 test('dependency-cruiser fails closed on deep internal imports across contexts and from apps', () => {
@@ -336,10 +347,10 @@ test('dependency-cruiser fails closed on circular dependencies', () => {
 test('dependency-cruiser db-only-l0-deps allows @findeg/domain and @findeg/domain-errors but rejects L2+ packages', () => {
   withFixtureRepo(
     {
-      'db/src/schema/index.ts': [
+      'db/src/schema/enums.ts': [
         "import { value as domain } from '@findeg/domain';",
         "import { value as domainErrors } from '@findeg/domain-errors';",
-        'export const rootBarrel = [domain, domainErrors];',
+        'export const sharedEnum = [domain, domainErrors];',
       ].join('\n'),
     },
     (tmp) => {
@@ -350,8 +361,8 @@ test('dependency-cruiser db-only-l0-deps allows @findeg/domain and @findeg/domai
 
   withFixtureRepo(
     {
-      'db/src/schema/index.ts':
-        "import { value as catalog } from '@findeg/catalog';\nexport const rootBarrel = catalog;\n",
+      'db/src/schema/enums.ts':
+        "import { value as catalog } from '@findeg/catalog';\nexport const sharedEnum = catalog;\n",
     },
     (tmp) => {
       const result = runDepcruise(tmp, ['db/src', 'packages']);

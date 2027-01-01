@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { partnerAccessHistory, partnerMemberships, users } from '@findeg/db/schema';
+import { users } from '@findeg/db/schema/identity';
+import { partnerAccessHistory, partnerMemberships } from '@findeg/db/schema/partners';
 import { type PartnerRole, type BusinessPartnerStatus as PartnerStatus } from '@findeg/domain';
 import { drizzle } from 'drizzle-orm/postgres-js';
-import * as schema from '@findeg/db/schema';
 import {
   connectToTestDatabase,
   runConcurrently,
@@ -240,7 +240,7 @@ describe('Business Partner status changes', () => {
         async (sql) => {
           await whenLocked;
           return createPartnerMembershipServices({
-            db: drizzle(sql, { schema }),
+            db: drizzle(sql),
           }).partners.changePartnerStatus(staff, partner.id, 'active');
         },
       );

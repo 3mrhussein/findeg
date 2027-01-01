@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { partnerAccessHistory, users } from '@findeg/db/schema';
+import { users } from '@findeg/db/schema/identity';
+import { partnerAccessHistory } from '@findeg/db/schema/partners';
 import {
   connectToTestDatabase,
   type TestDatabase,

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { orders, orderItems, products } from '@findeg/db/schema';
+import { products } from '@findeg/db/schema/catalog';
+import { orders, orderItems } from '@findeg/db/schema/orders';
 import { createOrders } from '@findeg/orders';
 import {
   connectToTestDatabase,

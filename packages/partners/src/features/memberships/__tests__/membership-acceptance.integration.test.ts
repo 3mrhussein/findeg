@@ -3,15 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { Sql } from 'postgres';
-import * as schema from '@findeg/db/schema';
+import { users } from '@findeg/db/schema/identity';
 import {
   businessPartners,
   partnerAccessHistory,
   partnerInvitations,
   partnerInvitationTokens,
   partnerMemberships,
-  users,
-} from '@findeg/db/schema';
+} from '@findeg/db/schema/partners';
 import {
   connectToTestDatabase,
   runConcurrently,
@@ -330,7 +329,7 @@ describe('Partner Invitation acceptance', () => {
     const item = await fixture();
     const accept = () => async (sql: Sql) =>
       createPartnerMembershipServices({
-        db: drizzle(sql, { schema }),
+        db: drizzle(sql),
         clock: () => now,
       }).memberships.acceptInvitation(item.token, item.session);
     const results = await runConcurrently(accept(), accept());
@@ -352,12 +351,12 @@ describe('Partner Invitation acceptance', () => {
     const [accept, revoke] = await runConcurrently(
       async (sql: Sql) =>
         createPartnerMembershipServices({
-          db: drizzle(sql, { schema }),
+          db: drizzle(sql),
           clock: () => now,
         }).memberships.acceptInvitation(item.token, item.session),
       async (sql: Sql) =>
         createPartnerMembershipServices({
-          db: drizzle(sql, { schema }),
+          db: drizzle(sql),
           clock: () => now,
         }).invitations.revokeInvitation(staff, item.invitation.id),
     );

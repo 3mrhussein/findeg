@@ -5,9 +5,10 @@
   "type": "module",
   "sideEffects": true,
   "exports": {
-    ".": "./src/index.ts",
     "./connection": "./src/connection.ts",
-    "./schema": "./src/schema/index.ts",
+    "./types": "./src/types/index.ts",
+    "./types/common": "./src/types/common.ts",
+    "./types/enum-values": "./src/types/persistence-values.ts",
     "./schema/platform": "./src/schema/platform/index.ts",
     "./schema/identity": "./src/schema/identity/index.ts",
     "./schema/catalog": "./src/schema/catalog/index.ts",
@@ -16,17 +17,7 @@
     "./schema/pricing": "./src/schema/pricing/index.ts",
     "./schema/orders": "./src/schema/orders/index.ts",
     "./schema/inventory": "./src/schema/inventory/index.ts",
-    "./schema/payments": "./src/schema/payments/index.ts",
-    "./queries": "./src/queries/index.ts",
-    "./queries/outbox": "./src/queries/outbox/index.ts",
-    "./queries/partners": "./src/queries/partners/index.ts",
-    "./queries/partner-sales": "./src/queries/partner-sales/index.ts",
-    "./queries/school-supply-lists": "./src/queries/school-supply-lists/index.ts",
-    "./queries/school-directory": "./src/queries/school-directory/index.ts",
-    "./types": "./src/types/index.ts",
-    "./types/common": "./src/types/common.ts",
-    "./queries/stock-reservations": "./src/queries/inventory/stock-reservations.ts",
-    "./types/enum-values": "./src/types/persistence-values.ts"
+    "./schema/payments": "./src/schema/payments/index.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate --config ./drizzle.config.ts",

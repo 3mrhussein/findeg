@@ -1,17 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
-import * as schema from '@findeg/db/schema';
+import { categories, products, productVariants } from '@findeg/db/schema/catalog';
 import {
-  categories,
   inventoryBalances,
-  orders,
-  products,
-  productVariants,
   stockMovements,
   stockReservations,
   warehouses,
-} from '@findeg/db/schema';
+} from '@findeg/db/schema/inventory';
+import { orders } from '@findeg/db/schema/orders';
 import {
   consumeOrderStock,
   InsufficientStockError,
@@ -255,7 +252,7 @@ describe('Stock Reservation primitives on real Postgres', () => {
 
     const [winner, loser] = await runConcurrently(
       async (sql, peer) => {
-        const db = drizzle(sql, { schema });
+        const db = drizzle(sql);
         return db.transaction(async (tx) => {
           const result = await reserveOrderStock(first, [{ variantId, quantity: 1 }], tx);
           firstHasReserved();
@@ -266,7 +263,7 @@ describe('Stock Reservation primitives on real Postgres', () => {
       },
       async (sql) => {
         await reserved;
-        const db = drizzle(sql, { schema });
+        const db = drizzle(sql);
         return db
           .transaction((tx) => reserveOrderStock(second, [{ variantId, quantity: 1 }], tx))
           .catch((error: unknown) => error);

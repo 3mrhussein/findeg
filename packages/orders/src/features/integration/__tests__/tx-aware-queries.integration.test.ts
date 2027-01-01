@@ -1,15 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import {
-  categories,
-  inventoryBalances,
-  orders,
-  products,
-  productVariants,
-  stockMovements,
-  warehouses,
-} from '@findeg/db/schema';
-import { inventoryQueries, orderQueries } from '@findeg/db/queries';
+import { categories, products, productVariants } from '@findeg/db/schema/catalog';
+import { inventoryBalances, stockMovements, warehouses } from '@findeg/db/schema/inventory';
+import { orders } from '@findeg/db/schema/orders';
+import { releaseReservation, reserveStock } from '@findeg/inventory';
+import { orderQueries } from '@findeg/orders';
 import {
   connectToTestDatabase,
   type TestDatabase,
@@ -140,10 +135,10 @@ describe('tx-aware order and inventory queries on real Postgres', () => {
     it('reserves stock, then releases it', async () => {
       const { variantId, warehouseId } = await stockedVariant(5);
 
-      expect(await inventoryQueries.reserveStock(variantId, warehouseId, 3, 'order-1')).toBe(true);
+      expect(await reserveStock(variantId, warehouseId, 3, 'order-1')).toBe(true);
       expect(await balance(variantId, warehouseId)).toMatchObject({ onHand: 5, reserved: 3 });
 
-      await inventoryQueries.releaseReservation(variantId, warehouseId, 3, 'order-1');
+      await releaseReservation(variantId, warehouseId, 3, 'order-1');
       expect(await balance(variantId, warehouseId)).toMatchObject({ onHand: 5, reserved: 0 });
       expect((await movements(variantId)).map((m) => m.movementType).sort()).toEqual([
         'reserve',
@@ -154,7 +149,7 @@ describe('tx-aware order and inventory queries on real Postgres', () => {
     it('refuses to reserve more than is available and writes nothing', async () => {
       const { variantId, warehouseId } = await stockedVariant(2);
 
-      expect(await inventoryQueries.reserveStock(variantId, warehouseId, 3, 'order-2')).toBe(false);
+      expect(await reserveStock(variantId, warehouseId, 3, 'order-2')).toBe(false);
       expect(await balance(variantId, warehouseId)).toMatchObject({ onHand: 2, reserved: 0 });
       expect(await movements(variantId)).toHaveLength(0);
     });
@@ -167,13 +162,7 @@ describe('tx-aware order and inventory queries on real Postgres', () => {
       const { order } = await testDb.db.transaction(async (tx) => {
         const created = await orderQueries.create(orderInput(productId, variantId), tx);
         await orderQueries.updateOrder(created.order.id, { adminNotes: 'reserved' }, tx);
-        await inventoryQueries.reserveStock(
-          variantId,
-          warehouseId,
-          2,
-          String(created.order.id),
-          tx,
-        );
+        await reserveStock(variantId, warehouseId, 2, String(created.order.id), tx);
         return created;
       });
 
@@ -186,7 +175,7 @@ describe('tx-aware order and inventory queries on real Postgres', () => {
       const { variantId, warehouseId } = await stockedVariant(1);
 
       const reserved = await testDb.db.transaction((tx) =>
-        inventoryQueries.reserveStock(variantId, warehouseId, 2, 'order-3', tx),
+        reserveStock(variantId, warehouseId, 2, 'order-3', tx),
       );
 
       expect(reserved).toBe(false);
@@ -202,7 +191,7 @@ describe('tx-aware order and inventory queries on real Postgres', () => {
         testDb.db.transaction(async (tx) => {
           const created = await orderQueries.create(orderInput(productId, variantId), tx);
           orderId = created.order.id;
-          await inventoryQueries.reserveStock(variantId, warehouseId, 2, String(orderId), tx);
+          await reserveStock(variantId, warehouseId, 2, String(orderId), tx);
           throw new Rollback();
         }),
       ).rejects.toThrow(Rollback);
@@ -215,17 +204,11 @@ describe('tx-aware order and inventory queries on real Postgres', () => {
     it('rolls back release, metadata and payment updates with the caller transaction', async () => {
       const { productId, variantId, warehouseId } = await stockedVariant();
       const { order } = await orderQueries.create(orderInput(productId, variantId));
-      await inventoryQueries.reserveStock(variantId, warehouseId, 2, String(order.id));
+      await reserveStock(variantId, warehouseId, 2, String(order.id));
 
       await expect(
         testDb.db.transaction(async (tx) => {
-          await inventoryQueries.releaseReservation(
-            variantId,
-            warehouseId,
-            2,
-            String(order.id),
-            tx,
-          );
+          await releaseReservation(variantId, warehouseId, 2, String(order.id), tx);
           await orderQueries.updateOrder(order.id, { adminNotes: 'cancelled' }, tx);
           throw new Rollback();
         }),

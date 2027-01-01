@@ -1,7 +1,6 @@
 import type { OrderStatus, Locale } from '@findeg/domain';
 import React from 'react';
-import { OrderStatusSchema } from '@findeg/orders';
-import { orderQueries } from '@findeg/db/queries';
+import { orderQueries, OrderStatusSchema } from '@findeg/orders';
 import { DEFAULT_LOCALE } from '@findeg/catalog';
 import { OrderStatusUpdateEmail } from '../../notifications';
 import { isNotifiedOrderStatus, type OutboxHandler } from '../domain/types';

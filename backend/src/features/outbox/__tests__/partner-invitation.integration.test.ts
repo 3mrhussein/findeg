@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq, like } from 'drizzle-orm';
-import { outbox, partnerInvitationTokens, businessPartners, users } from '@findeg/db/schema';
+import { users } from '@findeg/db/schema/identity';
+import { partnerInvitationTokens, businessPartners } from '@findeg/db/schema/partners';
+import { outbox } from '@findeg/db/schema/platform';
 import { connectToTestDatabase, type TestDatabase } from '../../../../../configs/vitest/postgres';
 import {
   createPartnerMembershipServices,

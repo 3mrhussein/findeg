@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
-import { products, productVariants, inventoryBalances, warehouses } from '@findeg/db/schema';
+import { products, productVariants } from '@findeg/db/schema/catalog';
+import { inventoryBalances, warehouses } from '@findeg/db/schema/inventory';
 import {
   getAllBalances,
   getAvailableQuantitiesByVariantIds,

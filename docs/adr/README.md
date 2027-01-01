@@ -42,6 +42,7 @@ ADRs 0003, 0004, 0007, 0010, 0011, 0013 and 0014 predate ADRs 0022-0029. Where t
 - [Partner Rewards deferred: phase one keeps only Order attribution and its reads](0013-partner-rewards-deferred-to-attributed-order-reads.md)
 - [FindEg Staff author School Supply Lists and Partner School Profiles](0014-staff-author-school-supply-lists.md)
 
-## Hosting and privacy
+## Hosting, security and privacy
 
 - [Hosting, personal-data gate and staging defaults](0029-hosting-privacy-and-staging-defaults.md)
+- [Security baseline (SEC-1)](0030-security-baseline.md)

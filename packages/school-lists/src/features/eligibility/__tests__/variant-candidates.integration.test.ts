@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { attributes, categories, productVariants, products, variantAttributes } from '@findeg/db';
+import {
+  attributes,
+  categories,
+  productVariants,
+  products,
+  variantAttributes,
+} from '@findeg/db/schema/catalog';
 import { findVariantCandidatesForCategory, listAttributeValuesForCategory } from '@findeg/catalog';
 import {
   connectToTestDatabase,

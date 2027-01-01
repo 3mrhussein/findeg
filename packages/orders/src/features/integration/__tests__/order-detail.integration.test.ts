@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { orderItems, orders, users } from '@findeg/db/schema';
-import { PERMISSION_CODES } from '@findeg/db';
+import { users } from '@findeg/db/schema/identity';
+import { orderItems, orders } from '@findeg/db/schema/orders';
+import { PERMISSION_CODES } from '@findeg/db/types';
 import { createOrders, type OrderStaffActor } from '@findeg/orders';
 import {
   connectToTestDatabase,

@@ -37,5 +37,6 @@ export type {
   FeatureFlagRow,
   Notification as NotificationRow,
   OutboxRow,
+  OutboxStatus,
   TimerRow,
 } from '@findeg/db/schema/platform';

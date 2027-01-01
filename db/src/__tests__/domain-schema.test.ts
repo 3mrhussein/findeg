@@ -9,17 +9,11 @@ import {
   ORDER_REFERENCE_PATTERN,
   orderReference,
 } from '@findeg/domain';
-import {
-  orders,
-  generateOrderReference,
-  businessPartners,
-  partnerInvitations,
-  partnerMemberships,
-  schoolSupplyLists,
-  schoolSupplyListItems,
-  listOffers,
-  outbox,
-} from '../schema';
+import { orders, generateOrderReference } from '../schema/orders';
+import { businessPartners, partnerInvitations, partnerMemberships } from '../schema/partners';
+import { outbox } from '../schema/platform';
+import { listOffers } from '../schema/pricing';
+import { schoolSupplyLists, schoolSupplyListItems } from '../schema/school-lists';
 
 it('database Order References use the domain format', () => {
   for (let i = 0; i < 32; i += 1) {

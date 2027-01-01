@@ -1,12 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import {
-  businessPartners,
-  categories,
-  partnerSchoolProfiles,
-  products,
-  productVariants,
-} from '@findeg/db';
+import { categories, products, productVariants } from '@findeg/db/schema/catalog';
+import { businessPartners } from '@findeg/db/schema/partners';
+import { partnerSchoolProfiles } from '@findeg/db/schema/school-lists';
 import {
   connectToTestDatabase,
   type TestDatabase,

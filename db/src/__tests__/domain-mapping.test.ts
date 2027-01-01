@@ -16,16 +16,11 @@ import {
   mapSupplyList,
   nullableMoney,
 } from '../mapping';
-import {
-  orders,
-  orderItems,
-  productVariants,
-  schoolSupplyLists,
-  businessPartners,
-  partnerMemberships,
-  schoolSupplyListItems,
-  discountRules,
-} from '../schema';
+import { productVariants } from '../schema/catalog';
+import { orders, orderItems } from '../schema/orders';
+import { businessPartners, partnerMemberships } from '../schema/partners';
+import { discountRules } from '../schema/pricing';
+import { schoolSupplyLists, schoolSupplyListItems } from '../schema/school-lists';
 
 describe('persistence domain projections', () => {
   it('maps decimal strings exactly and preserves nullable amounts', () => {

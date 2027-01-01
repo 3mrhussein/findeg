@@ -1,16 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import {
-  categories,
-  inventoryBalances,
-  orders,
-  outbox,
-  products,
-  productVariants,
-  stockMovements,
-  users,
-  warehouses,
-} from '@findeg/db/schema';
+import { categories, products, productVariants } from '@findeg/db/schema/catalog';
+import { users } from '@findeg/db/schema/identity';
+import { inventoryBalances, stockMovements, warehouses } from '@findeg/db/schema/inventory';
+import { orders } from '@findeg/db/schema/orders';
+import { outbox } from '@findeg/db/schema/platform';
 import { createCheckoutService as createOrderCheckoutService } from '@findeg/orders';
 import { enqueue } from '../index';
 import { createOutbox, retryOutbox, type EmailProvider, type OutgoingEmail } from '../index';

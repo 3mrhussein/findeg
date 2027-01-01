@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { businessPartners, partnerMemberships, users } from '@findeg/db/schema';
+import { users } from '@findeg/db/schema/identity';
+import { businessPartners, partnerMemberships } from '@findeg/db/schema/partners';
 import {
   type PartnerMembershipStatus,
   type BusinessPartnerStatus as PartnerStatus,

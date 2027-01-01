@@ -1,0 +1,132 @@
+{
+  "fileLevelExports": {
+    "frontend/dashboard/src/actions/auth-actions.ts": ["loginAction", "logoutAction"],
+    "frontend/dashboard/src/actions/outbox-actions.ts": ["retryOutboxAction"],
+    "frontend/dashboard/src/actions/profile-actions.ts": ["updateMyProfileAction"],
+    "frontend/dashboard/src/app/[locale]/(dashboard)/partners/_actions/invitations.ts": [
+      "inviteAction",
+      "resendInvitationAction",
+      "revokeInvitationAction"
+    ],
+    "frontend/dashboard/src/app/[locale]/(dashboard)/partners/_actions/memberships.ts": [
+      "updateMembershipAction"
+    ],
+    "frontend/dashboard/src/app/[locale]/(dashboard)/partners/_actions/partners.ts": [
+      "savePartnerAction"
+    ],
+    "frontend/dashboard/src/app/[locale]/(dashboard)/partners/_actions/status.ts": [
+      "changePartnerStatusAction"
+    ],
+    "frontend/dashboard/src/app/[locale]/(dashboard)/products/actions.ts": [
+      "bulkActivateAction",
+      "bulkDeactivateAction",
+      "bulkDeleteAction"
+    ],
+    "frontend/dashboard/src/app/[locale]/(dashboard)/school-lists/_actions/lists.ts": [
+      "addItemAction",
+      "archiveListAction",
+      "cloneListAction",
+      "createDraftAction",
+      "getCategoryOptionsAction",
+      "getCategoryVariantsAction",
+      "publishListAction",
+      "removeItemAction",
+      "reorderItemsAction",
+      "updateDraftAction",
+      "updateItemAction"
+    ],
+    "frontend/dashboard/src/app/[locale]/(dashboard)/school-lists/_actions/offer.ts": [
+      "clearOfferAction",
+      "saveOfferAction"
+    ],
+    "frontend/dashboard/src/data/access/actions.ts": [
+      "createAdminAction",
+      "createRoleAction",
+      "deleteRoleAction",
+      "setPermissionOverridesAction",
+      "updateAdminAction",
+      "updateRolePermissionsAction"
+    ],
+    "frontend/dashboard/src/data/brands/actions.ts": [
+      "checkBrandSlugAvailableAction",
+      "createBrandAction",
+      "deleteBrandAction",
+      "toggleBrandStatusAction",
+      "updateBrandAction"
+    ],
+    "frontend/dashboard/src/data/categories/actions.ts": [
+      "checkCategorySlugAvailableAction",
+      "createCategoryAction",
+      "deleteCategoryAction",
+      "moveCategoryDownAction",
+      "moveCategoryUpAction",
+      "reorderCategoriesAction",
+      "updateCategoryAction"
+    ],
+    "frontend/dashboard/src/data/collections/actions.ts": [
+      "checkCollectionSlugAvailableAction",
+      "createCollectionAction",
+      "deleteCollectionAction",
+      "reorderCollectionsAction",
+      "updateCollectionAction"
+    ],
+    "frontend/dashboard/src/data/inventory/actions.ts": ["bulkUpdateStock", "updateStock"],
+    "frontend/dashboard/src/data/orders/actions.ts": [
+      "addOrderNoteAction",
+      "bulkUpdateOrderStatusAction",
+      "refundOrderAction",
+      "updateOrderPaymentStatusAction",
+      "updateOrderStatusAction"
+    ],
+    "frontend/dashboard/src/data/products/actions.ts": [
+      "checkSkuAvailable",
+      "checkSlugAvailable",
+      "createProduct",
+      "deleteProduct",
+      "generateVariants",
+      "importProducts",
+      "setProductStatus",
+      "updateProduct"
+    ],
+    "frontend/dashboard/src/data/tags/actions.ts": [
+      "bulkDeleteTagsAction",
+      "bulkUpdateTagsStatusAction",
+      "checkTagSlugAvailableAction",
+      "createTagAction",
+      "deleteTagAction",
+      "getDistinctTagGroupsAction",
+      "getTagProductCountAction",
+      "toggleTagStatusAction",
+      "updateTagAction"
+    ],
+    "frontend/storefront/src/app/[locale]/partner/[code]/actions.ts": ["leaveAction"],
+    "frontend/storefront/src/app/[locale]/partner/[code]/invitations/actions.ts": [
+      "inviteAction",
+      "resendInvitationAction",
+      "revokeInvitationAction"
+    ],
+    "frontend/storefront/src/app/[locale]/partner/[code]/members/actions.ts": [
+      "updateMemberAction"
+    ],
+    "frontend/storefront/src/app/[locale]/partner/invitations/[token]/actions.ts": [
+      "acceptInvitationAction",
+      "switchAccountAction"
+    ],
+    "frontend/storefront/src/data/auth/actions.ts": ["logout", "logoutAction"],
+    "frontend/storefront/src/data/catalog/actions.ts": [
+      "getCategoryTreeAction",
+      "getProductPricingAction"
+    ],
+    "frontend/storefront/src/data/user/actions.ts": [
+      "getCurrentUserAction",
+      "updateProfile",
+      "updateProfileAction"
+    ]
+  },
+  "inlineUseServerFiles": [
+    "frontend/dashboard/src/app/[locale]/(dashboard)/brands/_components/BrandsContent.tsx",
+    "frontend/dashboard/src/app/[locale]/(dashboard)/categories/_components/CategoriesContent.tsx",
+    "frontend/storefront/src/app/[locale]/(storefront)/(user)/my-account/page.tsx",
+    "frontend/storefront/src/app/[locale]/(storefront)/(user)/my-account/settings/page.tsx"
+  ]
+}
