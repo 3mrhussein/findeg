@@ -5,6 +5,7 @@ import { withCatalogTransaction, type CatalogTransaction } from '../../../../hel
 import type { BrandInput } from '../../../catalog-brand-input';
 import { translationMapBy } from '../../../catalog-locale';
 import { recordCatalogMutation, type CatalogActor } from '../../../events';
+import { refreshSearchForBrand } from '../../../search';
 import { CATALOG_ERROR_CODES } from '../../constants';
 import type { BrandCommandInput, CatalogCommandOptions, CatalogErrorCode } from '../../types';
 import { commandNow, toBrandAuditSnapshot, type BrandRow } from '../shared';
@@ -124,6 +125,8 @@ export async function updateBrand(
       .returning();
     const updated = updatedRows.at(0);
     assertInvariant(updated, `Brand ${String(id)} disappeared during update`);
+
+    await refreshSearchForBrand(id, tx);
 
     await recordCatalogMutation(tx, {
       actor,

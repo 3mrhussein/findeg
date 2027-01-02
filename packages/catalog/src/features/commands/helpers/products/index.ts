@@ -11,6 +11,7 @@ import { assertInvariant, err, ok, type Result } from '@findeg/domain-errors';
 import { withCatalogTransaction, type CatalogTransaction } from '../../../../helpers/database';
 import { asTranslationMap } from '../../../catalog-locale';
 import { recordCatalogMutation, type CatalogActor } from '../../../events';
+import { refreshSearchForProduct } from '../../../search';
 import { CATALOG_ERROR_CODES } from '../../constants';
 import type {
   CatalogErrorCode,
@@ -233,6 +234,8 @@ export async function createProduct(
         input.isActive && variantIsActive ? now : null,
       );
     }
+
+    await refreshSearchForProduct(created.id, tx);
 
     await recordCatalogMutation(tx, {
       actor,
@@ -650,6 +653,8 @@ export async function updateProduct(
       );
     }
 
+    await refreshSearchForProduct(productId, tx);
+
     await recordCatalogMutation(tx, {
       actor,
       entityType: 'product',
@@ -768,6 +773,8 @@ export async function duplicateProduct(
         })),
       );
     }
+
+    await refreshSearchForProduct(newSpu.id, tx);
 
     await recordCatalogMutation(tx, {
       actor,

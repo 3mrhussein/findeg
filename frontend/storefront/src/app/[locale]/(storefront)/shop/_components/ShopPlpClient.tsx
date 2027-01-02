@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { usePathname, useRouter } from '@i18n/navigation';
 import { useTranslations } from 'next-intl';
@@ -20,7 +20,7 @@ import { Button } from '@findeg/ui';
 import { IconTooltip } from '@findeg/ui';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@findeg/ui';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@findeg/ui';
-import { FilterPanel, type FilterPanelBrand } from './FilterPanel';
+import { FilterPanel } from './FilterPanel';
 import { ProductCard, type ProductCardBrand } from './ProductCard';
 import type { ShopPlpFilters, ShopPlpSort, ShopPlpViewModel } from '@data/catalog/types';
 import { SHOP_PLP_PAGE_SIZES } from '@data/catalog/plp-query';
@@ -65,28 +65,6 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
   const searchParams = useSearchParams();
 
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
-  const [loadedBrands, setLoadedBrands] = useState<FilterPanelBrand[]>([]);
-
-  useEffect(() => {
-    const abort = new AbortController();
-
-    const loadBrands = async () => {
-      try {
-        const response = await fetch('/api/v1/brands?active=true', {
-          signal: abort.signal,
-          cache: 'no-store',
-        });
-        if (!response.ok) return;
-        const data = (await response.json()) as FilterPanelBrand[];
-        setLoadedBrands(data || []);
-      } catch {
-        // Best-effort preload.
-      }
-    };
-
-    void loadBrands();
-    return () => abort.abort();
-  }, []);
 
   const shopRootPath = useMemo(() => {
     const index = pathname.indexOf('/shop');
@@ -96,15 +74,14 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
 
   const brandById = useMemo(() => {
     const map = new Map<number, ProductCardBrand>();
-    for (const brand of loadedBrands) {
-      map.set(brand.id, {
-        id: brand.id,
-        name: brand.name,
-        logoUrl: brand.logoUrl,
-      });
+    for (const option of vm.brandOptions) {
+      const id = Number(option.id);
+      if (Number.isInteger(id)) {
+        map.set(id, { id, name: option.label });
+      }
     }
     return map;
-  }, [loadedBrands]);
+  }, [vm.brandOptions]);
 
   const pushWithMutation = (
     mutate: (params: URLSearchParams) => void,
@@ -272,6 +249,8 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
             <FilterPanel
               locale={vm.locale}
               categorySlugPath={vm.categorySlugPath}
+              categoryOptions={vm.categoryOptions}
+              brandOptions={vm.brandOptions}
               filters={vm.filters}
               minPriceBound={vm.minPriceBound}
               maxPriceBound={vm.maxPriceBound}
@@ -279,7 +258,6 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
               onApplyFilters={handleApplyFilters}
               onClearAll={handleClearAll}
               onCategoryChange={handleCategoryChange}
-              onBrandsLoaded={setLoadedBrands}
               onApplyComplete={() => setIsMobileFilterOpen(false)}
             />
           </SheetContent>
@@ -292,6 +270,8 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
             <FilterPanel
               locale={vm.locale}
               categorySlugPath={vm.categorySlugPath}
+              categoryOptions={vm.categoryOptions}
+              brandOptions={vm.brandOptions}
               filters={vm.filters}
               minPriceBound={vm.minPriceBound}
               maxPriceBound={vm.maxPriceBound}
@@ -299,7 +279,6 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
               onApplyFilters={handleApplyFilters}
               onClearAll={handleClearAll}
               onCategoryChange={handleCategoryChange}
-              onBrandsLoaded={setLoadedBrands}
             />
           </div>
         </aside>

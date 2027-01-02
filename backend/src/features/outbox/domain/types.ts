@@ -40,6 +40,7 @@ export {
 } from '@findeg/orders';
 
 export { ORDER_STATUS_KIND, orderStatusId } from '@findeg/orders';
+export { CATALOG_CHANGED_KIND, catalogChangedId } from '@findeg/catalog';
 export { NOTIFIED_ORDER_STATUSES, isNotifiedOrderStatus } from '@findeg/domain';
 export type { NotifiedOrderStatus } from '@findeg/domain';
 

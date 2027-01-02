@@ -9,11 +9,11 @@ A physical place that holds stock. Only active warehouses are sold from.
 _Avoid_: Store, location, branch
 
 **Stock Balance**:
-The units of one variant physically in one warehouse, and how many of them are held by Stock Reservations.
+The units of one Base Variant physically in one warehouse, measured in **base units**, and how many of those base units are held by Stock Reservations.
 _Avoid_: Inventory row, stock record
 
 **Available Stock**:
-What can still be sold of a variant: in each active warehouse, units on hand minus units reserved, never below zero, summed over those warehouses. A warehouse with more reserved than on hand counts as zero.
+What can still be sold of a Base Variant, measured in **base units**: in each active warehouse, units on hand minus units reserved, never below zero, summed over those warehouses. A warehouse with more reserved than on hand counts as zero. For a Pack, sellable units equal `floor(Available Stock / base_unit_quantity)`.
 _Avoid_: Stock, quantity, on hand
 
 **Stock Level**:

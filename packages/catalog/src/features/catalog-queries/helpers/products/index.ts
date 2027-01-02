@@ -1,8 +1,23 @@
-import { and, asc, count, desc, eq, gte, inArray, lte, ne, sql, type SQL } from 'drizzle-orm';
 import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  lte,
+  ne,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import {
+  attributeOptions,
   attributes as attributeTable,
   brands,
   categories,
+  categoryAttributes,
   products,
   productTags,
   productVariants,
@@ -11,6 +26,7 @@ import {
 } from '@findeg/db/schema/catalog';
 import type { ID, TranslationMap } from '@findeg/db/types';
 import { resolveCatalogExecutor, type CatalogExecutor } from '../../../../helpers/database';
+import type { AttributeFilter } from '../../../catalog-i-attribute-repository/types';
 
 export type ProductRow = typeof products.$inferSelect;
 export type VariantRow = typeof productVariants.$inferSelect;
@@ -24,6 +40,32 @@ export interface ProductAttributeValueRow {
   valueText?: string;
 }
 
+export type AvailableBaseUnitsMap = ReadonlyMap<number, number> | Readonly<Record<string, number>>;
+
+export interface VariantPackRef {
+  readonly id: number;
+  readonly productId: number;
+  readonly baseVariantId: number | null;
+  readonly baseUnitQuantity: number;
+}
+
+export interface CategoryFilterableAttributeOption {
+  readonly id: number;
+  readonly key: string;
+  readonly localizedLabel: (typeof attributeTable.$inferSelect)['localizedLabel'];
+  readonly sortOrder: number;
+}
+
+export interface CategoryFilterableAttribute {
+  readonly id: number;
+  readonly key: string;
+  readonly dataType: string;
+  readonly unit: string | null;
+  readonly localizedLabel: (typeof attributeTable.$inferSelect)['localizedLabel'];
+  readonly sortOrder: number;
+  readonly options: CategoryFilterableAttributeOption[];
+}
+
 export type ProductListingSort = 'newest' | 'price_asc' | 'price_desc';
 
 export interface ProductFiltersInput {
@@ -33,9 +75,67 @@ export interface ProductFiltersInput {
   brandIds?: ID[];
   minPrice?: number;
   maxPrice?: number;
+  inStockOnly?: boolean;
+  /** Available base units keyed by base variant ID, supplied by `@findeg/inventory` at the app seam. */
+  availableBaseByVariantId?: AvailableBaseUnitsMap;
+  attributeFilters?: AttributeFilter[];
   offset?: number;
   limit?: number;
   sort?: ProductListingSort;
+}
+
+function readAvailableBaseUnits(map: AvailableBaseUnitsMap, baseVariantId: number): number {
+  if (map instanceof Map) {
+    const value: unknown = map.get(baseVariantId);
+    return typeof value === 'number' ? value : 0;
+  }
+  const record = map as Readonly<Record<string, number>>;
+  return record[String(baseVariantId)] ?? 0;
+}
+
+/**
+ * Pack-aware availability check: a variant is in stock iff `floor(availableBase / baseUnitQuantity) > 0`.
+ */
+export function isVariantInStockForBase(
+  variant: Pick<VariantPackRef, 'id' | 'baseVariantId' | 'baseUnitQuantity'>,
+  availableBaseByVariantId: AvailableBaseUnitsMap,
+): boolean {
+  const baseId = variant.baseVariantId ?? variant.id;
+  const units = Math.max(1, variant.baseUnitQuantity);
+  const available = readAvailableBaseUnits(availableBaseByVariantId, baseId);
+  return Math.floor(available / units) > 0;
+}
+
+/**
+ * Returns IDs of active variants with at least 1 sellable unit/pack available.
+ */
+export function resolveInStockVariantIdsForMap(
+  variants: readonly Pick<VariantPackRef, 'id' | 'baseVariantId' | 'baseUnitQuantity'>[],
+  availableBaseByVariantId: AvailableBaseUnitsMap,
+): number[] {
+  const result: number[] = [];
+  for (const variant of variants) {
+    if (isVariantInStockForBase(variant, availableBaseByVariantId)) {
+      result.push(variant.id);
+    }
+  }
+  return result;
+}
+
+/**
+ * Returns distinct product IDs having at least one active variant with `floor(availableBase / baseUnitQuantity) > 0`.
+ */
+export function resolveInStockProductIdsForMap(
+  variants: readonly VariantPackRef[],
+  availableBaseByVariantId: AvailableBaseUnitsMap,
+): number[] {
+  const productIds = new Set<number>();
+  for (const variant of variants) {
+    if (isVariantInStockForBase(variant, availableBaseByVariantId)) {
+      productIds.add(variant.productId);
+    }
+  }
+  return [...productIds];
 }
 
 export interface CreateProductInput {
@@ -188,6 +288,53 @@ export async function getFiltered(
   }
   if (filters.maxPrice !== undefined) {
     conditions.push(lte(defaultVariant.basePrice, String(filters.maxPrice)));
+  }
+  if (filters.inStockOnly) {
+    if (!filters.availableBaseByVariantId) {
+      return { products: [], total: 0 };
+    }
+    const activeVariants = await exec
+      .select({
+        id: productVariants.id,
+        productId: productVariants.productId,
+        baseVariantId: productVariants.baseVariantId,
+        baseUnitQuantity: productVariants.baseUnitQuantity,
+      })
+      .from(productVariants)
+      .where(eq(productVariants.isActive, true));
+    const inStockProductIds = resolveInStockProductIdsForMap(
+      activeVariants,
+      filters.availableBaseByVariantId,
+    );
+    if (inStockProductIds.length === 0) {
+      return { products: [], total: 0 };
+    }
+    conditions.push(inArray(products.id, inStockProductIds));
+  }
+  if (filters.attributeFilters && filters.attributeFilters.length > 0) {
+    for (const attrFilter of filters.attributeFilters) {
+      const values = Array.isArray(attrFilter.value)
+        ? attrFilter.value.map(String)
+        : [String(attrFilter.value)];
+      if (values.length === 0) continue;
+      conditions.push(
+        exists(
+          exec
+            .select({ one: sql<number>`1` })
+            .from(variantAttributes)
+            .innerJoin(productVariants, eq(productVariants.id, variantAttributes.variantId))
+            .innerJoin(attributeTable, eq(attributeTable.id, variantAttributes.attributeId))
+            .where(
+              and(
+                eq(productVariants.productId, products.id),
+                eq(productVariants.isActive, true),
+                eq(attributeTable.key, attrFilter.attributeKey),
+                inArray(variantAttributes.valueText, values),
+              ),
+            ),
+        ),
+      );
+    }
   }
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -526,4 +673,111 @@ export async function update(
     .where(eq(products.id, id))
     .returning();
   return rows.at(0) ?? null;
+}
+
+/**
+ * Lists all active variant pack references so callers can resolve base-variant IDs
+ * and apply pack-aware stock checks (`floor(availableBase / baseUnitQuantity) > 0`).
+ */
+export async function listActiveVariantPackRefs(
+  executor?: CatalogExecutor,
+): Promise<VariantPackRef[]> {
+  const exec = await resolveCatalogExecutor(executor);
+  return exec
+    .select({
+      id: productVariants.id,
+      productId: productVariants.productId,
+      baseVariantId: productVariants.baseVariantId,
+      baseUnitQuantity: productVariants.baseUnitQuantity,
+    })
+    .from(productVariants)
+    .where(eq(productVariants.isActive, true));
+}
+
+/**
+ * Returns filterable active attribute definitions for a category, inheriting
+ * definitions bound to any ancestor category along `categories.path`.
+ */
+export async function getFilterableAttributesForCategory(
+  categoryId: number,
+  executor?: CatalogExecutor,
+): Promise<CategoryFilterableAttribute[]> {
+  const exec = await resolveCatalogExecutor(executor);
+  const catRows = await exec
+    .select({ id: categories.id, path: categories.path })
+    .from(categories)
+    .where(eq(categories.id, categoryId))
+    .limit(1);
+  const category = catRows.at(0);
+  if (!category) return [];
+
+  const ancestorIds = category.path
+    .split('/')
+    .map((part) => Number(part))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  if (!ancestorIds.includes(category.id)) {
+    ancestorIds.push(category.id);
+  }
+
+  const boundRows = await exec
+    .select({
+      id: attributeTable.id,
+      key: attributeTable.key,
+      dataType: attributeTable.dataType,
+      unit: attributeTable.unit,
+      localizedLabel: attributeTable.localizedLabel,
+      sortOrder: attributeTable.sortOrder,
+    })
+    .from(categoryAttributes)
+    .innerJoin(attributeTable, eq(attributeTable.id, categoryAttributes.attributeId))
+    .where(
+      and(
+        inArray(categoryAttributes.categoryId, ancestorIds),
+        eq(attributeTable.isFilterable, true),
+        eq(attributeTable.isActive, true),
+      ),
+    )
+    .orderBy(asc(attributeTable.sortOrder), asc(attributeTable.id));
+
+  const seen = new Set<number>();
+  const uniqueAttrs = boundRows.filter((row) => {
+    if (seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  });
+
+  if (uniqueAttrs.length === 0) return [];
+
+  const enumIds = uniqueAttrs.filter((a) => a.dataType === 'enum').map((a) => a.id);
+  const optionsByAttr = new Map<number, CategoryFilterableAttributeOption[]>();
+  if (enumIds.length > 0) {
+    const optRows = await exec
+      .select({
+        id: attributeOptions.id,
+        attributeId: attributeOptions.attributeId,
+        key: attributeOptions.key,
+        localizedLabel: attributeOptions.localizedLabel,
+        sortOrder: attributeOptions.sortOrder,
+      })
+      .from(attributeOptions)
+      .where(
+        and(inArray(attributeOptions.attributeId, enumIds), eq(attributeOptions.isActive, true)),
+      )
+      .orderBy(asc(attributeOptions.sortOrder), asc(attributeOptions.id));
+    for (const opt of optRows) {
+      const list = optionsByAttr.get(opt.attributeId) ?? [];
+      list.push({
+        id: opt.id,
+        key: opt.key,
+        localizedLabel: opt.localizedLabel,
+        sortOrder: opt.sortOrder,
+      });
+      optionsByAttr.set(opt.attributeId, list);
+    }
+  }
+
+  return uniqueAttrs.map((attr) => ({
+    ...attr,
+    options: optionsByAttr.get(attr.id) ?? [],
+  }));
 }

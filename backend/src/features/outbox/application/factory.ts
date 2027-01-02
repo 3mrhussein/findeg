@@ -2,6 +2,7 @@ import { outbox } from '@findeg/platform';
 import { createPartnerMembershipServices, type IInvitationService } from '@findeg/partners';
 import { OutboxService } from './OutboxService';
 import {
+  CATALOG_CHANGED_KIND,
   GUEST_ACCESS_KIND,
   ORDER_ACCEPTED_KIND,
   ORDER_CONFIRMED_KIND,
@@ -19,6 +20,7 @@ import { createPartnerInvitationHandler } from '../infrastructure/partner-invita
 import { createOrderStatusHandler } from '../infrastructure/order-status-handler';
 import { createOrderAcceptedHandler } from '../infrastructure/order-accepted-handler';
 import { createOrderConfirmedHandler } from '../infrastructure/order-confirmed-handler';
+import { createCatalogChangedHandler } from '../infrastructure/catalog-changed-handler';
 
 export interface OutboxOptions {
   /** Defaults to logging adapter in staging/`MAIL_ADAPTER=log`, Resend otherwise. */
@@ -34,6 +36,7 @@ export interface OutboxOptions {
 export function createOutboxHandlers(options: OutboxOptions = {}): OutboxHandlers {
   const emailProvider = options.emailProvider ?? createDefaultEmailProvider(options.writeLog);
   return {
+    [CATALOG_CHANGED_KIND]: createCatalogChangedHandler({ writeLog: options.writeLog }),
     [ORDER_ACCEPTED_KIND]: createOrderAcceptedHandler(emailProvider),
     [ORDER_CONFIRMED_KIND]: createOrderConfirmedHandler(options.writeLog),
     [ORDER_STATUS_KIND]: createOrderStatusHandler(emailProvider),

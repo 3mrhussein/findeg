@@ -14,14 +14,12 @@ export interface Product extends Omit<BaseProduct, 'variants'> {
   isNew?: boolean;
 }
 
+/**
+ * Slim storefront variant DTO: omits `costPrice` and per-warehouse balances.
+ */
 export interface Variant extends BaseVariant {
-  inventory?: {
-    warehouseActive?: boolean;
-    onHand: number;
-    reserved: number;
-    warehouseId?: number;
-    warehouseCode?: string;
-  }[];
+  availableUnits?: number;
+  inStock?: boolean;
 }
 
 export type Brand = BaseBrand;

@@ -19,7 +19,6 @@ export {
   type Locale,
   type TranslationMap,
 } from './features/catalog-locale';
-export { CACHE_TAGS } from './features/catalog-cache-tags';
 export { API_SUCCESS_MESSAGES, DOMAIN_DEFAULTS } from './features/catalog-messages';
 
 // ─── Catalog domain types & accessors ─────────────────────────────────────────
@@ -96,12 +95,21 @@ export {
 export {
   findVariantCandidatesForCategory,
   getProductsByIds,
+  getFilterableAttributesForCategory,
+  getFilteredProducts,
+  isVariantInStockForBase,
+  listActiveVariantPackRefs,
+  resolveInStockProductIdsForMap,
+  resolveInStockVariantIdsForMap,
   getVariantDisplayDetails,
   getVariantsByIds,
   listAttributeValuesForCategory,
   lockVariantsForShare,
   stockUnits,
   type AttributeValues,
+  type AvailableBaseUnitsMap,
+  type CategoryFilterableAttribute,
+  type CategoryFilterableAttributeOption,
   type LockedVariantShareRow,
   type ProductRow,
   type StockTotalsByVariantIdsPort,
@@ -109,6 +117,7 @@ export {
   type VariantCandidateFilter,
   type VariantCandidateRow,
   type VariantDisplayDetail,
+  type VariantPackRef,
   type VariantRow,
 } from './features/catalog-queries';
 export type {

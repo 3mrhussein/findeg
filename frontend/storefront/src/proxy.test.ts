@@ -51,7 +51,7 @@ describe('storefront proxy', () => {
     expect(regex.test('/en/products')).toBe(true);
     expect(regex.test('/ar/checkout')).toBe(true);
     expect(regex.test('/api/health')).toBe(true);
-    expect(regex.test('/api/v1/brands')).toBe(true);
+    expect(regex.test('/api/internal/revalidate')).toBe(true);
     expect(regex.test('/robots.txt')).toBe(true);
     expect(regex.test('/_next/static/chunks/main.js')).toBe(false);
     expect(regex.test('/_next/image')).toBe(false);
@@ -67,7 +67,7 @@ describe('storefront proxy', () => {
     for (const req of [
       new NextRequest('http://localhost:3000/en/products'),
       new NextRequest('http://localhost:3000/ar/checkout', { method: 'POST' }),
-      new NextRequest('http://localhost:3000/api/v1/brands'),
+      new NextRequest('http://localhost:3000/api/internal/revalidate', { method: 'POST' }),
     ]) {
       const response = proxy(req);
       expect(response.status).toBe(401);
@@ -133,7 +133,8 @@ describe('storefront proxy', () => {
     expect(pageResponse.headers.get('location')).toMatch(/\/(ar|en)$/);
 
     const apiResponse = proxy(
-      new NextRequest('http://localhost:3000/api/v1/brands', {
+      new NextRequest('http://localhost:3000/api/internal/revalidate', {
+        method: 'POST',
         headers: { authorization: basicAuthHeader('tester', 'correct-staging-password') },
       }),
     );

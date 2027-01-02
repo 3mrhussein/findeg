@@ -51,6 +51,13 @@ const nextConfig: NextConfig = {
   },
   // Cache Components - enabled for Next.js 16
   cacheComponents: true,
+  cacheLife: {
+    catalog: {
+      stale: 60,
+      revalidate: 900,
+      expire: 86400,
+    },
+  },
 
   // Turbopack configuration for monorepo support
   turbopack: {

@@ -7,7 +7,6 @@ import {
   ChevronDown,
   FolderTree,
   PackageCheck,
-  Percent,
   Search,
   Tag,
   Wallet,
@@ -23,7 +22,12 @@ import { Badge } from '@findeg/ui';
 import { IconTooltip } from '@findeg/ui';
 import { useDebounce } from '@hooks/use-debounce';
 import { cn } from '@lib/utils';
-import type { ShopPlpDiscount, ShopPlpFacetCounts, ShopPlpFilters } from '@data/catalog/types';
+import type {
+  CategoryFilterOption,
+  FilterOption,
+  ShopPlpFacetCounts,
+  ShopPlpFilters,
+} from '@data/catalog/types';
 
 interface ApiCategoryNode {
   id: number;
@@ -38,9 +42,20 @@ export interface FilterPanelBrand {
   logoUrl?: string | null;
 }
 
+function mapCategoryOptionToNode(option: CategoryFilterOption): ApiCategoryNode {
+  return {
+    id: Number(option.id),
+    slug: option.slug,
+    name: option.label,
+    children: option.children?.map(mapCategoryOptionToNode),
+  };
+}
+
 interface FilterPanelProps {
   locale: string;
   categorySlugPath: string[];
+  categoryOptions: CategoryFilterOption[];
+  brandOptions: FilterOption[];
   filters: ShopPlpFilters;
   minPriceBound: number;
   maxPriceBound: number;
@@ -48,7 +63,6 @@ interface FilterPanelProps {
   onApplyFilters: (filters: ShopPlpFilters) => void;
   onClearAll: () => void;
   onCategoryChange: (slugPath: string[]) => void;
-  onBrandsLoaded?: (brands: FilterPanelBrand[]) => void;
   onApplyComplete?: () => void;
 }
 
@@ -61,7 +75,7 @@ interface CategoryTreeNodeProps {
   depth?: number;
 }
 
-type GroupId = 'categories' | 'brands' | 'price' | 'availability' | 'discount';
+type GroupId = 'categories' | 'brands' | 'price' | 'availability';
 
 function sanitizePriceRange(
   minPrice: number,
@@ -183,8 +197,9 @@ function FilterGroup({
 }
 
 export function FilterPanel({
-  locale,
   categorySlugPath,
+  categoryOptions,
+  brandOptions,
   filters,
   minPriceBound,
   maxPriceBound,
@@ -192,20 +207,21 @@ export function FilterPanel({
   onApplyFilters,
   onClearAll,
   onCategoryChange,
-  onBrandsLoaded,
   onApplyComplete,
 }: FilterPanelProps) {
   const t = useTranslations('Pages.Shop');
 
-  const [categories, setCategories] = useState<ApiCategoryNode[]>([]);
-  const [brands, setBrands] = useState<FilterPanelBrand[]>([]);
+  const categories = useMemo(() => categoryOptions.map(mapCategoryOptionToNode), [categoryOptions]);
+  const brands = useMemo<FilterPanelBrand[]>(
+    () => brandOptions.map((option) => ({ id: Number(option.id), name: option.label })),
+    [brandOptions],
+  );
   const [brandSearch, setBrandSearch] = useState('');
   const [openGroups, setOpenGroups] = useState<Record<GroupId, boolean>>({
     categories: true,
     brands: true,
     price: true,
     availability: true,
-    discount: true,
   });
 
   const [draftFilters, setDraftFilters] = useState<ShopPlpFilters>(filters);
@@ -221,42 +237,6 @@ export function FilterPanel({
       setDraftFilters(filters);
     });
   }, [filters]);
-
-  useEffect(() => {
-    const abort = new AbortController();
-
-    const loadFilters = async () => {
-      try {
-        const [categoriesResponse, brandsResponse] = await Promise.all([
-          fetch(`/api/v1/categories?type=tree&lang=${locale}`, {
-            signal: abort.signal,
-            cache: 'no-store',
-          }),
-          fetch(`/api/v1/brands?active=true`, {
-            signal: abort.signal,
-            cache: 'no-store',
-          }),
-        ]);
-
-        if (!categoriesResponse.ok || !brandsResponse.ok) return;
-
-        const [categoriesJson, brandsJson] = (await Promise.all([
-          categoriesResponse.json(),
-          brandsResponse.json(),
-        ])) as [ApiCategoryNode[], FilterPanelBrand[]];
-
-        setCategories(categoriesJson || []);
-        setBrands(brandsJson || []);
-        onBrandsLoaded?.(brandsJson || []);
-      } catch {
-        // Best-effort fetch for optional enhancement data.
-      }
-    };
-
-    void loadFilters();
-
-    return () => abort.abort();
-  }, [locale, onBrandsLoaded]);
 
   const debouncedPriceRange = useDebounce<[number, number]>(
     [draftFilters.minPrice, draftFilters.maxPrice],
@@ -313,17 +293,6 @@ export function FilterPanel({
     updateAndApply({
       ...draftFilters,
       brandIds: nextBrandIds,
-    });
-  };
-
-  const handleDiscountToggle = (discount: ShopPlpDiscount, checked: boolean) => {
-    const nextDiscounts = checked
-      ? Array.from(new Set([...draftFilters.discounts, discount]))
-      : draftFilters.discounts.filter((entry: ShopPlpDiscount) => entry !== discount);
-
-    updateAndApply({
-      ...draftFilters,
-      discounts: nextDiscounts,
     });
   };
 
@@ -490,41 +459,6 @@ export function FilterPanel({
               })
             }
           />
-        </div>
-      </FilterGroup>
-
-      <FilterGroup
-        icon={<Percent className="size-4 text-primary" />}
-        title={t('DiscountFilterTitle')}
-        open={openGroups.discount}
-        onToggle={() => toggleGroup('discount')}
-      >
-        <div className="space-y-2">
-          <label className="flex cursor-pointer items-center justify-between rounded-md px-1 py-1.5 text-sm">
-            <span className="flex items-center gap-2">
-              <Checkbox
-                checked={draftFilters.discounts.includes('on-sale')}
-                onCheckedChange={(value) => handleDiscountToggle('on-sale', Boolean(value))}
-              />
-              {t('OnSale')}
-            </span>
-            <Badge variant="outline" className="text-[10px]">
-              {facetCounts.discounts.onSale}
-            </Badge>
-          </label>
-
-          <label className="flex cursor-pointer items-center justify-between rounded-md px-1 py-1.5 text-sm">
-            <span className="flex items-center gap-2">
-              <Checkbox
-                checked={draftFilters.discounts.includes('bundle-deals')}
-                onCheckedChange={(value) => handleDiscountToggle('bundle-deals', Boolean(value))}
-              />
-              {t('BundleDeals')}
-            </span>
-            <Badge variant="outline" className="text-[10px]">
-              {facetCounts.discounts.bundleDeals}
-            </Badge>
-          </label>
         </div>
       </FilterGroup>
 
