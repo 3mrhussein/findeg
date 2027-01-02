@@ -43,13 +43,13 @@ function makeTxExecutor(config: {
           for: () => Promise<unknown[]>;
           orderBy: () => Promise<unknown[]> & { for: () => Promise<unknown[]> };
         };
-        promise.limit = vi.fn(async () => rows);
-        promise.for = vi.fn(async () => rows);
+        promise.limit = vi.fn(() => Promise.resolve(rows));
+        promise.for = vi.fn(() => Promise.resolve(rows));
         promise.orderBy = vi.fn(() => {
           const ordered = Promise.resolve(rows) as Promise<unknown[]> & {
             for: () => Promise<unknown[]>;
           };
-          ordered.for = vi.fn(async () => rows);
+          ordered.for = vi.fn(() => Promise.resolve(rows));
           return ordered;
         });
         return promise;
@@ -62,7 +62,7 @@ function makeTxExecutor(config: {
       const promise = Promise.resolve([]) as unknown as Promise<unknown[]> & {
         returning: () => Promise<unknown[]>;
       };
-      promise.returning = vi.fn(async () => insertReturningQueue[insertIdx++] ?? []);
+      promise.returning = vi.fn(() => Promise.resolve(insertReturningQueue[insertIdx++] ?? []));
       return promise;
     }),
   }));
@@ -73,14 +73,14 @@ function makeTxExecutor(config: {
         const promise = Promise.resolve([]) as unknown as Promise<unknown[]> & {
           returning: () => Promise<unknown[]>;
         };
-        promise.returning = vi.fn(async () => updateReturningQueue[updateIdx++] ?? []);
+        promise.returning = vi.fn(() => Promise.resolve(updateReturningQueue[updateIdx++] ?? []));
         return promise;
       }),
     })),
   }));
 
   const del = vi.fn(() => ({
-    where: vi.fn(async () => []),
+    where: vi.fn(() => Promise.resolve([])),
   }));
 
   const tx = { select, insert, update, delete: del };
@@ -281,11 +281,12 @@ describe('product commands', () => {
     const hookFail = await deleteProduct(actor, 10, {
       executor: hookFailExec,
       now,
-      beforeDeleteVariants: async () => {
-        throw new TestDomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'history', {
-          variantIds: [100],
-        });
-      },
+      beforeDeleteVariants: () =>
+        Promise.reject(
+          new TestDomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'history', {
+            variantIds: [100],
+          }),
+        ),
     });
     expect(hookFail.ok).toBe(false);
     if (!hookFail.ok) expect(hookFail.error.code).toBe(CATALOG_ERROR_CODES.HAS_STOCK_HISTORY);
@@ -417,7 +418,7 @@ describe('product commands', () => {
       expect(baseLock.error.code).toBe(CATALOG_ERROR_CODES.FIELD_LOCKED_AFTER_ACTIVATION);
     }
 
-    const beforeDeleteVariants = vi.fn(async () => undefined);
+    const beforeDeleteVariants = vi.fn(() => Promise.resolve(undefined));
     const { executor: delDraftVarExec } = makeTxExecutor({
       selectQueue: [
         [baseProductRow],
@@ -545,11 +546,12 @@ describe('product commands', () => {
       {
         executor: hookUpdExec,
         now,
-        beforeDeleteVariants: async () => {
-          throw new TestDomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'history', {
-            variantIds: [100],
-          });
-        },
+        beforeDeleteVariants: () =>
+          Promise.reject(
+            new TestDomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'history', {
+              variantIds: [100],
+            }),
+          ),
       },
     );
     expect(hookUpd.ok).toBe(false);
@@ -562,11 +564,12 @@ describe('product commands', () => {
     const bulkHook = await bulkDeleteProducts(actor, [10], {
       executor: bulkHookExec,
       now,
-      beforeDeleteVariants: async () => {
-        throw new TestDomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'history', {
-          variantIds: [100],
-        });
-      },
+      beforeDeleteVariants: () =>
+        Promise.reject(
+          new TestDomainError(VARIANT_HAS_INVENTORY_HISTORY_CODE, 'history', {
+            variantIds: [100],
+          }),
+        ),
     });
     expect(bulkHook.ok).toBe(false);
     if (!bulkHook.ok) expect(bulkHook.error.code).toBe(CATALOG_ERROR_CODES.HAS_STOCK_HISTORY);

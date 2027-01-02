@@ -61,7 +61,7 @@ function makeReadExecutor(rowsQueue: unknown[][]) {
       };
       chain.where = vi.fn(() => chain);
       chain.orderBy = vi.fn(() => chain);
-      chain.limit = vi.fn(async () => rows);
+      chain.limit = vi.fn(() => Promise.resolve(rows));
       chain.groupBy = vi.fn(() => chain);
       chain.innerJoin = vi.fn(() => chain);
       return chain;

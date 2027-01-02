@@ -28,8 +28,8 @@ function makeTxExecutor(config: {
           limit: () => Promise<unknown[]>;
           for: () => Promise<unknown[]>;
         };
-        promise.limit = vi.fn(async () => rows);
-        promise.for = vi.fn(async () => rows);
+        promise.limit = vi.fn(() => Promise.resolve(rows));
+        promise.for = vi.fn(() => Promise.resolve(rows));
         return promise;
       }),
     })),
@@ -37,20 +37,20 @@ function makeTxExecutor(config: {
 
   const insert = vi.fn(() => ({
     values: vi.fn(() => ({
-      returning: vi.fn(async () => config.insertReturning ?? []),
+      returning: vi.fn(() => Promise.resolve(config.insertReturning ?? [])),
     })),
   }));
 
   const update = vi.fn(() => ({
     set: vi.fn(() => ({
       where: vi.fn(() => ({
-        returning: vi.fn(async () => config.updateReturning ?? []),
+        returning: vi.fn(() => Promise.resolve(config.updateReturning ?? [])),
       })),
     })),
   }));
 
   const del = vi.fn(() => ({
-    where: vi.fn(async () => []),
+    where: vi.fn(() => Promise.resolve([])),
   }));
 
   const tx = { select, insert, update, delete: del };

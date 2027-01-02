@@ -21,7 +21,6 @@ import {
 describe('Catalog commands & activation locks on real Postgres', () => {
   let testDb: TestDatabase;
   let seq = 0;
-  const actor = { userId: 42, eventKey: '' };
 
   beforeAll(() => {
     testDb = connectToTestDatabase();
@@ -305,8 +304,8 @@ describe('Catalog commands & activation locks on real Postgres', () => {
     // Verify audit_log and catalog.changed v1 outbox row were written in the same tx
     const outboxId = catalogChangedId('products', createdActor.eventKey);
     const [outboxRow] = await testDb.db.select().from(outbox).where(eq(outbox.id, outboxId));
-    expect(outboxRow?.kind).toBe(CATALOG_CHANGED_KIND);
-    expect(outboxRow?.payload).toEqual({ scope: 'products', productIds: [productId] });
+    expect(outboxRow.kind).toBe(CATALOG_CHANGED_KIND);
+    expect(outboxRow.payload).toEqual({ scope: 'products', productIds: [productId] });
 
     const auditRows = await testDb.db
       .select()
@@ -341,7 +340,7 @@ describe('Catalog commands & activation locks on real Postgres', () => {
     }
 
     // Pre-activation without stock history -> calls beforeDeleteVariants and hard deletes
-    const beforeDeleteVariants = vi.fn(async () => undefined);
+    const beforeDeleteVariants = vi.fn(() => Promise.resolve(undefined));
     const delAllowed = await deleteProduct(nextActor(), productId, {
       executor: testDb.db,
       variantIdsWithStockHistory: new Set(),

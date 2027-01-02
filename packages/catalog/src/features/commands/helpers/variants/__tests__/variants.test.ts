@@ -32,8 +32,8 @@ function makeTxExecutor(config: { selectQueue?: unknown[][]; insertReturningQueu
             limit: () => Promise<unknown[]>;
             for: () => Promise<unknown[]>;
           };
-          promise.limit = vi.fn(async () => rows);
-          promise.for = vi.fn(async () => rows);
+          promise.limit = vi.fn(() => Promise.resolve(rows));
+          promise.for = vi.fn(() => Promise.resolve(rows));
           return promise;
         });
       const node = {
@@ -49,19 +49,19 @@ function makeTxExecutor(config: { selectQueue?: unknown[][]; insertReturningQueu
       const promise = Promise.resolve([]) as unknown as Promise<unknown[]> & {
         returning: () => Promise<unknown[]>;
       };
-      promise.returning = vi.fn(async () => insertReturningQueue[insertIdx++] ?? []);
+      promise.returning = vi.fn(() => Promise.resolve(insertReturningQueue[insertIdx++] ?? []));
       return promise;
     }),
   }));
 
   const update = vi.fn(() => ({
     set: vi.fn(() => ({
-      where: vi.fn(async () => []),
+      where: vi.fn(() => Promise.resolve([])),
     })),
   }));
 
   const del = vi.fn(() => ({
-    where: vi.fn(async () => []),
+    where: vi.fn(() => Promise.resolve([])),
   }));
 
   const tx = { select, insert, update, delete: del };

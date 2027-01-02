@@ -38,13 +38,13 @@ function makeTxExecutor(config: {
           for: () => Promise<unknown[]>;
           orderBy: () => Promise<unknown[]>;
         };
-        promise.limit = vi.fn(async () => rows);
-        promise.for = vi.fn(async () => rows);
+        promise.limit = vi.fn(() => Promise.resolve(rows));
+        promise.for = vi.fn(() => Promise.resolve(rows));
         promise.orderBy = vi.fn(() => {
           const ordered = Promise.resolve(rows) as Promise<unknown[]> & {
             for: () => Promise<unknown[]>;
           };
-          ordered.for = vi.fn(async () => rows);
+          ordered.for = vi.fn(() => Promise.resolve(rows));
           return ordered;
         });
         return promise;
@@ -54,7 +54,7 @@ function makeTxExecutor(config: {
 
   const insert = vi.fn(() => ({
     values: vi.fn(() => ({
-      returning: vi.fn(async () => config.insertReturning ?? []),
+      returning: vi.fn(() => Promise.resolve(config.insertReturning ?? [])),
     })),
   }));
 
@@ -64,14 +64,14 @@ function makeTxExecutor(config: {
         const promise = Promise.resolve([]) as unknown as Promise<unknown[]> & {
           returning: () => Promise<unknown[]>;
         };
-        promise.returning = vi.fn(async () => updateReturningQueue[updateIdx++] ?? []);
+        promise.returning = vi.fn(() => Promise.resolve(updateReturningQueue[updateIdx++] ?? []));
         return promise;
       }),
     })),
   }));
 
   const del = vi.fn(() => ({
-    where: vi.fn(async () => []),
+    where: vi.fn(() => Promise.resolve([])),
   }));
 
   const tx = { select, insert, update, delete: del };

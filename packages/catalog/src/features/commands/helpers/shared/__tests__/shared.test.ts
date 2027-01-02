@@ -24,7 +24,7 @@ import type { CatalogTransaction } from '../../../../../helpers/database';
 
 function makeSelectTx(rowsQueue: unknown[][]) {
   let call = 0;
-  const limit = vi.fn(async () => rowsQueue[call++] ?? []);
+  const limit = vi.fn(() => Promise.resolve(rowsQueue[call++] ?? []));
   const where = vi.fn(() => {
     const result = Promise.resolve(rowsQueue[call] ?? []) as Promise<unknown[]> & {
       limit: typeof limit;
@@ -34,7 +34,7 @@ function makeSelectTx(rowsQueue: unknown[][]) {
   });
   const from = vi.fn(() => ({ where }));
   const select = vi.fn(() => ({ from }));
-  const values = vi.fn(async () => []);
+  const values = vi.fn(() => Promise.resolve([]));
   const insert = vi.fn(() => ({ values }));
   return {
     tx: { select, insert } as unknown as CatalogTransaction,
