@@ -1,8 +1,16 @@
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 function buildStartupRevalidateUrl(): string {
   const configured = process.env.STOREFRONT_INTERNAL_URL?.trim();
   const base =
     configured && configured.length > 0
-      ? configured.replace(/\/+$/, '')
+      ? stripTrailingSlashes(configured)
       : `http://127.0.0.1:${process.env.PORT || '3000'}`;
   return `${base}/api/internal/revalidate`;
 }

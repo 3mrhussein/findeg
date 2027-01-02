@@ -29,7 +29,11 @@ function defaultWriteLog(line: string): void {
 }
 
 function buildRevalidateEndpoint(baseUrl: string): string {
-  return `${baseUrl.replace(/\/+$/, '')}/api/internal/revalidate`;
+  let end = baseUrl.length;
+  while (end > 0 && baseUrl.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return `${baseUrl.slice(0, end)}/api/internal/revalidate`;
 }
 
 /**

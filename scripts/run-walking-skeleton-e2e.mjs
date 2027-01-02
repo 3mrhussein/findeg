@@ -289,12 +289,9 @@ async function main() {
           res.writeHead(200, { 'content-type': 'application/json' });
           res.end(JSON.stringify({ restarted: true }));
         } catch (error) {
+          console.error('Failed to restart standalone storefront:', error);
           res.writeHead(500, { 'content-type': 'application/json' });
-          res.end(
-            JSON.stringify({
-              error: error instanceof Error ? error.message : String(error),
-            }),
-          );
+          res.end(JSON.stringify({ error: 'Failed to restart storefront' }));
         }
         return;
       }
