@@ -175,18 +175,9 @@ export const updateProduct = defineAction({
   realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_PRODUCTS_WRITE },
   input: UPDATE_PRODUCT_SCHEMA,
   handler: async ({ input, actor }) => {
-    const variantIdsToCheck = new Set<number>(input.input.variantsToDelete ?? []);
-    for (const variant of input.input.variants ?? []) {
-      if (
-        'id' in variant &&
-        (variant.baseVariantId !== undefined || variant.baseUnitQuantity !== undefined)
-      ) {
-        variantIdsToCheck.add(variant.id);
-      }
-    }
-    const variantIdsWithStockHistory = await getVariantIdsWithStockHistory([...variantIdsToCheck]);
     const result = await updateCatalogProduct({ userId: actor.userId }, input.id, input.input, {
-      variantIdsWithStockHistory,
+      resolveVariantIdsWithStockHistory: (tx, variantIds) =>
+        getVariantIdsWithStockHistory([...variantIds], tx),
       beforeDeleteVariants: deleteUnusedVariantBalances,
     });
     if (result.ok) invalidateProductCaches();
@@ -262,15 +253,6 @@ export const generateVariants = defineAction({
     const result = await generateCatalogVariants({ userId: actor.userId }, input);
     if (result.ok) invalidateProductCaches();
     return result;
-  },
-});
-
-export const importProducts = defineAction({
-  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_PRODUCTS_WRITE },
-  input: z.object({}).optional(),
-  handler: async () => {
-    updateTag('products');
-    return ok({ imported: 0 });
   },
 });
 

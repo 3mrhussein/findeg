@@ -1,6 +1,10 @@
 import type { TaxCategory } from '@findeg/domain';
 import type { Locale, TranslationMap } from '../catalog-locale';
-import type { BeforeDeleteVariants, CatalogExecutor } from '../../helpers/database';
+import type {
+  BeforeDeleteVariants,
+  CatalogExecutor,
+  CatalogTransaction,
+} from '../../helpers/database';
 import type { BrandInput } from '../catalog-brand-input';
 import type { CategoryInput } from '../catalog-category-input';
 import type { CollectionInput } from '../catalog-collection-input';
@@ -23,6 +27,14 @@ export interface ProductCommandOptions extends CatalogCommandOptions {
   readonly hasStockHistory?: boolean;
   /** Per-variant stock history set supplied by the app seam via `@findeg/inventory`. */
   readonly variantIdsWithStockHistory?: ReadonlySet<number> | readonly number[];
+  /**
+   * Optional in-transaction stock-history resolver called while holding product/variant row locks
+   * (eliminates TOCTOU races on unactivated pack-link edits and draft variant deletions).
+   */
+  readonly resolveVariantIdsWithStockHistory?: (
+    tx: CatalogTransaction,
+    variantIds: readonly number[],
+  ) => Promise<ReadonlySet<number> | readonly number[]>;
 }
 
 export interface CreateVariantCommandInput {

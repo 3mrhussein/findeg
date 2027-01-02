@@ -1,6 +1,6 @@
 import type { LowStockResult } from '../inventory-ports/types';
 import type { InventoryUpdate } from '../inventory-update';
-import type { IAdminInventoryService, InventoryAuditPort } from './types';
+import type { IAdminInventoryService, InventoryActor, InventoryAuditPort } from './types';
 import { inventoryBalances, warehouses } from '@findeg/db/schema/inventory';
 import { and, eq } from 'drizzle-orm';
 import { withInventoryTransaction } from '../../helpers/database';
@@ -16,7 +16,7 @@ import { adjustStock, getLowStock } from '../inventory-queries';
 export class AdminInventoryService implements IAdminInventoryService {
   constructor(private auditLogService: InventoryAuditPort) {}
 
-  async updateStock(update: InventoryUpdate): Promise<void> {
+  async updateStock(update: InventoryUpdate, actor?: InventoryActor): Promise<void> {
     let oldQty = 0;
     await withInventoryTransaction(undefined, async (tx) => {
       let warehouseId = update.warehouseId ? update.warehouseId : undefined;
@@ -81,6 +81,7 @@ export class AdminInventoryService implements IAdminInventoryService {
     });
 
     await this.auditLogService.logAction({
+      adminUserId: actor?.userId,
       entityType: 'variant',
       entityId: String(update.variantId),
       action: 'update_inventory',
@@ -94,9 +95,9 @@ export class AdminInventoryService implements IAdminInventoryService {
     });
   }
 
-  async bulkUpdateStock(updates: InventoryUpdate[]): Promise<void> {
+  async bulkUpdateStock(updates: InventoryUpdate[], actor?: InventoryActor): Promise<void> {
     for (const update of updates) {
-      await this.updateStock(update);
+      await this.updateStock(update, actor);
     }
   }
 

@@ -10,10 +10,15 @@ import {
 
 const eventMocks = vi.hoisted(() => ({
   recordCatalogMutation: vi.fn(),
+  refreshSearchForProduct: vi.fn(),
 }));
 
 vi.mock('../../../../events', () => ({
   recordCatalogMutation: eventMocks.recordCatalogMutation,
+}));
+
+vi.mock('../../../../search', () => ({
+  refreshSearchForProduct: eventMocks.refreshSearchForProduct,
 }));
 
 function makeTxExecutor(config: { selectQueue?: unknown[][]; insertReturningQueue?: unknown[][] }) {
@@ -31,9 +36,11 @@ function makeTxExecutor(config: { selectQueue?: unknown[][]; insertReturningQueu
           const promise = Promise.resolve(rows) as Promise<unknown[]> & {
             limit: () => Promise<unknown[]>;
             for: () => Promise<unknown[]>;
+            orderBy: () => { for: () => Promise<unknown[]> };
           };
           promise.limit = vi.fn(() => Promise.resolve(rows));
           promise.for = vi.fn(() => Promise.resolve(rows));
+          promise.orderBy = vi.fn(() => ({ for: vi.fn(() => Promise.resolve(rows)) }));
           return promise;
         });
       const node = {
@@ -111,6 +118,12 @@ describe('variant commands', () => {
     const miss = await deactivateVariant(actor, 99, { executor: missExec, now });
     expect(miss.ok).toBe(false);
 
+    const { executor: vanishedExec } = makeTxExecutor({
+      selectQueue: [[{ productId: 10 }], [activeProduct], []],
+    });
+    const vanished = await deactivateVariant(actor, 99, { executor: vanishedExec, now });
+    expect(vanished.ok).toBe(false);
+
     const { executor: blockedExec } = makeTxExecutor({
       selectQueue: [[defaultVar], [activeProduct], [defaultVar, extraVar], [{ isActive: true }]],
     });
@@ -159,6 +172,29 @@ describe('variant commands', () => {
       { executor: genExec, now },
     );
     expect(generated).toEqual({ ok: true, data: { variantIds: [201] } });
+    expect(eventMocks.refreshSearchForProduct).toHaveBeenCalledWith(10, expect.anything());
+
+    const { executor: genBadAttrExec } = makeTxExecutor({
+      selectQueue: [[activeProduct], [{ id: 101, dataType: 'number' }]],
+      insertReturningQueue: [[{ id: 204 }]],
+    });
+    const genBadAttr = await generateVariants(
+      actor,
+      {
+        productId: 10,
+        dimensions: [
+          {
+            attributeKey: 'tip_size_mm',
+            label: { en: 'Tip', ar: 'السن' },
+            options: ['invalid'],
+            isVariantDefining: true,
+          },
+        ],
+        defaults: { basePrice: 12 },
+      },
+      { executor: genBadAttrExec, now },
+    );
+    expect(genBadAttr.ok).toBe(false);
 
     const { executor: rebuildMissExec } = makeTxExecutor({ selectQueue: [[]] });
     expect((await rebuildVariantKeys(actor, 99, { executor: rebuildMissExec, now })).ok).toBe(
@@ -209,8 +245,9 @@ describe('variant commands', () => {
     const inactiveProd = { ...activeProduct, isActive: false };
     const { executor: inactiveDeactExec } = makeTxExecutor({
       selectQueue: [
-        [{ id: 2, productId: 10, isDefault: true, isActive: true, localizedLabel: { en: 'D' } }],
+        [{ productId: 10 }],
         [inactiveProd],
+        [{ id: 2, productId: 10, isDefault: true, isActive: true, localizedLabel: { en: 'D' } }],
       ],
     });
     expect((await deactivateVariant(actor, 2, { executor: inactiveDeactExec, now })).ok).toBe(true);

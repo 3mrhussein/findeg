@@ -25,6 +25,7 @@ import { cn } from '@lib/utils';
 import type {
   CategoryFilterOption,
   FilterOption,
+  FilterableAttribute,
   ShopPlpFacetCounts,
   ShopPlpFilters,
 } from '@data/catalog/types';
@@ -56,6 +57,7 @@ interface FilterPanelProps {
   categorySlugPath: string[];
   categoryOptions: CategoryFilterOption[];
   brandOptions: FilterOption[];
+  filterableAttributes?: FilterableAttribute[];
   filters: ShopPlpFilters;
   minPriceBound: number;
   maxPriceBound: number;
@@ -200,6 +202,7 @@ export function FilterPanel({
   categorySlugPath,
   categoryOptions,
   brandOptions,
+  filterableAttributes = [],
   filters,
   minPriceBound,
   maxPriceBound,
@@ -223,6 +226,24 @@ export function FilterPanel({
     price: true,
     availability: true,
   });
+  const [closedAttrKeys, setClosedAttrKeys] = useState<Record<string, boolean>>({});
+
+  const toggleAttrOption = (attrKey: string, optionKey: string, checked: boolean) => {
+    const current = draftFilters.attributes?.[attrKey] ?? [];
+    const nextValues = checked
+      ? Array.from(new Set([...current, optionKey]))
+      : current.filter((value) => value !== optionKey);
+    const nextAttributes = { ...(draftFilters.attributes ?? {}) };
+    if (nextValues.length > 0) {
+      nextAttributes[attrKey] = nextValues;
+    } else {
+      delete nextAttributes[attrKey];
+    }
+    updateAndApply({
+      ...draftFilters,
+      attributes: nextAttributes,
+    });
+  };
 
   const [draftFilters, setDraftFilters] = useState<ShopPlpFilters>(filters);
   const latestDraftRef = useRef(draftFilters);
@@ -461,6 +482,61 @@ export function FilterPanel({
           />
         </div>
       </FilterGroup>
+
+      {filterableAttributes.map((attr) => {
+        const isOpen = !closedAttrKeys[attr.key];
+        const selected = draftFilters.attributes?.[attr.key] ?? [];
+        return (
+          <FilterGroup
+            key={attr.key}
+            icon={<SlidersHorizontal className="size-4 text-primary" />}
+            title={attr.unit ? `${attr.label} (${attr.unit})` : attr.label}
+            open={isOpen}
+            onToggle={() =>
+              setClosedAttrKeys((prev) => ({
+                ...prev,
+                [attr.key]: !prev[attr.key],
+              }))
+            }
+          >
+            {attr.options.length > 0 ? (
+              <div className="max-h-56 space-y-2 overflow-auto pe-1">
+                {attr.options.map((opt) => (
+                  <label key={opt.key} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={selected.includes(opt.key)}
+                      onCheckedChange={(value) =>
+                        toggleAttrOption(attr.key, opt.key, Boolean(value))
+                      }
+                    />
+                    <span className="min-w-0 flex-1 truncate">{opt.label}</span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <Input
+                value={selected[0] ?? ''}
+                type={attr.dataType === 'number' ? 'number' : 'text'}
+                onChange={(event) => {
+                  const val = event.target.value.trim();
+                  const nextAttributes = { ...(draftFilters.attributes ?? {}) };
+                  if (val) {
+                    nextAttributes[attr.key] = [val];
+                  } else {
+                    delete nextAttributes[attr.key];
+                  }
+                  setDraftFilters((current) => ({
+                    ...current,
+                    attributes: nextAttributes,
+                  }));
+                }}
+                placeholder={attr.label}
+                className="h-9"
+              />
+            )}
+          </FilterGroup>
+        );
+      })}
 
       <div className="flex gap-2 pt-1">
         <Button

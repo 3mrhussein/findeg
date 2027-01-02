@@ -1,6 +1,12 @@
 import { and, eq, inArray, like } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { categories, products, productVariants } from '@findeg/db/schema/catalog';
+import {
+  attributes,
+  categories,
+  products,
+  productVariants,
+  variantAttributes,
+} from '@findeg/db/schema/catalog';
 import { auditLog, outbox } from '@findeg/db/schema/platform';
 import {
   CATALOG_CHANGED_KIND,
@@ -10,7 +16,9 @@ import {
   createBrand,
   createCategory,
   createProduct,
+  deactivateVariant,
   deleteProduct,
+  generateVariants,
   setProductStatus,
   updateBrand,
   updateCategory,
@@ -456,5 +464,171 @@ describe('Catalog commands & activation locks on real Postgres', () => {
       .from(products)
       .where(eq(products.id, productId));
     expect(afterCatUpdate.searchText).toContain('fine stationery');
+  });
+
+  it('populates value_number for numeric attributes, rejects non-numeric values, enforces in-tx pack-relink stock-history guard, refreshes search on generateVariants, and deactivates variants safely', async () => {
+    const attrKey = `cmd_int_tip_mm_${String(++seq)}`;
+    const [numAttr] = await testDb.db
+      .insert(attributes)
+      .values({
+        key: attrKey,
+        dataType: 'number',
+        unit: 'mm',
+        localizedLabel: { en: 'Tip Size', ar: 'حجم السن' },
+        isFilterable: true,
+        isActive: true,
+      })
+      .returning();
+
+    const prodResult = await createProduct(
+      nextActor(),
+      {
+        localizedName: { en: 'Numeric Test Pen', ar: 'قلم رقمي' },
+        slug: `cmd-int-num-${String(seq)}`,
+        isActive: false,
+        pricingMode: 'per-variant',
+        variants: [
+          {
+            sku: `CMD-NUM-${String(seq)}`,
+            localizedLabel: { en: '0.5mm', ar: '0.5 مم' },
+            isDefault: true,
+            isActive: true,
+            basePrice: 10,
+            attributes: [{ attributeKey: attrKey, value: '0.5' }],
+          },
+          {
+            sku: `CMD-NUM2-${String(seq)}`,
+            localizedLabel: { en: '0.7mm', ar: '0.7 مم' },
+            isDefault: false,
+            isActive: true,
+            basePrice: 12,
+          },
+        ],
+      },
+      { executor: testDb.db },
+    );
+    expect(prodResult.ok).toBe(true);
+    if (!prodResult.ok) return;
+    const productId = prodResult.data.productId;
+
+    const productVars = await testDb.db
+      .select()
+      .from(productVariants)
+      .where(eq(productVariants.productId, productId))
+      .orderBy(productVariants.id);
+    const [firstVar, secondVar] = productVars;
+
+    const [createdAttr] = await testDb.db
+      .select()
+      .from(variantAttributes)
+      .where(
+        and(
+          eq(variantAttributes.variantId, firstVar.id),
+          eq(variantAttributes.attributeId, numAttr.id),
+        ),
+      );
+    expect(createdAttr.valueText).toBe('0.5');
+    expect(Number(createdAttr.valueNumber)).toBe(0.5);
+
+    // Non-numeric attribute update fails validation cleanly.
+    const badAttrUpdate = await updateProduct(
+      nextActor(),
+      productId,
+      {
+        variants: [
+          {
+            id: firstVar.id,
+            attributes: [{ attributeKey: attrKey, value: 'abc' }],
+          },
+        ],
+      },
+      { executor: testDb.db },
+    );
+    expect(badAttrUpdate.ok).toBe(false);
+    if (!badAttrUpdate.ok) {
+      expect(badAttrUpdate.error.code).toBe(CATALOG_ERROR_CODES.VALIDATION_FAILED);
+    }
+
+    // Valid attribute update refreshes value_number.
+    const goodAttrUpdate = await updateProduct(
+      nextActor(),
+      productId,
+      {
+        variants: [
+          {
+            id: firstVar.id,
+            attributes: [{ attributeKey: attrKey, value: '1.0' }],
+          },
+        ],
+      },
+      { executor: testDb.db },
+    );
+    expect(goodAttrUpdate.ok).toBe(true);
+    const [updatedAttr] = await testDb.db
+      .select()
+      .from(variantAttributes)
+      .where(
+        and(
+          eq(variantAttributes.variantId, firstVar.id),
+          eq(variantAttributes.attributeId, numAttr.id),
+        ),
+      );
+    expect(Number(updatedAttr.valueNumber)).toBe(1);
+
+    // In-tx resolveVariantIdsWithStockHistory blocks unactivated pack-relink atomically.
+    const resolveSpy = vi.fn(() => Promise.resolve(new Set([secondVar.id])));
+    const relinkBlocked = await updateProduct(
+      nextActor(),
+      productId,
+      {
+        variants: [{ id: secondVar.id, baseVariantId: firstVar.id, baseUnitQuantity: 3 }],
+      },
+      { executor: testDb.db, resolveVariantIdsWithStockHistory: resolveSpy },
+    );
+    expect(resolveSpy).toHaveBeenCalledWith(expect.anything(), [secondVar.id]);
+    expect(relinkBlocked.ok).toBe(false);
+    if (!relinkBlocked.ok) {
+      expect(relinkBlocked.error.code).toBe(CATALOG_ERROR_CODES.HAS_STOCK_HISTORY);
+    }
+
+    // generateVariants refreshes search_text with generated SKUs.
+    const genResult = await generateVariants(
+      nextActor(),
+      {
+        productId,
+        dimensions: [
+          {
+            attributeKey: 'gen_color',
+            label: { en: 'Color', ar: 'اللون' },
+            isVariantDefining: true,
+            options: [`crimson-${String(seq)}`],
+          },
+        ],
+        defaults: {
+          basePrice: 15,
+          isDefault: false,
+          localizedLabel: { en: 'Crimson', ar: 'قرمزي' },
+        },
+      },
+      { executor: testDb.db },
+    );
+    expect(genResult.ok).toBe(true);
+    if (genResult.ok) {
+      const [genVar] = await testDb.db
+        .select({ sku: productVariants.sku })
+        .from(productVariants)
+        .where(eq(productVariants.id, genResult.data.variantIds[0]));
+      const [prodAfterGen] = await testDb.db
+        .select({ searchText: products.searchText })
+        .from(products)
+        .where(eq(products.id, productId));
+      expect(prodAfterGen.searchText).toContain(genVar.sku.toLowerCase());
+    }
+
+    // deactivateVariant acquires locks in product->variant order and deactivates cleanly.
+    const deactResult = await deactivateVariant(nextActor(), secondVar.id, {
+      executor: testDb.db,
+    });
+    expect(deactResult).toEqual({ ok: true, data: { variantId: secondVar.id, productId } });
   });
 });

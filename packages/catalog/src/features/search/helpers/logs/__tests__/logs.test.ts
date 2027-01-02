@@ -7,6 +7,7 @@ import {
   getLanguageBreakdown,
   getLowCTRSearches,
   getMetrics,
+  getStartDate,
   getTopSearches,
   getZeroResultSearches,
   logCatalogSearch,
@@ -116,5 +117,13 @@ describe('catalog searchLogs (PII-free)', () => {
     ]);
 
     expect(searchLogs.record).toBe(logCatalogSearch);
+  });
+
+  it('derives window start dates from an injected clock without mutating it', () => {
+    const fixedNow = new Date('2027-01-15T12:00:00.000Z');
+    const start = getStartDate(7, fixedNow);
+    expect(start?.toISOString()).toBe('2027-01-08T12:00:00.000Z');
+    expect(fixedNow.toISOString()).toBe('2027-01-15T12:00:00.000Z');
+    expect(getStartDate(undefined, fixedNow)).toBeNull();
   });
 });

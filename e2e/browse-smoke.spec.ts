@@ -49,13 +49,14 @@ test('bilingual browse smoke: home, shop/category listing, and product detail lo
   expect(pageErrors, `unexpected uncaught page errors: ${pageErrors.join('\n')}`).toEqual([]);
 });
 
-test('bilingual search smoke: Arabic and English search queries and in-stock filter return 200 without errors', async ({
+test('bilingual search smoke: Arabic normalized and English queries and in-stock toggle work cleanly', async ({
   page,
 }) => {
   const storefrontUrl = resolveStorefrontUrl();
   const db = openReadOnlyDb();
   let sampleEnWord = '';
   let sampleArWord = '';
+  let sampleArNormalized = '';
 
   try {
     const rows = await db<{ [key: string]: unknown; name_en: string; name_ar: string }>`
@@ -72,6 +73,14 @@ test('bilingual search smoke: Arabic and English search queries and in-stock fil
     expect(rows.length, 'expected at least one bilingual active product').toBe(1);
     sampleEnWord = String(rows[0]!.name_en).split(/\s+/)[0]!;
     sampleArWord = String(rows[0]!.name_ar).split(/\s+/)[0]!;
+    // Strip Arabic hamzas/diacritics and insert a tatweel to verify normalized Arabic matching.
+    const strippedAr = sampleArWord
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/[\u064B-\u0652]/g, '');
+    sampleArNormalized =
+      strippedAr.length > 2 ? `${strippedAr.slice(0, 2)}\u0640${strippedAr.slice(2)}` : strippedAr;
   } finally {
     await db.end({ timeout: 5 });
   }
@@ -84,16 +93,22 @@ test('bilingual search smoke: Arabic and English search queries and in-stock fil
   for (const [locale, query] of [
     ['en', sampleEnWord],
     ['ar', sampleArWord],
+    ['ar', sampleArNormalized],
   ] as const) {
-    const searchUrl = `${storefrontUrl}/${locale}/search?q=${encodeURIComponent(query)}&inStock=true`;
+    const searchUrl = `${storefrontUrl}/${locale}/search?q=${encodeURIComponent(query)}`;
     const response = await page.goto(searchUrl, { waitUntil: 'domcontentloaded' });
     expect(response?.status(), `expected HTTP 200 for ${searchUrl}`).toBe(200);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
+    await expect(page.locator('a[href*="/shop/products/"]').first()).toBeVisible();
   }
 
-  const shopInStockUrl = `${storefrontUrl}/en/shop?inStock=true`;
-  const shopResponse = await page.goto(shopInStockUrl, { waitUntil: 'domcontentloaded' });
-  expect(shopResponse?.status(), `expected HTTP 200 for ${shopInStockUrl}`).toBe(200);
+  // Exercise the in-stock filter toggle on /en/shop and verify URL sets `inStock=true`.
+  await page.goto(`${storefrontUrl}/en/shop`, { waitUntil: 'domcontentloaded' });
+  const inStockToggle = page.locator('#in-stock-only');
+  await expect(inStockToggle).toBeVisible();
+  await inStockToggle.click();
+  await page.waitForURL(/inStock=true/);
+  expect(page.url()).toContain('inStock=true');
 
   expect(pageErrors, `unexpected uncaught page errors: ${pageErrors.join('\n')}`).toEqual([]);
 });

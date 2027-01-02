@@ -17,10 +17,12 @@ import {
   createCollectionService,
   createProductService,
   createPostgresSearchPort,
+  getFilterableAttributesForCategory,
   listActiveVariantPackRefs,
   logCatalogSearch,
   parse,
   resolveInStockVariantIdsForMap,
+  type CategoryFilterableAttribute,
   type SearchSort,
 } from '@findeg/catalog';
 import { mapBrandOptions, mapCategoryOptions } from '../helpers/mappers';
@@ -34,6 +36,7 @@ import type {
   Category,
   CollectionPageViewModel,
   CollectionsPageData,
+  FilterableAttribute,
   HomePageData,
   ProductDetailPageData,
   ProductPdpViewModel,
@@ -46,12 +49,38 @@ import type {
 const FORBIDDEN_DTO_KEYS = new Set([
   'costPrice',
   'cost_price',
+  'inventory',
   'warehouses',
   'warehouseBalances',
   'warehouse_balances',
   'firstActivatedAt',
   'first_activated_at',
 ]);
+
+function mapFilterableAttributes(
+  attrs: readonly CategoryFilterableAttribute[],
+  locale: 'en' | 'ar',
+): FilterableAttribute[] {
+  return attrs.map((attr) => ({
+    key: attr.key,
+    dataType: attr.dataType,
+    unit: attr.unit,
+    label: attr.localizedLabel[locale] || attr.localizedLabel.en || attr.key,
+    options: attr.options.map((opt) => ({
+      key: opt.key,
+      label: opt.localizedLabel[locale] || opt.localizedLabel.en || opt.key,
+    })),
+  }));
+}
+
+function mapToSortedRecord(map: ReadonlyMap<number, number>): Record<string, number> {
+  const entries = [...map.entries()].sort(([a], [b]) => a - b);
+  const record: Record<string, number> = {};
+  for (const [id, qty] of entries) {
+    record[String(id)] = qty;
+  }
+  return record;
+}
 
 /**
  * Recursively removes forbidden internal/staff keys from storefront DTOs.
@@ -94,6 +123,7 @@ async function getCachedShopPlpCatalogSlice(
   queryKey: string,
   listing: ReturnType<typeof parseShopPlpQuery>,
   inStockOnly: boolean,
+  availableBaseRecord: Record<string, number> | undefined,
 ) {
   'use cache';
   cacheTag('catalog:products', 'catalog:taxonomy');
@@ -113,8 +143,7 @@ async function getCachedShopPlpCatalogSlice(
   }
 
   const offset = (listing.page - 1) * listing.perPage;
-  const availableBaseByVariantId = inStockOnly ? await loadAvailableBaseByVariantId() : undefined;
-  const [result, priceBounds, taxonomy] = await Promise.all([
+  const [result, priceBounds, taxonomy, rawFilterableAttrs] = await Promise.all([
     productService.getFilteredProducts(
       {
         limit: listing.perPage,
@@ -125,13 +154,15 @@ async function getCachedShopPlpCatalogSlice(
         minPrice: listing.minPrice,
         maxPrice: listing.maxPrice,
         inStockOnly,
-        availableBaseByVariantId,
+        availableBaseByVariantId: availableBaseRecord,
+        attributeFilters: listing.attributeFilters,
         sort: listing.backendSort,
       },
       resolvedLocale,
     ),
     productService.getPriceBounds(category?.id),
     getCachedTaxonomy(resolvedLocale),
+    category ? getFilterableAttributesForCategory(category.id) : Promise.resolve([]),
   ]);
 
   const mappedProducts = await mapProductsWithInventory(result.products, resolvedLocale);
@@ -142,15 +173,12 @@ async function getCachedShopPlpCatalogSlice(
     currentCategoryName,
     categoryOptions: mapCategoryOptions(taxonomy.tree, {}, resolvedLocale),
     brandOptions: mapBrandOptions(taxonomy.brands, {}),
+    filterableAttributes: mapFilterableAttributes(rawFilterableAttrs, resolvedLocale),
     minPriceBound: priceBounds.minPrice,
     maxPriceBound: priceBounds.maxPrice,
     facetCounts: {
       categories: {},
       brands: {},
-      discounts: {
-        onSale: 0,
-        bundleDeals: 0,
-      },
     },
     total: result.total,
     totalPages: Math.ceil(result.total / listing.perPage),
@@ -166,7 +194,7 @@ async function getCachedShopPlpCatalogSlice(
       maxPrice: listing.maxPrice ?? priceBounds.maxPrice,
       brandIds: listing.brandIds,
       inStockOnly,
-      discounts: [],
+      attributes: listing.attributes,
     },
     sort: listing.sort,
   });
@@ -182,12 +210,17 @@ export async function getShopPlpViewModel(
 ): Promise<ShopPlpViewModel | null> {
   const listing = parseShopPlpQuery(query);
   const inStockOnly = query.inStock === 'true';
+  // Fetch availability outside `cacheLife('catalog')` so stock stays <= 60s fresh.
+  const availableBaseRecord = inStockOnly
+    ? mapToSortedRecord(await loadAvailableBaseByVariantId())
+    : undefined;
   return getCachedShopPlpCatalogSlice(
     locale,
     slug,
     String(query.q || '') || '',
     listing,
     inStockOnly,
+    availableBaseRecord,
   );
 }
 
@@ -202,11 +235,11 @@ export async function getSearchPageViewModel(
 ): Promise<SearchPageViewModel> {
   const resolvedLocale = parse(locale);
   const productService = createProductService();
-  const listing = parseShopPlpQuery(query);
+  const listing = parseShopPlpQuery(query, { defaultSort: 'relevance' });
   const offset = (listing.page - 1) * listing.perPage;
   const inStockOnly = query.inStock === 'true';
   const brandId = listing.brandIds.length > 0 ? listing.brandIds[0] : undefined;
-  const searchSort = listing.backendSort as SearchSort | undefined;
+  const searchSort: SearchSort = listing.searchSort;
 
   const availableBaseByVariantId = inStockOnly ? await loadAvailableBaseByVariantId() : undefined;
   const searchPort = createPostgresSearchPort({
@@ -279,10 +312,6 @@ export async function getSearchPageViewModel(
     facetCounts: {
       categories: {},
       brands: {},
-      discounts: {
-        onSale: 0,
-        bundleDeals: 0,
-      },
     },
     total,
     totalPages: Math.ceil(total / listing.perPage),
@@ -298,7 +327,7 @@ export async function getSearchPageViewModel(
       maxPrice: listing.maxPrice ?? priceBounds.maxPrice,
       brandIds: listing.brandIds,
       inStockOnly,
-      discounts: [],
+      attributes: listing.attributes,
     },
     sort: listing.sort,
   });
@@ -420,13 +449,7 @@ export async function getProductPdp(
   });
 }
 
-/**
- * Product detail page data (legacy helper)
- */
-export async function getProductDetailPageData(
-  productId: number,
-  language: string,
-): Promise<ProductDetailPageData | null> {
+async function getCachedProductDetailCatalogData(productId: number, language: string) {
   'use cache';
   const locale = parse(language);
   cacheTag('catalog:products', `catalog:product:${String(productId)}`);
@@ -437,14 +460,31 @@ export async function getProductDetailPageData(
   if (!product) return null;
 
   const related = await productService.getRelatedProducts(product, 4, locale);
-  const [mappedProduct, mappedRelated] = await Promise.all([
-    mapProductsWithLiveInventory([product], locale),
-    mapProductsWithInventory(related, locale),
-  ]);
+  const mappedRelated = await mapProductsWithInventory(related, locale);
+
+  return stripSensitiveCatalogFields({
+    product,
+    relatedProducts: mappedRelated,
+  });
+}
+
+/**
+ * Product detail page data (legacy helper) — catalogue data cached, PDP stock live.
+ */
+export async function getProductDetailPageData(
+  productId: number,
+  language: string,
+): Promise<ProductDetailPageData | null> {
+  const locale = parse(language);
+  const cached = await getCachedProductDetailCatalogData(productId, locale);
+  if (!cached) return null;
+
+  const [liveProduct] = await mapProductsWithLiveInventory([cached.product], locale);
+  if (!liveProduct) return null;
 
   return stripSensitiveCatalogFields<ProductDetailPageData>({
-    product: mappedProduct[0]!,
-    relatedProducts: mappedRelated,
+    product: liveProduct,
+    relatedProducts: cached.relatedProducts,
   });
 }
 
@@ -576,10 +616,6 @@ export async function getCollectionPageViewModel(
     facetCounts: {
       categories: {},
       brands: {},
-      discounts: {
-        onSale: 0,
-        bundleDeals: 0,
-      },
     },
     total: products.length,
     totalPages: 1,
@@ -594,7 +630,6 @@ export async function getCollectionPageViewModel(
       maxPrice: priceBounds.maxPrice,
       brandIds: [],
       inStockOnly: false,
-      discounts: [],
     },
     sort: 'newest',
   });

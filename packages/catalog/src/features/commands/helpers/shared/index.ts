@@ -230,22 +230,38 @@ export async function insertVariantAttributesInTx(
   tx: CatalogTransaction,
   variantId: number,
   attrs: readonly VariantAttributeInput[],
-): Promise<void> {
+): Promise<Result<void, CatalogErrorCode>> {
   for (const attribute of attrs) {
     const defRows = await tx
-      .select({ id: attributeTable.id })
+      .select({ id: attributeTable.id, dataType: attributeTable.dataType })
       .from(attributeTable)
       .where(eq(attributeTable.key, attribute.attributeKey))
       .limit(1);
     const definition = defRows.at(0);
-    if (definition) {
-      await tx.insert(variantAttributes).values({
-        variantId,
-        attributeId: definition.id,
-        valueText: attribute.value,
-      });
+    if (!definition) continue;
+
+    let valueNumber: string | null = null;
+    if (definition.dataType === 'number') {
+      const trimmed = attribute.value.trim();
+      const parsed = Number(trimmed);
+      if (trimmed === '' || !Number.isFinite(parsed)) {
+        return err(CATALOG_ERROR_CODES.VALIDATION_FAILED, {
+          reason: 'INVALID_NUMERIC_ATTRIBUTE',
+          attributeKey: attribute.attributeKey,
+          value: attribute.value,
+        });
+      }
+      valueNumber = String(parsed);
     }
+
+    await tx.insert(variantAttributes).values({
+      variantId,
+      attributeId: definition.id,
+      valueText: attribute.value,
+      ...(valueNumber !== null ? { valueNumber } : {}),
+    });
   }
+  return ok(undefined);
 }
 
 export function deriveVariantKey(attrs: readonly VariantAttributeInput[]): string {

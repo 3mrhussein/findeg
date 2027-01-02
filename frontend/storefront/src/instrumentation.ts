@@ -7,14 +7,20 @@ function buildStartupRevalidateUrl(): string {
   return `${base}/api/internal/revalidate`;
 }
 
-function buildStartupHeaders(secret: string): Record<string, string> {
+interface StartupEnv {
+  readonly APP_ENV?: string;
+  readonly REVALIDATE_SECRET: string;
+  readonly STAGING_BASIC_AUTH_PASSWORD?: string;
+}
+
+function buildStartupHeaders(validatedEnv: StartupEnv): Record<string, string> {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
-    'x-revalidate-secret': secret,
+    'x-revalidate-secret': validatedEnv.REVALIDATE_SECRET,
   };
-  if (process.env.APP_ENV === 'staging' && process.env.STAGING_BASIC_AUTH_PASSWORD) {
+  if (validatedEnv.APP_ENV === 'staging' && validatedEnv.STAGING_BASIC_AUTH_PASSWORD) {
     const token = Buffer.from(
-      `staging:${process.env.STAGING_BASIC_AUTH_PASSWORD}`,
+      `staging:${validatedEnv.STAGING_BASIC_AUTH_PASSWORD}`,
       'utf8',
     ).toString('base64');
     headers.authorization = `Basic ${token}`;
@@ -25,7 +31,7 @@ function buildStartupHeaders(secret: string): Record<string, string> {
 async function triggerStartupCatalogRefresh(): Promise<void> {
   const { env } = await import('@findeg/env/backend');
   const url = buildStartupRevalidateUrl();
-  const headers = buildStartupHeaders(env.REVALIDATE_SECRET);
+  const headers = buildStartupHeaders(env);
   const body = JSON.stringify({ scope: 'all' });
 
   for (let attempt = 1; attempt <= 20; attempt += 1) {

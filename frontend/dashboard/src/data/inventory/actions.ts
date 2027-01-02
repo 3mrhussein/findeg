@@ -27,13 +27,16 @@ const BULK_UPDATE_STOCK_SCHEMA = z.object({
 export const updateStock = defineAction({
   realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_INVENTORY_WRITE },
   input: UPDATE_STOCK_SCHEMA,
-  handler: async ({ input }) => {
+  handler: async ({ input, actor }) => {
     const existing = (await getVariantsByIds([input.variantId])).at(0);
     if (!existing) {
       return err('INVENTORY_VARIANT_NOT_FOUND', { variantId: input.variantId });
     }
     const inventory = createAdminInventoryService(createAuditLogService());
-    await inventory.updateStock({ variantId: input.variantId, quantity: input.quantity });
+    await inventory.updateStock(
+      { variantId: input.variantId, quantity: input.quantity },
+      { userId: actor.userId },
+    );
     updateTag('inventory');
     updateTag('products');
     return ok({ variantId: input.variantId, quantity: input.quantity });
@@ -43,9 +46,9 @@ export const updateStock = defineAction({
 export const bulkUpdateStock = defineAction({
   realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_INVENTORY_WRITE },
   input: BULK_UPDATE_STOCK_SCHEMA,
-  handler: async ({ input }) => {
+  handler: async ({ input, actor }) => {
     const inventory = createAdminInventoryService(createAuditLogService());
-    await inventory.bulkUpdateStock(input.updates);
+    await inventory.bulkUpdateStock(input.updates, { userId: actor.userId });
     updateTag('inventory');
     updateTag('products');
     return ok({ count: input.updates.length });

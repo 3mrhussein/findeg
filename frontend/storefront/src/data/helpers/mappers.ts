@@ -38,7 +38,6 @@ export function mapProduct(p: Product, _locale: string): Product {
     slug: p.slug || '',
     variants: (p.variants || []).map((v) => ({
       ...v,
-      inventory: v.inventory || [],
     })),
     isNew: p.createdAt
       ? new Date(p.createdAt).getTime() > Date.now() - 30 * 24 * 60 * 60 * 1000

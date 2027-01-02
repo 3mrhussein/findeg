@@ -78,7 +78,7 @@ describe('AdminInventoryService', () => {
     it('adjusts the active warehouse by the difference and audits old and new quantities', async () => {
       fixtures.db.warehouseRows.push([{ id: 4 }]);
       fixtures.db.balanceRows.push([{ onHand: 2 }]);
-      await service.updateStock({ variantId: 7, quantity: 5 });
+      await service.updateStock({ variantId: 7, quantity: 5 }, { userId: 42 });
       expect(fixtures.db.adjustStock).toHaveBeenCalledWith(
         7,
         4,
@@ -87,6 +87,7 @@ describe('AdminInventoryService', () => {
       );
       expect(fixtures.auditLog.logAction).toHaveBeenCalledWith(
         expect.objectContaining({
+          adminUserId: 42,
           entityId: '7',
           oldValues: { onHand: 2 },
           newValues: { onHand: 5, notes: undefined },
@@ -132,11 +133,18 @@ describe('AdminInventoryService', () => {
     it('applies each update in order', async () => {
       fixtures.db.warehouseRows.push([{ id: 1 }], [{ id: 1 }]);
       fixtures.db.balanceRows.push([{ onHand: 0 }], [{ onHand: 0 }]);
-      await service.bulkUpdateStock([
-        { variantId: 7, quantity: 1 },
-        { variantId: 7, quantity: 2 },
-      ]);
+      await service.bulkUpdateStock(
+        [
+          { variantId: 7, quantity: 1 },
+          { variantId: 7, quantity: 2 },
+        ],
+        { userId: 42 },
+      );
       expect(fixtures.auditLog.logAction).toHaveBeenCalledTimes(2);
+      expect(fixtures.auditLog.logAction).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ adminUserId: 42 }),
+      );
     });
   });
 

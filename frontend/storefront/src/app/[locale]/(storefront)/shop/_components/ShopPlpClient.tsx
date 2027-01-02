@@ -36,12 +36,18 @@ interface ActiveChip {
   onRemove: () => void;
 }
 
-type SortOptionMessageKey = 'SortNewest' | 'SortPriceLowHigh' | 'SortPriceHighLow';
+type SortOptionMessageKey =
+  'SortRelevance' | 'SortNewest' | 'SortPriceLowHigh' | 'SortPriceHighLow';
 
-const SORT_OPTIONS: Array<{ value: ShopPlpSort; key: SortOptionMessageKey }> = [
+const BASE_SORT_OPTIONS: Array<{ value: ShopPlpSort; key: SortOptionMessageKey }> = [
   { value: 'newest', key: 'SortNewest' },
   { value: 'price-low-high', key: 'SortPriceLowHigh' },
   { value: 'price-high-low', key: 'SortPriceHighLow' },
+];
+
+const SEARCH_SORT_OPTIONS: Array<{ value: ShopPlpSort; key: SortOptionMessageKey }> = [
+  { value: 'relevance', key: 'SortRelevance' },
+  ...BASE_SORT_OPTIONS,
 ];
 
 function getVisiblePages(currentPage: number, totalPages: number): Array<number | 'ellipsis'> {
@@ -107,13 +113,23 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
       }
 
       if (nextFilters.inStockOnly) {
-        params.delete('inStock');
+        params.set('inStock', 'true');
       } else {
-        params.set('inStock', 'false');
+        params.delete('inStock');
       }
 
-      params.delete('discount');
-      nextFilters.discounts.forEach((discount) => params.append('discount', discount));
+      for (const existingKey of [...params.keys()]) {
+        if (existingKey.startsWith('attr:')) {
+          params.delete(existingKey);
+        }
+      }
+      if (nextFilters.attributes) {
+        for (const [attrKey, values] of Object.entries(nextFilters.attributes)) {
+          for (const value of values) {
+            params.append(`attr:${attrKey}`, value);
+          }
+        }
+      }
 
       params.delete('page');
     });
@@ -129,17 +145,14 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
 
   const handleClearAll = () => {
     pushWithMutation((params) => {
-      [
-        'q',
-        'brandId',
-        'minPrice',
-        'maxPrice',
-        'inStock',
-        'sort',
-        'page',
-        'perPage',
-        'discount',
-      ].forEach((key) => params.delete(key));
+      ['q', 'brandId', 'minPrice', 'maxPrice', 'inStock', 'sort', 'page', 'perPage'].forEach(
+        (key) => params.delete(key),
+      );
+      for (const existingKey of [...params.keys()]) {
+        if (existingKey.startsWith('attr:')) {
+          params.delete(existingKey);
+        }
+      }
     }, shopRootPath);
   };
 
@@ -196,30 +209,44 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
     });
   }
 
-  for (const discount of vm.filters.discounts) {
-    const label = discount === 'on-sale' ? t('OnSale') : t('BundleDeals');
+  if (vm.filters.inStockOnly) {
     activeChips.push({
-      id: `discount-${discount}`,
-      label,
+      id: 'availability',
+      label: t('InStockOnly'),
       onRemove: () =>
         handleApplyFilters({
           ...vm.filters,
-          discounts: vm.filters.discounts.filter((entry: string) => entry !== discount),
+          inStockOnly: false,
         }),
     });
   }
 
-  if (!vm.filters.inStockOnly) {
-    activeChips.push({
-      id: 'availability',
-      label: t('IncludeOutOfStock'),
-      onRemove: () =>
-        handleApplyFilters({
-          ...vm.filters,
-          inStockOnly: true,
-        }),
-    });
+  for (const [attrKey, values] of Object.entries(vm.filters.attributes ?? {})) {
+    const attrMeta = vm.filterableAttributes?.find((attr) => attr.key === attrKey);
+    for (const value of values) {
+      const optionLabel = attrMeta?.options.find((opt) => opt.key === value)?.label ?? value;
+      const attrLabel = attrMeta?.label ?? attrKey;
+      activeChips.push({
+        id: `attr-${attrKey}-${value}`,
+        label: `${attrLabel}: ${optionLabel}`,
+        onRemove: () => {
+          const remaining = values.filter((entry) => entry !== value);
+          const nextAttributes = { ...(vm.filters.attributes ?? {}) };
+          if (remaining.length > 0) {
+            nextAttributes[attrKey] = remaining;
+          } else {
+            delete nextAttributes[attrKey];
+          }
+          handleApplyFilters({
+            ...vm.filters,
+            attributes: nextAttributes,
+          });
+        },
+      });
+    }
   }
+
+  const sortOptions = vm.query.trim() ? SEARCH_SORT_OPTIONS : BASE_SORT_OPTIONS;
 
   const visiblePages = useMemo(
     () => getVisiblePages(vm.page, vm.totalPages),
@@ -251,6 +278,7 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
               categorySlugPath={vm.categorySlugPath}
               categoryOptions={vm.categoryOptions}
               brandOptions={vm.brandOptions}
+              filterableAttributes={vm.filterableAttributes}
               filters={vm.filters}
               minPriceBound={vm.minPriceBound}
               maxPriceBound={vm.maxPriceBound}
@@ -272,6 +300,7 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
               categorySlugPath={vm.categorySlugPath}
               categoryOptions={vm.categoryOptions}
               brandOptions={vm.brandOptions}
+              filterableAttributes={vm.filterableAttributes}
               filters={vm.filters}
               minPriceBound={vm.minPriceBound}
               maxPriceBound={vm.maxPriceBound}
@@ -305,7 +334,7 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {SORT_OPTIONS.map((option) => (
+                    {sortOptions.map((option) => (
                       <SelectItem key={option.value} value={option.value}>
                         {t(option.key)}
                       </SelectItem>

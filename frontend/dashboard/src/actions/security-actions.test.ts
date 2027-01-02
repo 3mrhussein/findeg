@@ -393,7 +393,10 @@ describe('Server Action Security Integration Tests', () => {
 
       const res = await updateStock({ variantId: 1, quantity: 10 });
       expect(res).toEqual({ ok: true, data: { variantId: 1, quantity: 10 } });
-      expect(inventoryService.updateStock).toHaveBeenCalledWith({ variantId: 1, quantity: 10 });
+      expect(inventoryService.updateStock).toHaveBeenCalledWith(
+        { variantId: 1, quantity: 10 },
+        { userId: 42 },
+      );
     });
   });
 

@@ -11,9 +11,9 @@ import type {
   ZeroResultSearch,
 } from '../../types';
 
-function getStartDate(days?: number): Date | null {
+export function getStartDate(days?: number, now: Date = new Date()): Date | null {
   if (!days) return null;
-  const date = new Date();
+  const date = new Date(now.getTime());
   date.setDate(date.getDate() - days);
   return date;
 }

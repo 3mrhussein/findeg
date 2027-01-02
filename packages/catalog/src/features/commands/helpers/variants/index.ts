@@ -14,6 +14,7 @@ import { Sku as skuHelper } from '../../../catalog-sku';
 import { generateVariantMatrix } from '../../../catalog-variant-dimension';
 import { VariantKey } from '../../../catalog-variant-key';
 import { recordCatalogMutation, type CatalogActor } from '../../../events';
+import { refreshSearchForProduct } from '../../../search';
 import { CATALOG_ERROR_CODES } from '../../constants';
 import type {
   CatalogCommandOptions,
@@ -38,33 +39,41 @@ export async function deactivateVariant(
   const run = async (
     tx: CatalogTransaction,
   ): Promise<Result<{ variantId: number; productId: number }, CatalogErrorCode>> => {
-    const varRows = await tx
-      .select()
+    // Resolve productId without locking, then lock product FIRST and variants ordered by id
+    // to match `updateProduct` lock ordering and prevent deadlocks.
+    const lookupRows = await tx
+      .select({ productId: productVariants.productId })
       .from(productVariants)
       .where(eq(productVariants.id, variantId))
-      .for('update');
-    const target = varRows.at(0);
-    if (!target) {
+      .limit(1);
+    const lookup = lookupRows.at(0);
+    if (!lookup) {
       return err(CATALOG_ERROR_CODES.NOT_FOUND, { entity: 'variant', id: variantId });
     }
 
     const productRows = await tx
       .select()
       .from(products)
-      .where(eq(products.id, target.productId))
+      .where(eq(products.id, lookup.productId))
       .for('update');
     const product = productRows.at(0);
     assertInvariant(
       product,
-      `Product ${String(target.productId)} missing for variant ${String(variantId)}`,
+      `Product ${String(lookup.productId)} missing for variant ${String(variantId)}`,
     );
 
+    const siblings = await tx
+      .select()
+      .from(productVariants)
+      .where(eq(productVariants.productId, product.id))
+      .orderBy(productVariants.id)
+      .for('update');
+    const target = siblings.find((v) => v.id === variantId);
+    if (!target) {
+      return err(CATALOG_ERROR_CODES.NOT_FOUND, { entity: 'variant', id: variantId });
+    }
+
     if (product.isActive) {
-      const siblings = await tx
-        .select()
-        .from(productVariants)
-        .where(eq(productVariants.productId, product.id))
-        .for('update');
       const categoryRows =
         product.categoryId !== null
           ? await tx
@@ -175,8 +184,11 @@ export async function generateVariants(
       const created = inserted.at(0);
       assertInvariant(created, 'Failed to insert generated variant');
       variantIds.push(created.id);
-      await insertVariantAttributesInTx(tx, created.id, attrs);
+      const attrResult = await insertVariantAttributesInTx(tx, created.id, attrs);
+      if (!attrResult.ok) return attrResult;
     }
+
+    await refreshSearchForProduct(input.productId, tx);
 
     await recordCatalogMutation(tx, {
       actor,

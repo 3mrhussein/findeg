@@ -4,6 +4,7 @@ import {
   products,
   productTags,
   productVariants,
+  variantAttributes,
   variantImages,
 } from '@findeg/db/schema/catalog';
 import { type PackLinkVariantRef } from '@findeg/domain';
@@ -73,7 +74,7 @@ async function insertVariantInTx(
   variant: CreateVariantCommandInput,
   displayOrder: number,
   firstActivatedAt: Date | null,
-): Promise<number> {
+): Promise<Result<number, CatalogErrorCode>> {
   const inserted = await tx
     .insert(productVariants)
     .values({
@@ -104,8 +105,9 @@ async function insertVariantInTx(
   const row = inserted.at(0);
   assertInvariant(row, 'Failed to insert product variant');
   await insertVariantImagesInTx(tx, row.id, variant.images ?? []);
-  await insertVariantAttributesInTx(tx, row.id, variant.attributes ?? []);
-  return row.id;
+  const attrResult = await insertVariantAttributesInTx(tx, row.id, variant.attributes ?? []);
+  if (!attrResult.ok) return attrResult;
+  return ok(row.id);
 }
 
 export async function createProduct(
@@ -226,13 +228,14 @@ export async function createProduct(
     for (let index = 0; index < variants.length; index++) {
       const variant = variants[index];
       const variantIsActive = variant.isActive ?? true;
-      await insertVariantInTx(
+      const insertedVariant = await insertVariantInTx(
         tx,
         created.id,
         variant,
         index,
         input.isActive && variantIsActive ? now : null,
       );
+      if (!insertedVariant.ok) return insertedVariant;
     }
 
     await refreshSearchForProduct(created.id, tx);
@@ -335,13 +338,46 @@ export async function updateProduct(
     const deleteIds = [...new Set(input.variantsToDelete ?? [])].sort((a, b) => a - b);
     const deactivateIds = [...new Set(input.variantsToDeactivate ?? [])];
 
+    const stockHistoryIdsToResolve = new Set<number>(deleteIds);
+    for (const variant of inputVariants) {
+      if (!isExistingVariantUpdate(variant)) continue;
+      const row = persisted.get(variant.id);
+      if (!row || row.firstActivatedAt !== null) continue;
+      const nextBaseVariantId =
+        variant.baseVariantId !== undefined ? variant.baseVariantId : row.baseVariantId;
+      const nextBaseUnitQuantity =
+        variant.baseUnitQuantity !== undefined ? variant.baseUnitQuantity : row.baseUnitQuantity;
+      if (
+        (variant.baseVariantId !== undefined && nextBaseVariantId !== row.baseVariantId) ||
+        (variant.baseUnitQuantity !== undefined && nextBaseUnitQuantity !== row.baseUnitQuantity)
+      ) {
+        stockHistoryIdsToResolve.add(row.id);
+      }
+    }
+
+    const inTxStockHistoryIds =
+      stockHistoryIdsToResolve.size > 0 && options?.resolveVariantIdsWithStockHistory
+        ? await options.resolveVariantIdsWithStockHistory(tx, [...stockHistoryIdsToResolve])
+        : [];
+    const inTxStockHistorySet = new Set<number>(inTxStockHistoryIds);
+    const effectiveOptions: ProductCommandOptions | undefined =
+      inTxStockHistorySet.size > 0
+        ? {
+            ...options,
+            variantIdsWithStockHistory: new Set([
+              ...(options?.variantIdsWithStockHistory ?? []),
+              ...inTxStockHistorySet,
+            ]),
+          }
+        : options;
+
     for (const id of deleteIds) {
       const row = persisted.get(id);
       if (!row) return err(CATALOG_ERROR_CODES.NOT_FOUND, { entity: 'variant', id });
       if (row.firstActivatedAt !== null) {
         return err(CATALOG_ERROR_CODES.CANNOT_DELETE_ACTIVATED, { entity: 'variant', id });
       }
-      if (hasStockHistoryForVariant(id, options)) {
+      if (hasStockHistoryForVariant(id, effectiveOptions)) {
         return err(CATALOG_ERROR_CODES.HAS_STOCK_HISTORY, { variantIds: [id] });
       }
     }
@@ -402,7 +438,7 @@ export async function updateProduct(
         const baseLinkChanged =
           (variant.baseVariantId !== undefined && nextBaseVariantId !== cur.baseVariantId) ||
           (variant.baseUnitQuantity !== undefined && nextBaseUnitQuantity !== cur.baseUnitQuantity);
-        if (baseLinkChanged && hasStockHistoryForVariant(cur.id, options)) {
+        if (baseLinkChanged && hasStockHistoryForVariant(cur.id, effectiveOptions)) {
           return err(CATALOG_ERROR_CODES.HAS_STOCK_HISTORY, { variantIds: [cur.id] });
         }
       }
@@ -621,6 +657,12 @@ export async function updateProduct(
         await tx.delete(variantImages).where(eq(variantImages.variantId, v.id));
         await insertVariantImagesInTx(tx, v.id, v.images);
       }
+
+      if (v.attributes !== undefined) {
+        await tx.delete(variantAttributes).where(eq(variantAttributes.variantId, v.id));
+        const attrResult = await insertVariantAttributesInTx(tx, v.id, v.attributes);
+        if (!attrResult.ok) return attrResult;
+      }
     }
 
     // If the product transitioned to active, stamp `firstActivatedAt` on untouched active variants.
@@ -644,13 +686,14 @@ export async function updateProduct(
     for (let index = 0; index < plannedCreates.length; index++) {
       const variant = plannedCreates[index];
       const variantIsActive = variant.isActive ?? true;
-      await insertVariantInTx(
+      const insertedVariant = await insertVariantInTx(
         tx,
         productId,
         variant,
         variant.sortOrder ?? existingVariants.length + index,
         nextIsActive && variantIsActive ? now : null,
       );
+      if (!insertedVariant.ok) return insertedVariant;
     }
 
     await refreshSearchForProduct(productId, tx);

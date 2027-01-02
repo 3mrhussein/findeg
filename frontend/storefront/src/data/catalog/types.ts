@@ -15,9 +15,9 @@ export interface Product extends Omit<BaseProduct, 'variants'> {
 }
 
 /**
- * Slim storefront variant DTO: omits `costPrice` and per-warehouse balances.
+ * Slim storefront variant DTO: omits `costPrice` and per-warehouse `inventory` balances.
  */
-export interface Variant extends BaseVariant {
+export interface Variant extends Omit<BaseVariant, 'costPrice' | 'inventory'> {
   availableUnits?: number;
   inStock?: boolean;
 }
@@ -36,7 +36,18 @@ export interface FilterOption {
   isSelected?: boolean;
 }
 
-export type ShopPlpDiscount = 'on-sale' | 'bundle-deals';
+export interface FilterableAttributeOption {
+  key: string;
+  label: string;
+}
+
+export interface FilterableAttribute {
+  key: string;
+  dataType: string;
+  unit: string | null;
+  label: string;
+  options: FilterableAttributeOption[];
+}
 
 export interface ShopPlpFilters {
   query?: string;
@@ -44,7 +55,7 @@ export interface ShopPlpFilters {
   maxPrice: number;
   brandIds: number[];
   inStockOnly: boolean;
-  discounts: ShopPlpDiscount[];
+  attributes?: Record<string, string[]>;
   sortBy?: string;
   page?: number;
   limit?: number;
@@ -53,10 +64,6 @@ export interface ShopPlpFilters {
 export interface ShopPlpFacetCounts {
   categories: Record<string, number>;
   brands: Record<string, number>;
-  discounts: {
-    onSale: number;
-    bundleDeals: number;
-  };
 }
 
 export interface CategoryFilterOption extends FilterOption {
@@ -68,13 +75,14 @@ export interface CategoryFilterOption extends FilterOption {
 /**
  * Shared Listing View Model Base
  */
-export type ShopPlpSort = 'newest' | 'price-low-high' | 'price-high-low';
+export type ShopPlpSort = 'newest' | 'price-low-high' | 'price-high-low' | 'relevance';
 
 export interface BaseListingViewModel {
   products: Product[];
   filteredProducts?: Product[];
   categoryOptions: CategoryFilterOption[];
   brandOptions: FilterOption[];
+  filterableAttributes?: FilterableAttribute[];
   minPriceBound: number;
   maxPriceBound: number;
   facetCounts: ShopPlpFacetCounts;

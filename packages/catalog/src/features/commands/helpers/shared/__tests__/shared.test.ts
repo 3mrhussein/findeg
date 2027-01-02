@@ -170,17 +170,38 @@ describe('commands shared helpers', () => {
     expect(allowed.ok).toBe(true);
   });
 
-  it('inserts variant images, attributes, derives keys, and builds audit snapshots', async () => {
-    const { tx, insert, values } = makeSelectTx([[{ id: 7 }], []]);
+  it('inserts variant images, attributes (including numeric valueNumber), derives keys, and builds audit snapshots', async () => {
+    const { tx, insert, values } = makeSelectTx([
+      [{ id: 7, dataType: 'enum' }],
+      [{ id: 8, dataType: 'number' }],
+      [],
+    ]);
     await insertVariantImagesInTx(tx, 5, []);
     expect(insert).not.toHaveBeenCalled();
 
     await insertVariantImagesInTx(tx, 5, [{ url: 'https://img/1.png', displayOrder: 0 }]);
-    await insertVariantAttributesInTx(tx, 5, [
+    const attrResult = await insertVariantAttributesInTx(tx, 5, [
       { attributeKey: 'color', value: 'Blue' },
+      { attributeKey: 'tip_size_mm', value: '0.7' },
       { attributeKey: 'missing', value: 'X' },
     ]);
-    expect(values).toHaveBeenCalledTimes(2);
+    expect(attrResult.ok).toBe(true);
+    expect(values).toHaveBeenCalledTimes(3);
+    expect(values).toHaveBeenNthCalledWith(3, {
+      variantId: 5,
+      attributeId: 8,
+      valueText: '0.7',
+      valueNumber: '0.7',
+    });
+
+    const invalidNum = makeSelectTx([[{ id: 8, dataType: 'number' }]]);
+    const badAttr = await insertVariantAttributesInTx(invalidNum.tx, 5, [
+      { attributeKey: 'tip_size_mm', value: 'not-a-number' },
+    ]);
+    expect(badAttr.ok).toBe(false);
+    if (!badAttr.ok) {
+      expect(badAttr.error.code).toBe('CATALOG_VALIDATION_FAILED');
+    }
 
     expect(deriveVariantKey([])).toBe('default');
     expect(

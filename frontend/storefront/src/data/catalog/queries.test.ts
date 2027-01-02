@@ -4,6 +4,7 @@ import { stripSensitiveCatalogFields } from './queries';
 const FORBIDDEN_KEYS = [
   'costPrice',
   'cost_price',
+  'inventory',
   'warehouses',
   'warehouseBalances',
   'warehouse_balances',
@@ -39,6 +40,7 @@ describe('storefront slim catalog DTO sanitizer', () => {
           basePrice: 12,
           costPrice: 5.5,
           cost_price: 5.5,
+          inventory: [{ warehouseId: 1, onHand: 100 }],
           warehouses: [{ id: 1, code: 'MAIN' }],
           warehouseBalances: [{ warehouseId: 1, onHand: 100, reserved: 4 }],
           warehouse_balances: [{ warehouseId: 1, onHand: 100, reserved: 4 }],

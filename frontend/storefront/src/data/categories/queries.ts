@@ -69,10 +69,6 @@ export async function getCategoryPageViewModel(
     facetCounts: {
       categories: {},
       brands: {},
-      discounts: {
-        onSale: 0,
-        bundleDeals: 0,
-      },
     },
     total: result.total,
     totalPages: Math.ceil(result.total / listing.perPage),
@@ -88,7 +84,7 @@ export async function getCategoryPageViewModel(
       maxPrice: listing.maxPrice ?? priceBounds.maxPrice,
       brandIds: listing.brandIds,
       inStockOnly: query?.inStock === 'true',
-      discounts: [],
+      attributes: listing.attributes,
     },
     sort: listing.sort,
   };
