@@ -11,7 +11,6 @@ export {
   createVariantService,
   createTagService,
   createCollectionService,
-  createSearchService,
   createBrandService,
   createAdminSearchAnalyticsService,
 } from '../catalog-factory/index';

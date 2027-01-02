@@ -75,6 +75,7 @@ vi.mock('@findeg/catalog', () => ({
           localizedLabel: unknown;
           productName: unknown;
           basePrice: string;
+          baseUnitQuantity?: number;
         };
         return {
           variantId: v.id,
@@ -84,8 +85,13 @@ vi.mock('@findeg/catalog', () => ({
           productName: v.productName,
           brandName: null,
           price: v.basePrice,
+          baseUnitQuantity: v.baseUnitQuantity ?? 1,
         };
       }),
+    ),
+  stockUnits: (variantIds: number[]) =>
+    Promise.resolve(
+      new Map(variantIds.map((id) => [id, { stockVariantId: id, unitsPerItem: 1 }] as const)),
     ),
 }));
 

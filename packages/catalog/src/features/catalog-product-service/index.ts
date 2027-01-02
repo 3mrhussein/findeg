@@ -51,9 +51,6 @@ export class ProductService implements IProductService {
       localizedName: nameMap,
       localizedDescription: descMap,
       localizedLongDescription: longDescMap,
-      // Metadata
-      rating: 0,
-      reviewsCount: 0,
       hydratedDefaultVariant,
       variants,
       tags,
@@ -92,6 +89,8 @@ export class ProductService implements IProductService {
       mediaSet: dbVariant.mediaSet as Variant['mediaSet'],
       barcode: dbVariant.barcode || undefined,
       weightGrams: dbVariant.weightGrams || undefined,
+      baseVariantId: dbVariant.baseVariantId,
+      baseUnitQuantity: dbVariant.baseUnitQuantity,
       images: [],
       attributes: [],
     };
@@ -317,6 +316,9 @@ export class ProductService implements IProductService {
       brandIds: filters.brandIds,
       minPrice: filters.minPrice,
       maxPrice: filters.maxPrice,
+      inStockOnly: filters.inStockOnly,
+      availableBaseByVariantId: filters.availableBaseByVariantId,
+      attributeFilters: filters.attributeFilters,
       sort: filters.sort,
       offset: filters.offset,
       limit: filters.limit,

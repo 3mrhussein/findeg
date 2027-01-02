@@ -19,6 +19,7 @@ export type {
 } from './features/inventory-ports/types';
 export type {
   IAdminInventoryService,
+  InventoryActor,
   InventoryAuditPort,
 } from './features/admin-inventory-service/types';
 
@@ -56,6 +57,7 @@ export {
 } from './features/order-stock/index';
 export {
   deleteUnusedVariantBalances,
+  getVariantIdsWithStockHistory,
   VariantHasInventoryHistoryError,
   type InventoryTransaction,
 } from './features/draft-variant-cleanup/index';

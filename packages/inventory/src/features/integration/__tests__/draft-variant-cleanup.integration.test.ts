@@ -32,7 +32,11 @@ describe('deleteUnusedVariantBalances on real PostgreSQL', () => {
     const suffix = randomUUID();
     const [category] = await testDb.db
       .insert(categories)
-      .values({ slug: `dvc-cat-${suffix}` })
+      .values({
+        slug: `dvc-cat-${suffix}`,
+        localizedName: { en: 'Draft Cat', ar: 'فئة مسودة' },
+        isActive: false,
+      })
       .returning();
     const [warehouse] = await testDb.db
       .insert(warehouses)

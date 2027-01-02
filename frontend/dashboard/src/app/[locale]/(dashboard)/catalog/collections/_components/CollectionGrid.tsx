@@ -75,12 +75,16 @@ export function CollectionGrid({ collections, onDelete }: CollectionGridProps) {
       }));
 
       // Call server action
-      const result = await reorderCollections(reorderData);
-      if (result.success) {
+      const result = await reorderCollections({ updates: reorderData });
+      if (result.ok) {
         toast({ title: 'Order saved' });
         router.refresh();
       } else {
-        toast({ variant: 'destructive', title: 'Failed to save order', description: result.error });
+        toast({
+          variant: 'destructive',
+          title: 'Failed to save order',
+          description: result.error.code,
+        });
         // Revert on failure
         setItems(items);
       }

@@ -39,8 +39,12 @@ import { CategoryFormPanel } from './CategoryFormPanel';
 import { CategoryDrawer } from './CategoryDrawer';
 import { EmptyState } from '@findeg/ui';
 import {
-  moveCategoryUpAction as moveCategoryUp,
+  createCategoryAction,
+  deleteCategoryAction,
   moveCategoryDownAction as moveCategoryDown,
+  moveCategoryUpAction as moveCategoryUp,
+  reorderCategoriesAction,
+  updateCategoryAction,
 } from '@data/categories/actions';
 import type { Category } from '@findeg/catalog';
 import { useTranslations } from 'next-intl';
@@ -141,7 +145,13 @@ export function CategoryTree({ categories, onReorder, onSave, onDelete }: Catego
     if (oldIndex !== -1 && newIndex !== -1) {
       const reordered = arrayMove(items, oldIndex, newIndex);
       setItems(reordered);
-      if (onReorder) await onReorder(reordered);
+      if (onReorder) {
+        await onReorder(reordered);
+      } else {
+        await reorderCategoriesAction({
+          items: reordered.map((c, i) => ({ id: c.id, sortOrder: i })),
+        });
+      }
       return;
     }
 
@@ -149,7 +159,14 @@ export function CategoryTree({ categories, onReorder, onSave, onDelete }: Catego
       const aIdx = list.findIndex((i) => String(i.id) === active.id);
       const oIdx = list.findIndex((i) => String(i.id) === over.id);
       if (aIdx !== -1 && oIdx !== -1) {
-        if (onReorder) onReorder(arrayMove(list, aIdx, oIdx));
+        const moved = arrayMove(list, aIdx, oIdx);
+        if (onReorder) {
+          void onReorder(moved);
+        } else {
+          void reorderCategoriesAction({
+            items: moved.map((c, i) => ({ id: c.id, sortOrder: i })),
+          });
+        }
         return true;
       }
       for (const item of list) {
@@ -162,12 +179,12 @@ export function CategoryTree({ categories, onReorder, onSave, onDelete }: Catego
 
   // ── Move Up/Down ──────────────────────────────────────────────────────────
   const handleMoveUp = async (id: number) => {
-    const res = await moveCategoryUp(id);
-    if (!res.success) console.error(res.error);
+    const res = await moveCategoryUp({ id });
+    if (!res.ok) console.error(res.error);
   };
   const handleMoveDown = async (id: number) => {
-    const res = await moveCategoryDown(id);
-    if (!res.success) console.error(res.error);
+    const res = await moveCategoryDown({ id });
+    if (!res.ok) console.error(res.error);
   };
 
   // ── Panel open/close ──────────────────────────────────────────────────────
@@ -213,7 +230,13 @@ export function CategoryTree({ categories, onReorder, onSave, onDelete }: Catego
     setShowDeleteConfirm(true);
   };
   const handleConfirmDelete = async () => {
-    if (categoryToDelete && onDelete) await onDelete(categoryToDelete.id);
+    if (categoryToDelete) {
+      if (onDelete) {
+        await onDelete(categoryToDelete.id);
+      } else {
+        await deleteCategoryAction({ id: categoryToDelete.id });
+      }
+    }
     setShowDeleteConfirm(false);
     setCategoryToDelete(null);
     router.refresh();
@@ -221,11 +244,41 @@ export function CategoryTree({ categories, onReorder, onSave, onDelete }: Catego
 
   // ── Form submit ───────────────────────────────────────────────────────────
   const handleFormSubmit = async (data: import('./CategoryFormPanel').CategoryFormValues) => {
+    const normalized = { ...data, parentId: data.parentId === 0 ? null : data.parentId };
     if (onSave) {
-      await onSave(
-        { ...data, parentId: data.parentId === 0 ? null : data.parentId },
-        selectedCategory?.id,
-      );
+      await onSave(normalized, selectedCategory?.id);
+    } else {
+      const slug =
+        normalized.slug ||
+        (normalized.localizedName?.en ?? 'untitled')
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      const input = {
+        slug,
+        parentId: normalized.parentId ?? null,
+        icon: normalized.icon,
+        sortOrder: normalized.sortOrder,
+        isActive: normalized.isActive ?? true,
+        translations: [
+          {
+            language: 'en' as const,
+            name: normalized.localizedName?.en || 'Untitled',
+            description: normalized.localizedDescription?.en || '',
+          },
+          {
+            language: 'ar' as const,
+            name: normalized.localizedName?.ar || '',
+            description: normalized.localizedDescription?.ar || '',
+          },
+        ],
+      };
+      if (selectedCategory?.id) {
+        await updateCategoryAction({ id: selectedCategory.id, input });
+      } else {
+        await createCategoryAction(input);
+      }
     }
     closePanel();
     router.refresh();

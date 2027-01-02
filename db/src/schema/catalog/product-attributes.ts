@@ -1,5 +1,5 @@
 /**
- * Product Attributes Schema
+ * Product & Category Attributes Schema
  */
 
 import {
@@ -10,50 +10,79 @@ import {
   timestamp,
   jsonb,
   primaryKey,
+  uniqueIndex,
   index,
+  check,
 } from 'drizzle-orm/pg-core';
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
+import { ATTRIBUTE_DATA_TYPES } from '@findeg/domain';
 import { catalogSchema } from '../schemas';
-import { products } from './products';
+import { inList } from '../sql-values';
+import { categories } from './categories';
+import { TranslationMap } from './types';
 
 /**
- * Global Attribute Definitions (e.g., "Color", "Size", "Material")
+ * Global Attribute Definitions (e.g., "Color", "Paper Weight", "Material")
  */
-export const attributes = catalogSchema.table('attributes', {
-  id: serial('id').primaryKey(),
-  key: text('key').notNull().unique(), // e.g., "ink-color"
-  dataType: text('data_type').notNull(), // 'text', 'color', 'number'
-  unit: text('unit'),
-  localizedLabel: jsonb('localized_label').notNull(),
-  enumValues: jsonb('enum_values'),
-  isFilterable: boolean('is_filterable').default(true).notNull(),
-  sortOrder: integer('sort_order').default(0).notNull(),
-  isActive: boolean('is_active').default(true).notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-});
-
-/**
- * Product-specific attribute assignments (SPU level)
- */
-export const productAttributes = catalogSchema.table(
-  'product_attributes',
+export const attributes = catalogSchema.table(
+  'attributes',
   {
-    productId: integer('product_id')
-      .notNull()
-      .references(() => products.id, { onDelete: 'cascade' }),
-    attributeId: integer('attribute_id') // Original name
-      .notNull()
-      .references(() => attributes.id, { onDelete: 'cascade' }),
-
-    valueText: text('value_text'),
-
+    id: serial('id').primaryKey(),
+    key: text('key').notNull().unique(),
+    dataType: text('data_type').notNull(),
+    unit: text('unit'),
+    localizedLabel: jsonb('localized_label').$type<TranslationMap>().notNull(),
+    enumValues: jsonb('enum_values'),
+    isFilterable: boolean('is_filterable').default(true).notNull(),
+    sortOrder: integer('sort_order').default(0).notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.productId, table.attributeId] }),
-    index('idx_product_attributes_product').on(table.productId),
-    index('idx_product_attributes_attr').on(table.attributeId),
+    check('chk_attributes_data_type', sql`${table.dataType} in (${inList(ATTRIBUTE_DATA_TYPES)})`),
+  ],
+);
+
+/**
+ * Category-scoped attribute bindings. Subcategories inherit parent definitions.
+ */
+export const categoryAttributes = catalogSchema.table(
+  'category_attributes',
+  {
+    categoryId: integer('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'cascade' }),
+    attributeId: integer('attribute_id')
+      .notNull()
+      .references(() => attributes.id, { onDelete: 'cascade' }),
+    sortOrder: integer('sort_order').default(0).notNull(),
+    isRequired: boolean('is_required').default(false).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.categoryId, table.attributeId] }),
+    index('idx_category_attributes_attr').on(table.attributeId),
+  ],
+);
+
+/**
+ * Stable option rows for `enum` attributes. Keys are deactivated, never deleted once used.
+ */
+export const attributeOptions = catalogSchema.table(
+  'attribute_options',
+  {
+    id: serial('id').primaryKey(),
+    attributeId: integer('attribute_id')
+      .notNull()
+      .references(() => attributes.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    localizedLabel: jsonb('localized_label').$type<TranslationMap>().notNull(),
+    sortOrder: integer('sort_order').default(0).notNull(),
+    isActive: boolean('is_active').default(true).notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_attribute_options_attr_key').on(table.attributeId, table.key),
+    index('idx_attribute_options_attr').on(table.attributeId),
   ],
 );
 
@@ -61,16 +90,24 @@ export const productAttributes = catalogSchema.table(
  * Relations
  */
 export const attributesRelations = relations(attributes, ({ many }) => ({
-  productAssignments: many(productAttributes),
+  categoryBindings: many(categoryAttributes),
+  options: many(attributeOptions),
 }));
 
-export const productAttributesRelations = relations(productAttributes, ({ one }) => ({
-  product: one(products, {
-    fields: [productAttributes.productId],
-    references: [products.id],
+export const categoryAttributesRelations = relations(categoryAttributes, ({ one }) => ({
+  category: one(categories, {
+    fields: [categoryAttributes.categoryId],
+    references: [categories.id],
   }),
-  definition: one(attributes, {
-    fields: [productAttributes.attributeId],
+  attribute: one(attributes, {
+    fields: [categoryAttributes.attributeId],
+    references: [attributes.id],
+  }),
+}));
+
+export const attributeOptionsRelations = relations(attributeOptions, ({ one }) => ({
+  attribute: one(attributes, {
+    fields: [attributeOptions.attributeId],
     references: [attributes.id],
   }),
 }));
@@ -79,5 +116,7 @@ export const productAttributesRelations = relations(productAttributes, ({ one })
 
 export type Attribute = typeof attributes.$inferSelect;
 export type NewAttribute = typeof attributes.$inferInsert;
-export type ProductAttribute = typeof productAttributes.$inferSelect;
-export type NewProductAttribute = typeof productAttributes.$inferInsert;
+export type CategoryAttribute = typeof categoryAttributes.$inferSelect;
+export type NewCategoryAttribute = typeof categoryAttributes.$inferInsert;
+export type AttributeOption = typeof attributeOptions.$inferSelect;
+export type NewAttributeOption = typeof attributeOptions.$inferInsert;

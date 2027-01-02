@@ -1,56 +1,56 @@
 'use server';
 
-import { createAuditLogService } from '@findeg/backend/features/audit';
-/**
- * Inventory Actions (Dashboard Data Layer)
- *
- * Stock updates and inventory management.
- */
-
 import { updateTag } from 'next/cache';
+import { createAuditLogService } from '@findeg/backend/features/audit';
+import { getVariantsByIds } from '@findeg/catalog';
+import { err, ok } from '@findeg/domain-errors';
+import { PERMISSION_CODES } from '@findeg/identity';
 import { createAdminInventoryService } from '@findeg/inventory';
-import { PERMISSION_CODES } from '@findeg/identity/types';
-import { requireStaffAction } from '@lib/auth-guard';
-import { getErrorMessage } from '@lib/type-guards';
+import { z } from 'zod';
+import { defineAction } from '../_shared/define-action';
 
-/**
- * Update stock for a single variant
- */
-export async function updateStock(input: { variantId: number; quantity: number }) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_INVENTORY_WRITE, 'update stock');
+const UPDATE_STOCK_SCHEMA = z.object({
+  variantId: z.number().int().positive(),
+  quantity: z.number().int().min(0),
+});
+
+const BULK_UPDATE_STOCK_SCHEMA = z.object({
+  updates: z.array(
+    z.object({
+      variantId: z.number().int().positive(),
+      quantity: z.number().int().min(0),
+      lowStockThreshold: z.number().int().min(0).optional(),
+    }),
+  ),
+});
+
+export const updateStock = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_INVENTORY_WRITE },
+  input: UPDATE_STOCK_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const existing = (await getVariantsByIds([input.variantId])).at(0);
+    if (!existing) {
+      return err('INVENTORY_VARIANT_NOT_FOUND', { variantId: input.variantId });
+    }
     const inventory = createAdminInventoryService(createAuditLogService());
-    await inventory.updateStock({ variantId: input.variantId, quantity: input.quantity });
-
-    // Invalidate inventory caches; the product list shows stock levels too.
+    await inventory.updateStock(
+      { variantId: input.variantId, quantity: input.quantity },
+      { userId: actor.userId },
+    );
     updateTag('inventory');
     updateTag('products');
+    return ok({ variantId: input.variantId, quantity: input.quantity });
+  },
+});
 
-    return { success: true };
-  } catch (error: unknown) {
-    console.error('[updateStock]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
-
-/**
- * Bulk update stock for multiple variants
- */
-export async function bulkUpdateStock(
-  updates: { variantId: number; quantity: number; lowStockThreshold?: number }[],
-) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_INVENTORY_WRITE, 'bulk update stock');
+export const bulkUpdateStock = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_INVENTORY_WRITE },
+  input: BULK_UPDATE_STOCK_SCHEMA,
+  handler: async ({ input, actor }) => {
     const inventory = createAdminInventoryService(createAuditLogService());
-    await inventory.bulkUpdateStock(updates);
-
-    // Invalidate inventory caches
+    await inventory.bulkUpdateStock(input.updates, { userId: actor.userId });
     updateTag('inventory');
     updateTag('products');
-
-    return { success: true };
-  } catch (error: unknown) {
-    console.error('[bulkUpdateStock]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+    return ok({ count: input.updates.length });
+  },
+});

@@ -1,86 +1,24 @@
-import type { InventoryAuditPort } from './types';
-import type { Product, createProductService } from '@findeg/catalog';
+import type { LowStockResult } from '../inventory-ports/types';
 import type { InventoryUpdate } from '../inventory-update';
-import type { IAdminInventoryService } from './types';
+import type { IAdminInventoryService, InventoryActor, InventoryAuditPort } from './types';
 import { inventoryBalances, warehouses } from '@findeg/db/schema/inventory';
 import { and, eq } from 'drizzle-orm';
 import { withInventoryTransaction } from '../../helpers/database';
 import { adjustStock, getLowStock } from '../inventory-queries';
 
-const loadCatalog = () => import('@findeg/catalog');
-
 /**
  * Admin Inventory Service
  *
- * Manages product stock levels and inventory tracking using Inventory-owned queries.
- * Provides low stock alerts and bulk update capabilities.
- * Logs all stock changes to the audit trail.
+ * Manages variant stock levels using Inventory-owned tables only (zero `@findeg/catalog` imports).
+ * Variant existence is enforced by the cross-schema `ON DELETE RESTRICT` FK on `inventory_balances.variant_id`.
+ * Logs all stock changes to the injected audit port.
  */
 export class AdminInventoryService implements IAdminInventoryService {
-  private productService?: ReturnType<typeof createProductService>;
-
-  /**
-   * Creates an instance of AdminInventoryService.
-   */
   constructor(private auditLogService: InventoryAuditPort) {}
 
-  private async getProductService(): Promise<ReturnType<typeof createProductService>> {
-    if (!this.productService) {
-      const { createProductService: createService } = await loadCatalog();
-      this.productService = createService();
-    }
-    return this.productService;
-  }
-
-  /**
-   * Retrieves a paginated list of products and their current inventory status.
-   *
-   * @param lowStockOnly - If true, only returns products below their threshold.
-   * @param limit - Pagination limit.
-   * @param offset - Pagination offset.
-   * @returns Products and total count for pagination metadata.
-   */
-  async getInventory(
-    lowStockOnly: boolean = false,
-    limit: number = 50,
-    offset: number = 0,
-  ): Promise<{ products: Product[]; total: number }> {
-    const productService = await this.getProductService();
-    if (lowStockOnly) {
-      const lowStockResults = await getLowStock();
-      const productIds = Array.from(new Set(lowStockResults.map((r) => r.variant.productId)));
-      const paginatedProductIds = productIds.slice(offset, offset + limit);
-
-      const products = await Promise.all(
-        paginatedProductIds.map((id) => productService.getById(id)),
-      );
-
-      return {
-        products: products.filter((p): p is Product => p !== null),
-        total: productIds.length,
-      };
-    }
-
-    return productService.getFilteredProducts({ limit, offset, sort: 'newest' });
-  }
-
-  /**
-   * Updates the stock level for a specific variant.
-   * Triggers an audit log entry with the old and new values.
-   *
-   * Resolves the warehouse before reading the balance, inside a transaction.
-   *
-   * @param update - The inventory update payload (variant ID, quantity).
-   * @throws Error if the variant is not found.
-   */
-  async updateStock(update: InventoryUpdate): Promise<void> {
-    const { getVariantsByIds } = await loadCatalog();
-    const variant = (await getVariantsByIds([update.variantId])).at(0);
-    if (!variant) throw new Error(`Variant #${String(update.variantId)} not found`);
-
+  async updateStock(update: InventoryUpdate, actor?: InventoryActor): Promise<void> {
     let oldQty = 0;
     await withInventoryTransaction(undefined, async (tx) => {
-      // 1. Resolve warehouse before reading balance
       let warehouseId = update.warehouseId ? update.warehouseId : undefined;
       if (!warehouseId) {
         const activeWarehouses = await tx
@@ -105,8 +43,6 @@ export class AdminInventoryService implements IAdminInventoryService {
         }
       }
 
-      // 2. Read balance inside transaction with resolved warehouse
-      // Initialize safely so even two first-time absolute updates lock the same row.
       await tx
         .insert(inventoryBalances)
         .values({
@@ -130,7 +66,6 @@ export class AdminInventoryService implements IAdminInventoryService {
       oldQty = currentQty;
       const diff = update.quantity - currentQty;
 
-      // 3. Adjust stock inside the same transaction
       if (diff !== 0) {
         await adjustStock(
           update.variantId,
@@ -146,6 +81,7 @@ export class AdminInventoryService implements IAdminInventoryService {
     });
 
     await this.auditLogService.logAction({
+      adminUserId: actor?.userId,
       entityType: 'variant',
       entityId: String(update.variantId),
       action: 'update_inventory',
@@ -159,35 +95,17 @@ export class AdminInventoryService implements IAdminInventoryService {
     });
   }
 
-  /**
-   * Processes a batch of stock updates.
-   *
-   * @param updates - Array of inventory updates to apply sequentially.
-   */
-  async bulkUpdateStock(updates: InventoryUpdate[]): Promise<void> {
+  async bulkUpdateStock(updates: InventoryUpdate[], actor?: InventoryActor): Promise<void> {
     for (const update of updates) {
-      await this.updateStock(update);
+      await this.updateStock(update, actor);
     }
   }
 
-  /**
-   * Retrieves products that are currently at or below their low-stock threshold.
-   *
-   * @param threshold - Optional override for the low-stock limit.
-   * @returns List of products requiring restock attention.
-   */
-  async getLowStockAlerts(threshold?: number): Promise<Product[]> {
-    const productService = await this.getProductService();
-    const lowStockResults = await getLowStock(threshold);
-    const productIds = Array.from(new Set(lowStockResults.map((r) => r.variant.productId)));
-
-    const products = await Promise.all(productIds.map((id) => productService.getById(id)));
-
-    return products.filter((p): p is Product => p !== null);
+  async getLowStockAlerts(threshold?: number): Promise<LowStockResult[]> {
+    return getLowStock(threshold);
   }
 }
 
-/** Admin inventory service factory. Audit entries use the catalog audit log unless one is injected. */
 export function createAdminInventoryService(
   auditLogService: InventoryAuditPort,
 ): IAdminInventoryService {

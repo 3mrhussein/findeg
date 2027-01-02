@@ -96,6 +96,73 @@ export interface Collection {
 
 export type AttributeDataType = (typeof constants.ATTRIBUTE_DATA_TYPES)[number];
 
+export type TaxCategory = (typeof constants.TAX_CATEGORIES)[number];
+
+export interface BilingualText {
+  en?: string | null;
+  ar?: string | null;
+}
+
+export type CategoryActivationIssue =
+  'category_name_en' | 'category_name_ar' | 'category_description_pair';
+
+export type ProductActivationIssue =
+  | 'slug'
+  | 'tax_category'
+  | 'name_en'
+  | 'name_ar'
+  | 'description_en'
+  | 'description_ar'
+  | 'long_description_pair'
+  | 'category_active'
+  | 'active_variant'
+  | 'default_variant_active'
+  | 'variant_labels_bilingual';
+
+export interface ActivationResult<Issue extends string> {
+  ok: boolean;
+  missing: Issue[];
+}
+
+export interface CategoryActivationInput {
+  localizedName: BilingualText;
+  localizedDescription?: BilingualText | null;
+}
+
+export interface ProductActivationVariantInput {
+  id: number;
+  isDefault: boolean;
+  status: ActiveStatus;
+  localizedLabel?: BilingualText | null;
+}
+
+export interface ProductActivationInput {
+  slug?: string | null;
+  taxCategory?: string | null;
+  localizedName: BilingualText;
+  localizedDescription: BilingualText;
+  localizedLongDescription?: BilingualText | null;
+  categoryStatus: ActiveStatus | null;
+  variants: readonly ProductActivationVariantInput[];
+}
+
+export type PackLinkErrorCode =
+  | 'PACK_INVALID_BASE_UNIT_QUANTITY'
+  | 'PACK_SELF_REFERENCE'
+  | 'PACK_BASE_NOT_FOUND'
+  | 'PACK_BASE_WRONG_PRODUCT'
+  | 'PACK_BASE_CANNOT_BE_PACK';
+
+export interface PackLinkVariantRef {
+  id: number;
+  productId: number;
+  baseVariantId: number | null;
+  baseUnitQuantity: number;
+}
+
+export type PackLinkValidationResult =
+  { ok: true } | { ok: false; code: PackLinkErrorCode; message: string };
+
 /**
  * A named, typed property such as colour or paper weight. Its values sit on variants under its
  * `key`, and drive filters and School Supply List Specifications.

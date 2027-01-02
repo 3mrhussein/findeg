@@ -1,49 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PERMISSION_CODES } from '@findeg/identity/types';
+import { err, ok } from '@findeg/domain-errors';
+import { PERMISSION_CODES } from '@findeg/identity';
 
-const {
-  getSession,
-  updateTag,
-  revalidatePath,
-  categoriesService,
-  brandsService,
-  collectionsService,
-  tagsService,
-} = vi.hoisted(() => ({
+const { getSession, updateTag, revalidatePath, catalogMocks, inventoryMocks } = vi.hoisted(() => ({
   getSession: vi.fn(),
   updateTag: vi.fn(),
   revalidatePath: vi.fn(),
-  categoriesService: {
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-    checkSlugAvailable: vi.fn(),
-    getAll: vi.fn(),
-  },
-  brandsService: {
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-    checkSlugAvailable: vi.fn(),
-    getAll: vi.fn(),
-    getBrandProductCount: vi.fn(),
-  },
-  collectionsService: {
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-    reorder: vi.fn(),
-    checkSlugAvailable: vi.fn(),
-    getAll: vi.fn(),
-    getById: vi.fn(),
-  },
-  tagsService: {
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
+  catalogMocks: {
+    checkCategorySlugAvailable: vi.fn(),
+    checkBrandSlugAvailable: vi.fn(),
+    checkTagSlugAvailable: vi.fn(),
+    checkCollectionSlugAvailable: vi.fn(),
+    createCategory: vi.fn(),
+    deleteCategory: vi.fn(),
     toggleTagStatus: vi.fn(),
-    checkSlugAvailable: vi.fn(),
-    getAllTags: vi.fn(),
+    deleteTag: vi.fn(),
+    getAdminCollections: vi.fn(),
+    getAdminCollectionById: vi.fn(),
+    createCollection: vi.fn(),
+    updateCollection: vi.fn(),
+    deleteCollection: vi.fn(),
+    deleteBrand: vi.fn(),
+    getAdminProductForEdit: vi.fn(),
+    bulkDeleteProducts: vi.fn(),
+  },
+  inventoryMocks: {
+    getVariantIdsWithStockHistory: vi.fn(),
+    deleteUnusedVariantBalances: vi.fn(),
   },
 }));
 
@@ -51,30 +34,20 @@ vi.mock('@lib/session', () => ({ getSession }));
 vi.mock('next/cache', () => ({
   updateTag,
   revalidatePath,
-  cacheTag: vi.fn(),
-  cacheLife: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(),
   redirect: vi.fn(),
+  unstable_rethrow: vi.fn(),
 }));
-vi.mock('@i18n/navigation', () => ({
-  redirect: vi.fn(),
-  useRouter: () => ({ refresh: vi.fn() }),
-  Link: () => null,
-}));
-vi.mock('@/lib/administration', () => ({
-  createAdministrationServices: () => ({
-    categories: categoriesService,
-    brands: brandsService,
-    collections: collectionsService,
-    tags: tagsService,
-  }),
-}));
-vi.mock('@findeg/catalog', () => ({
-  createCategoryService: () => categoriesService,
-  createTagService: () => tagsService,
-}));
+vi.mock('@findeg/inventory', () => inventoryMocks);
+vi.mock('@findeg/catalog', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@findeg/catalog')>();
+  return {
+    ...actual,
+    ...catalogMocks,
+  };
+});
 
 import {
   checkCategorySlugAvailableAction,
@@ -84,16 +57,17 @@ import {
 import { checkBrandSlugAvailableAction, deleteBrandAction } from '../brands/actions';
 import {
   checkTagSlugAvailableAction,
-  toggleTagStatusAction,
   deleteTagAction,
+  toggleTagStatusAction,
 } from '../tags/actions';
 import {
   checkCollectionSlugAvailableAction,
   createCollectionAction,
-  updateCollectionAction,
   deleteCollectionAction,
+  updateCollectionAction,
 } from '../collections/actions';
-import { getCollections, getCollectionById } from '../collections/queries';
+import { getCollectionById, getCollections } from '../collections/queries';
+import { bulkDeleteAction } from '../products/actions';
 
 const staffSession = {
   userId: 42,
@@ -108,129 +82,160 @@ const staffSession = {
     PERMISSION_CODES.ADMIN_TAGS_WRITE,
     PERMISSION_CODES.ADMIN_COLLECTIONS_READ,
     PERMISSION_CODES.ADMIN_COLLECTIONS_WRITE,
+    PERMISSION_CODES.ADMIN_PRODUCTS_READ,
+    PERMISSION_CODES.ADMIN_PRODUCTS_WRITE,
   ],
   activeRoleIds: [],
 };
 
-describe('Catalog Resources & Slug Checks Integration', () => {
+describe('Catalog Resources, Slug Checks, and defineAction Guards', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getSession.mockResolvedValue(staffSession);
   });
 
+  describe('defineAction auth & validation contracts', () => {
+    it('returns AUTH_UNAUTHENTICATED when session is missing', async () => {
+      getSession.mockResolvedValueOnce(null);
+      const res = await deleteBrandAction({ id: 5 });
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_UNAUTHENTICATED' } });
+      expect(catalogMocks.deleteBrand).not.toHaveBeenCalled();
+    });
+
+    it('returns AUTH_FORBIDDEN when permission is missing', async () => {
+      getSession.mockResolvedValueOnce({
+        ...staffSession,
+        permissionCodes: [PERMISSION_CODES.ADMIN_BRANDS_READ],
+      });
+      const res = await deleteBrandAction({ id: 5 });
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_FORBIDDEN' } });
+      expect(catalogMocks.deleteBrand).not.toHaveBeenCalled();
+    });
+
+    it('returns VALIDATION_INVALID_INPUT when payload fails Zod schema', async () => {
+      const res = await deleteBrandAction({ id: -1 });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.error.code).toBe('VALIDATION_INVALID_INPUT');
+      expect(catalogMocks.deleteBrand).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Slug Availability Checks', () => {
-    it('checks category slug availability (positive & conflicting)', async () => {
-      categoriesService.checkSlugAvailable.mockResolvedValueOnce(true);
-      const pos = await checkCategorySlugAvailableAction('new-category');
-      expect(pos).toEqual({ success: true, available: true });
-      expect(categoriesService.checkSlugAvailable).toHaveBeenCalledWith('new-category', undefined);
+    it('checks category, brand, tag, and collection slug availability', async () => {
+      catalogMocks.checkCategorySlugAvailable
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(false);
+      expect(await checkCategorySlugAvailableAction({ slug: 'new-cat' })).toEqual({
+        ok: true,
+        data: { available: true },
+      });
+      expect(await checkCategorySlugAvailableAction({ slug: 'old-cat', excludeId: 5 })).toEqual({
+        ok: true,
+        data: { available: false },
+      });
 
-      categoriesService.checkSlugAvailable.mockResolvedValueOnce(false);
-      const conf = await checkCategorySlugAvailableAction('existing-category', 5);
-      expect(conf).toEqual({ success: true, available: false });
-      expect(categoriesService.checkSlugAvailable).toHaveBeenCalledWith('existing-category', 5);
-    });
+      catalogMocks.checkBrandSlugAvailable.mockResolvedValueOnce(true);
+      expect(await checkBrandSlugAvailableAction({ slug: 'new-brand' })).toEqual({
+        ok: true,
+        data: { available: true },
+      });
 
-    it('checks brand slug availability (positive & conflicting)', async () => {
-      brandsService.checkSlugAvailable.mockResolvedValueOnce(true);
-      const pos = await checkBrandSlugAvailableAction('new-brand');
-      expect(pos).toEqual({ success: true, available: true });
-      expect(brandsService.checkSlugAvailable).toHaveBeenCalledWith('new-brand', undefined);
+      catalogMocks.checkTagSlugAvailable.mockResolvedValueOnce(false);
+      expect(await checkTagSlugAvailableAction({ slug: 'winter', excludeId: 2 })).toEqual({
+        ok: true,
+        data: { available: false },
+      });
 
-      brandsService.checkSlugAvailable.mockResolvedValueOnce(false);
-      const conf = await checkBrandSlugAvailableAction('faber', 14);
-      expect(conf).toEqual({ success: true, available: false });
-      expect(brandsService.checkSlugAvailable).toHaveBeenCalledWith('faber', 14);
-    });
-
-    it('checks tag slug availability (positive & conflicting)', async () => {
-      tagsService.checkSlugAvailable.mockResolvedValueOnce(true);
-      const pos = await checkTagSlugAvailableAction('summer');
-      expect(pos).toEqual({ success: true, available: true });
-      expect(tagsService.checkSlugAvailable).toHaveBeenCalledWith('summer', undefined);
-
-      tagsService.checkSlugAvailable.mockResolvedValueOnce(false);
-      const conf = await checkTagSlugAvailableAction('winter', 2);
-      expect(conf).toEqual({ success: true, available: false });
-      expect(tagsService.checkSlugAvailable).toHaveBeenCalledWith('winter', 2);
-    });
-
-    it('checks collection slug availability (positive & conflicting)', async () => {
-      collectionsService.checkSlugAvailable.mockResolvedValueOnce(true);
-      const pos = await checkCollectionSlugAvailableAction('back-to-school');
-      expect(pos).toEqual({ success: true, available: true });
-      expect(collectionsService.checkSlugAvailable).toHaveBeenCalledWith(
-        'back-to-school',
-        undefined,
-      );
-
-      collectionsService.checkSlugAvailable.mockResolvedValueOnce(false);
-      const conf = await checkCollectionSlugAvailableAction('back-to-school', 1);
-      expect(conf).toEqual({ success: true, available: false });
-      expect(collectionsService.checkSlugAvailable).toHaveBeenCalledWith('back-to-school', 1);
+      catalogMocks.checkCollectionSlugAvailable.mockResolvedValueOnce(true);
+      expect(await checkCollectionSlugAvailableAction({ slug: 'bts' })).toEqual({
+        ok: true,
+        data: { available: true },
+      });
     });
   });
 
   describe('Immediate Refresh & Mutation Invalidation', () => {
     it('category mutations invalidate cache immediately', async () => {
-      categoriesService.create.mockResolvedValueOnce({ id: 10 });
-      await createCategoryAction({
+      catalogMocks.createCategory.mockResolvedValueOnce(ok({ id: 10 }));
+      const created = await createCategoryAction({
         slug: 'pens',
         sortOrder: 1,
         isActive: true,
         translations: [{ language: 'en', name: 'Pens' }],
       });
+      expect(created.ok).toBe(true);
       expect(updateTag).toHaveBeenCalledWith('categories');
       expect(revalidatePath).toHaveBeenCalledWith('/categories');
 
-      categoriesService.delete.mockResolvedValueOnce(undefined);
-      await deleteCategoryAction(10);
+      catalogMocks.deleteCategory.mockResolvedValueOnce(ok({ categoryId: 10 }));
+      const deleted = await deleteCategoryAction({ id: 10 });
+      expect(deleted.ok).toBe(true);
       expect(updateTag).toHaveBeenCalledWith('categories');
-      expect(revalidatePath).toHaveBeenCalledWith('/categories');
     });
 
     it('tag mutations invalidate cache immediately', async () => {
-      tagsService.toggleTagStatus.mockResolvedValueOnce({ id: 1, isActive: false });
-      const toggleRes = await toggleTagStatusAction(1);
-      expect(toggleRes.success).toBe(true);
+      catalogMocks.toggleTagStatus.mockResolvedValueOnce(ok({ id: 1, isActive: false }));
+      const toggleRes = await toggleTagStatusAction({ id: 1 });
+      expect(toggleRes.ok).toBe(true);
       expect(updateTag).toHaveBeenCalledWith('tags');
 
-      tagsService.delete.mockResolvedValueOnce(undefined);
-      const deleteRes = await deleteTagAction(1);
-      expect(deleteRes.success).toBe(true);
+      catalogMocks.deleteTag.mockResolvedValueOnce(ok({ tagId: 1 }));
+      const deleteRes = await deleteTagAction({ id: 1 });
+      expect(deleteRes.ok).toBe(true);
       expect(updateTag).toHaveBeenCalledWith('tags');
     });
   });
 
   describe('Collections Queries and Mutations with Real Tags', () => {
-    it('lists collections from query layer', async () => {
-      const sampleCollections = [
-        { id: 1, slug: 'featured', sortOrder: 1, isActive: true },
-        { id: 2, slug: 'promo', sortOrder: 2, isActive: true },
-      ];
-      collectionsService.getAll.mockResolvedValueOnce(sampleCollections);
+    it('lists collections and gets collection by id with tags', async () => {
+      const now = new Date('2027-01-01T00:00:00.000Z');
+      catalogMocks.getAdminCollections.mockResolvedValueOnce([
+        {
+          id: 1,
+          slug: 'featured',
+          localizedTitle: { en: 'Featured', ar: 'مميز' },
+          localizedSubtitle: null,
+          heroImageUrl: null,
+          sortOrder: 1,
+          isActive: true,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]);
+      const list = await getCollections(true);
+      expect(list[0]?.slug).toBe('featured');
 
-      const result = await getCollections(true);
-      expect(result).toEqual(sampleCollections);
-      expect(collectionsService.getAll).toHaveBeenCalledWith(true);
-    });
-
-    it('gets collection by id with associated tags', async () => {
-      const sample = {
+      catalogMocks.getAdminCollectionById.mockResolvedValueOnce({
         id: 1,
         slug: 'featured',
+        localizedTitle: { en: 'Featured', ar: 'مميز' },
+        localizedSubtitle: null,
+        heroImageUrl: null,
         sortOrder: 1,
-        tags: [{ id: 10, key: 'premium' }],
-      };
-      collectionsService.getById.mockResolvedValueOnce(sample);
-
-      const result = await getCollectionById(1);
-      expect(result).toEqual(sample);
-      expect(collectionsService.getById).toHaveBeenCalledWith(1);
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+        tags: [
+          {
+            id: 10,
+            group: 'audience',
+            key: 'premium',
+            slug: 'premium',
+            icon: null,
+            color: null,
+            isActive: true,
+            scope: 'catalog',
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+      });
+      const detail = await getCollectionById(1);
+      expect(detail?.tags).toHaveLength(1);
     });
 
-    it('creates and edits collection with real tagIds', async () => {
-      collectionsService.create.mockResolvedValueOnce({ id: 1, slug: 'deals' });
+    it('creates, updates, and deletes collections', async () => {
+      catalogMocks.createCollection.mockResolvedValueOnce(ok({ id: 1, slug: 'deals' }));
       const createRes = await createCollectionAction({
         slug: 'deals',
         sortOrder: 1,
@@ -238,47 +243,60 @@ describe('Catalog Resources & Slug Checks Integration', () => {
         tagIds: [10, 20],
         localizedTitle: { en: 'Deals' },
       });
-      expect(createRes.success).toBe(true);
-      expect(collectionsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ tagIds: [10, 20] }),
-      );
+      expect(createRes.ok).toBe(true);
       expect(updateTag).toHaveBeenCalledWith('collections');
 
-      collectionsService.update.mockResolvedValueOnce({ id: 1, slug: 'deals-updated' });
-      const updateRes = await updateCollectionAction(1, {
-        slug: 'deals-updated',
-        sortOrder: 2,
-        isActive: true,
-        tagIds: [30],
-        localizedTitle: { en: 'Updated Deals' },
+      catalogMocks.updateCollection.mockResolvedValueOnce(ok({ id: 1, slug: 'deals-updated' }));
+      const updateRes = await updateCollectionAction({
+        id: 1,
+        input: {
+          slug: 'deals-updated',
+          sortOrder: 2,
+          isActive: true,
+          tagIds: [30],
+          localizedTitle: { en: 'Updated Deals' },
+        },
       });
-      expect(updateRes.success).toBe(true);
-      expect(collectionsService.update).toHaveBeenCalledWith(
-        1,
-        expect.objectContaining({ tagIds: [30] }),
-      );
-      expect(updateTag).toHaveBeenCalledWith('collections');
-    });
+      expect(updateRes.ok).toBe(true);
 
-    it('deletes collection and invalidates collections cache', async () => {
-      collectionsService.delete.mockResolvedValueOnce(undefined);
-      const res = await deleteCollectionAction(1);
-      expect(res.success).toBe(true);
-      expect(collectionsService.delete).toHaveBeenCalledWith(1);
-      expect(updateTag).toHaveBeenCalledWith('collections');
+      catalogMocks.deleteCollection.mockResolvedValueOnce(ok({ collectionId: 1 }));
+      const delRes = await deleteCollectionAction({ id: 1 });
+      expect(delRes.ok).toBe(true);
     });
   });
 
-  describe('Brand Deletion Guard & Product Count', () => {
-    it('deleteBrandAction returns error when service refuses deletion', async () => {
-      brandsService.delete.mockRejectedValueOnce(
-        new Error('Cannot delete brand with 2 associated product(s)'),
+  describe('Brand & Product Guards', () => {
+    it('deleteBrandAction propagates CATALOG_BRAND_IN_USE without invalidating cache', async () => {
+      catalogMocks.deleteBrand.mockResolvedValueOnce(err('CATALOG_BRAND_IN_USE', { brandId: 5 }));
+      const res = await deleteBrandAction({ id: 5 });
+      expect(res).toEqual({
+        ok: false,
+        error: { code: 'CATALOG_BRAND_IN_USE', details: { brandId: 5 } },
+      });
+      expect(updateTag).not.toHaveBeenCalledWith('brands');
+    });
+
+    it('bulkDeleteAction passes inventory stock history into catalog bulkDeleteProducts', async () => {
+      catalogMocks.getAdminProductForEdit.mockResolvedValueOnce({ variants: [{ id: 77 }] });
+      inventoryMocks.getVariantIdsWithStockHistory.mockResolvedValueOnce(new Set([77]));
+      catalogMocks.bulkDeleteProducts.mockResolvedValueOnce(
+        err('CATALOG_HAS_STOCK_HISTORY', { variantIds: [77] }),
       );
 
-      const res = await deleteBrandAction(5);
-      expect(res.success).toBe(false);
-      expect(res.error).toBe('Cannot delete brand with 2 associated product(s)');
-      expect(updateTag).not.toHaveBeenCalledWith('brands');
+      const res = await bulkDeleteAction({ ids: [10] });
+      expect(res).toEqual({
+        ok: false,
+        error: { code: 'CATALOG_HAS_STOCK_HISTORY', details: { variantIds: [77] } },
+      });
+      expect(inventoryMocks.getVariantIdsWithStockHistory).toHaveBeenCalledWith([77]);
+      expect(catalogMocks.bulkDeleteProducts).toHaveBeenCalledWith(
+        { userId: 42 },
+        [10],
+        expect.objectContaining({
+          variantIdsWithStockHistory: new Set([77]),
+          beforeDeleteVariants: inventoryMocks.deleteUnusedVariantBalances,
+        }),
+      );
     });
   });
 });

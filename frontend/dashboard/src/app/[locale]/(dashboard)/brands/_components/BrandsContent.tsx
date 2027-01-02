@@ -1,15 +1,7 @@
+import { parse } from '@findeg/catalog';
+import { getAllBrands } from '@data/resources/queries';
 import { getTranslations } from 'next-intl/server';
 import { BrandsManager } from './BrandsManager';
-import {
-  createBrandAction,
-  updateBrandAction,
-  deleteBrandAction,
-  toggleBrandStatusAction,
-} from '@data/brands/actions';
-import { BrandInput } from '@findeg/catalog';
-import { revalidatePath } from 'next/cache';
-import { getAllBrands } from '@data/resources/queries';
-import { parse } from '@findeg/catalog';
 
 interface BrandsContentProps {
   locale: string;
@@ -24,43 +16,6 @@ export async function BrandsContent({ locale }: BrandsContentProps) {
 
   const brands = await getAllBrands(false, parse(locale));
 
-  /**
-   * Wrapper for Save (Create/Update)
-   */
-  async function handleSave(data: BrandInput, id?: number) {
-    'use server';
-    const result = id ? await updateBrandAction(id, data) : await createBrandAction(data);
-
-    if (result.success) {
-      revalidatePath(`/${locale}/brands`);
-    }
-    return result;
-  }
-
-  /**
-   * Wrapper for Delete
-   */
-  async function handleDelete(id: number) {
-    'use server';
-    const result = await deleteBrandAction(id);
-    if (result.success) {
-      revalidatePath(`/${locale}/brands`);
-    }
-    return result;
-  }
-
-  /**
-   * Wrapper for Toggle
-   */
-  async function handleToggle(id: number) {
-    'use server';
-    const result = await toggleBrandStatusAction(id);
-    if (result.success) {
-      revalidatePath(`/${locale}/brands`);
-    }
-    return result;
-  }
-
   return (
     <>
       <div className="flex flex-col gap-1 px-1">
@@ -70,12 +25,7 @@ export async function BrandsContent({ locale }: BrandsContentProps) {
         <p className="text-muted-foreground text-sm font-medium">{t('Subtitle')}</p>
       </div>
 
-      <BrandsManager
-        initialBrands={brands}
-        onSave={handleSave}
-        onDelete={handleDelete}
-        onToggleStatus={handleToggle}
-      />
+      <BrandsManager initialBrands={brands} />
     </>
   );
 }

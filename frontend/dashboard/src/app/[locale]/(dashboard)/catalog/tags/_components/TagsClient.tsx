@@ -97,15 +97,15 @@ export function TagsClient({ initialTags }: TagsClientProps) {
   };
 
   const handleToggle = async (tag: Tag) => {
-    const res = await toggleTagStatus(Number(tag.id));
-    if (res.success) {
+    const res = await toggleTagStatus({ id: Number(tag.id) });
+    if (res.ok) {
       toast({
-        title: res.isActive ? t('ToastActivated') : t('ToastDeactivated'),
+        title: res.data.isActive ? t('ToastActivated') : t('ToastDeactivated'),
       });
       router.refresh();
     } else {
       toast({
-        title: res.error || 'Error',
+        title: res.error.code || 'Error',
         variant: 'destructive',
       });
     }
@@ -113,9 +113,9 @@ export function TagsClient({ initialTags }: TagsClientProps) {
 
   const handleDeleteClick = async (tag: Tag) => {
     setTagToDelete(tag);
-    const res = await getTagProductCount(Number(tag.id));
-    if (res.success) {
-      setTagProductCount(res.count || 0);
+    const res = await getTagProductCount({ id: Number(tag.id) });
+    if (res.ok) {
+      setTagProductCount(res.data.count || 0);
     }
     setDeleteDialogOpen(true);
   };
@@ -125,8 +125,8 @@ export function TagsClient({ initialTags }: TagsClientProps) {
 
     setIsDeleting(true);
     try {
-      const res = await deleteTag(Number(tagToDelete.id));
-      if (res.success) {
+      const res = await deleteTag({ id: Number(tagToDelete.id) });
+      if (res.ok) {
         toast({
           title: t('ToastDeleted'),
         });
@@ -134,7 +134,7 @@ export function TagsClient({ initialTags }: TagsClientProps) {
         router.refresh();
       } else {
         toast({
-          title: res.error || 'Error',
+          title: res.error.code || 'Error',
           variant: 'destructive',
         });
       }

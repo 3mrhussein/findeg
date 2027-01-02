@@ -7,10 +7,9 @@ const ports = vi.hoisted(() => ({
   recent: vi.fn(),
 }));
 vi.mock('@findeg/catalog', () => ({
-  AdminCatalogMetrics: class {
-    getCounts = ports.counts;
-  },
-  QueryError: Error,
+  getAdminCatalogCounts: ports.counts,
+  getCatalogHealthStats: vi.fn(),
+  getCategoryProductDistribution: vi.fn(),
 }));
 vi.mock('@findeg/inventory', () => ({ getInventoryLowStockCount: ports.lowStock }));
 vi.mock('@findeg/orders', () => ({

@@ -174,4 +174,33 @@ describe('list checkout quote', () => {
     ]);
     expect(calculation.variantMap.get(2)).toMatchObject({ productId: 4, sku: 'PEN-BLUE' });
   });
+
+  it('rejects a pack variant substituted for a single-unit list item during re-quote', async () => {
+    mocks.getSupplyListItems.mockResolvedValueOnce([
+      {
+        ...item,
+        variantId: 2,
+        exactItem: false,
+        specification: { categoryId: 8, attributes: {} },
+      },
+    ]);
+    mocks.lockVariantsForShare.mockResolvedValueOnce([
+      { variantId: 20, variantActive: true, productActive: true },
+    ]);
+    mocks.findVariantCandidatesForCategory.mockResolvedValueOnce([
+      { variantId: 20, categoryId: 8, attributes: {}, baseUnitQuantity: 12 },
+    ]);
+    mocks.getVariantDisplayDetails.mockResolvedValueOnce([
+      { ...displayDetail, variantId: 2, baseUnitQuantity: 1 },
+      { ...displayDetail, variantId: 20, sku: 'PEN-BOX12', baseUnitQuantity: 12 },
+    ]);
+
+    await expect(
+      calculateListQuote(
+        { publicCode: PUBLIC_CODE, lines: [{ listItemId: 10, variantId: 20, quantity: 1 }] },
+        tx,
+      ),
+    ).rejects.toMatchObject({ listItemIds: [10] });
+    expect(mocks.getVariantDisplayDetails).toHaveBeenCalledWith([2, 20], tx);
+  });
 });

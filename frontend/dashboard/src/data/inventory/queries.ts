@@ -1,51 +1,57 @@
-'use cache';
-
 import 'server-only';
-import { createAuditLogService } from '@findeg/backend/features/audit';
 /**
  * Inventory Queries (Dashboard Data Layer)
  *
- * Inventory and stock-related data with "use cache"
- * Uses "use cache" directive to wrap backend service calls.
+ * Composes `@findeg/inventory` stock rows with `@findeg/catalog` metadata in parallel
+ * batch-by-ID calls (zero `@findeg/catalog` dependency inside `@findeg/inventory`).
  */
 
-import { cacheLife, cacheTag } from 'next/cache';
-import { createAdminInventoryService } from '@findeg/inventory';
+import { createProductService, getVariantsByIds, type Product } from '@findeg/catalog';
+import { getLowStock } from '@findeg/inventory';
+
+async function hydrateLowStockProducts(
+  threshold?: number,
+  limit?: number,
+  offset: number = 0,
+): Promise<{ products: Product[]; total: number }> {
+  const lowStockRows = await getLowStock(threshold);
+  if (lowStockRows.length === 0) return { products: [], total: 0 };
+
+  const uniqueVariantIds = [...new Set(lowStockRows.map((row) => row.variantId))];
+  const variantRows = await getVariantsByIds(uniqueVariantIds);
+  const productIds = [...new Set(variantRows.map((variant) => variant.productId))];
+  const pageIds =
+    limit !== undefined ? productIds.slice(offset, offset + limit) : productIds.slice(offset);
+  if (pageIds.length === 0) return { products: [], total: productIds.length };
+
+  const productService = createProductService();
+  const products = await productService.getByIds(pageIds);
+  return { products, total: productIds.length };
+}
 
 /**
- * Get all products with inventory info
- *
- * Cache: Tagged with 'inventory', revalidated on stock changes
+ * Get products with inventory info (uncached staff read — shop orders mutate stock externally).
  */
 export async function getInventoryWithProducts(options?: {
   includeZeroStock?: boolean;
   limit?: number;
   offset?: number;
 }) {
-  cacheLife('hours');
-  cacheTag('inventory');
-
-  const inventory = createAdminInventoryService(createAuditLogService());
-  const result = await inventory.getInventory(
-    options?.includeZeroStock ?? false,
-    options?.limit,
-    options?.offset,
-  );
-
-  return result || { products: [], total: 0 };
+  if (options?.includeZeroStock) {
+    return hydrateLowStockProducts(undefined, options.limit, options.offset ?? 0);
+  }
+  const productService = createProductService();
+  return productService.getFilteredProducts({
+    limit: options?.limit ?? 50,
+    offset: options?.offset ?? 0,
+    sort: 'newest',
+  });
 }
 
 /**
- * Get low stock alerts
- *
- * Cache: Short TTL for dashboard widget freshness
+ * Get low stock alerts hydrated with product metadata (uncached staff read).
  */
 export async function getLowStockAlerts(threshold: number = 10) {
-  cacheLife('minutes');
-  cacheTag('inventory');
-
-  const inventory = createAdminInventoryService(createAuditLogService());
-  const lowStockProducts = await inventory.getLowStockAlerts(threshold);
-
-  return lowStockProducts || [];
+  const { products } = await hydrateLowStockProducts(threshold);
+  return products;
 }

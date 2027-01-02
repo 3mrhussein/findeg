@@ -1,0 +1,46 @@
+[
+  {
+    "id": 1,
+    "attributeId": 1,
+    "key": "blue",
+    "localizedLabel": {
+      "en": "Blue",
+      "ar": "أزرق"
+    },
+    "sortOrder": 1,
+    "isActive": true
+  },
+  {
+    "id": 2,
+    "attributeId": 1,
+    "key": "black",
+    "localizedLabel": {
+      "en": "Black",
+      "ar": "أسود"
+    },
+    "sortOrder": 2,
+    "isActive": true
+  },
+  {
+    "id": 3,
+    "attributeId": 1,
+    "key": "red",
+    "localizedLabel": {
+      "en": "Red",
+      "ar": "أحمر"
+    },
+    "sortOrder": 3,
+    "isActive": true
+  },
+  {
+    "id": 4,
+    "attributeId": 1,
+    "key": "green",
+    "localizedLabel": {
+      "en": "Green",
+      "ar": "أخضر"
+    },
+    "sortOrder": 4,
+    "isActive": true
+  }
+]

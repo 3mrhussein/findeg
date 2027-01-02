@@ -5,7 +5,6 @@ import type {
   Category as BaseCategory,
   Collection as BaseCollection,
 } from '@findeg/catalog';
-import type { Review as BaseReview } from '@findeg/catalog';
 
 export interface Product extends Omit<BaseProduct, 'variants'> {
   slug: string;
@@ -15,20 +14,17 @@ export interface Product extends Omit<BaseProduct, 'variants'> {
   isNew?: boolean;
 }
 
-export interface Variant extends BaseVariant {
-  inventory?: {
-    warehouseActive?: boolean;
-    onHand: number;
-    reserved: number;
-    warehouseId?: number;
-    warehouseCode?: string;
-  }[];
+/**
+ * Slim storefront variant DTO: omits `costPrice` and per-warehouse `inventory` balances.
+ */
+export interface Variant extends Omit<BaseVariant, 'costPrice' | 'inventory'> {
+  availableUnits?: number;
+  inStock?: boolean;
 }
 
 export type Brand = BaseBrand;
 export type Category = BaseCategory;
 export type Collection = BaseCollection;
-export type Review = BaseReview;
 
 /**
  * Filter Types
@@ -40,16 +36,26 @@ export interface FilterOption {
   isSelected?: boolean;
 }
 
-export type ShopPlpDiscount = 'on-sale' | 'bundle-deals';
+export interface FilterableAttributeOption {
+  key: string;
+  label: string;
+}
+
+export interface FilterableAttribute {
+  key: string;
+  dataType: string;
+  unit: string | null;
+  label: string;
+  options: FilterableAttributeOption[];
+}
 
 export interface ShopPlpFilters {
   query?: string;
   minPrice: number;
   maxPrice: number;
   brandIds: number[];
-  ratingMin?: number;
   inStockOnly: boolean;
-  discounts: ShopPlpDiscount[];
+  attributes?: Record<string, string[]>;
   sortBy?: string;
   page?: number;
   limit?: number;
@@ -58,11 +64,6 @@ export interface ShopPlpFilters {
 export interface ShopPlpFacetCounts {
   categories: Record<string, number>;
   brands: Record<string, number>;
-  ratings: Record<number, number>;
-  discounts: {
-    onSale: number;
-    bundleDeals: number;
-  };
 }
 
 export interface CategoryFilterOption extends FilterOption {
@@ -72,25 +73,16 @@ export interface CategoryFilterOption extends FilterOption {
 }
 
 /**
- * Review Types
- */
-export interface ReviewSummary {
-  averageRating: number;
-  totalReviews: number;
-  verifiedReviews: number;
-  histogram: Record<number, number>;
-}
-
-/**
  * Shared Listing View Model Base
  */
-export type ShopPlpSort = 'popular' | 'newest' | 'price-low-high' | 'price-high-low';
+export type ShopPlpSort = 'newest' | 'price-low-high' | 'price-high-low' | 'relevance';
 
 export interface BaseListingViewModel {
   products: Product[];
   filteredProducts?: Product[];
   categoryOptions: CategoryFilterOption[];
   brandOptions: FilterOption[];
+  filterableAttributes?: FilterableAttribute[];
   minPriceBound: number;
   maxPriceBound: number;
   facetCounts: ShopPlpFacetCounts;
@@ -144,9 +136,6 @@ export interface ProductPdpViewModel {
   brand: Brand | null;
   categories: Category[];
   relatedProducts: Product[];
-  reviewSummary: ReviewSummary;
-  initialReviews: Review[];
-  reviewTotal: number;
   shouldRedirect: boolean;
   canonicalPath: string;
   stockSnapshot: {
@@ -181,9 +170,6 @@ export interface ShopPageData {
 export interface ProductDetailPageData {
   product: Product;
   relatedProducts: Product[];
-  reviewSummary: ReviewSummary;
-  initialReviews: Review[];
-  reviewTotal: number;
 }
 
 /**

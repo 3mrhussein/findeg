@@ -77,7 +77,10 @@ export function partnerSalesFixtures(testDb: TestDatabase, prefix: string) {
   async function createListing(partnerId: number) {
     const [category] = await testDb.db
       .insert(categories)
-      .values({ slug: `${prefix}-cat-${String(next())}` })
+      .values({
+        slug: `${prefix}-cat-${String(next())}`,
+        localizedName: { en: 'Category', ar: 'فئة' },
+      })
       .returning();
     const [list] = await testDb.db
       .insert(schoolSupplyLists)
@@ -99,9 +102,11 @@ export function partnerSalesFixtures(testDb: TestDatabase, prefix: string) {
     const [product] = await testDb.db
       .insert(products)
       .values({
+        slug: `${prefix}-prod-${String(n)}`,
         localizedName: { en: name, ar: `${name} ع` },
-        localizedDescription: { en: 'd' },
-        localizedLongDescription: { en: 'd' },
+        localizedDescription: { en: 'd', ar: 'و' },
+        localizedLongDescription: { en: 'd', ar: 'و' },
+        taxCategory: 'standard',
         categoryId: listing.categoryId,
       })
       .returning();

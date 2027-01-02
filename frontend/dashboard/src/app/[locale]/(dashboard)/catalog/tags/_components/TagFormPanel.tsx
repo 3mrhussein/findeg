@@ -156,11 +156,11 @@ export function TagFormPanel({ tag, productCount = 0, onSubmit, onClose }: TagFo
 
       setIsSlugChecking(true);
       try {
-        const res = await checkTagSlugAvailableAction(
-          debouncedValue,
-          tag?.id ? Number(tag.id) : undefined,
-        );
-        setIsSlugAvailable(res.available);
+        const res = await checkTagSlugAvailableAction({
+          slug: debouncedValue,
+          excludeId: tag?.id ? Number(tag.id) : undefined,
+        });
+        setIsSlugAvailable(res.ok ? res.data.available : false);
       } catch (error) {
         console.error('Slug check failed', error);
       } finally {

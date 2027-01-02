@@ -7,7 +7,6 @@ import {
   createCategoryService,
   createCollectionService,
   createProductService,
-  createSearchService,
   createTagService,
   createVariantService,
 } from '../index';
@@ -20,7 +19,6 @@ describe('catalog service factories', () => {
       createVariantService,
       createTagService,
       createCollectionService,
-      createSearchService,
       createBrandService,
       createAdminSearchAnalyticsService,
     ];

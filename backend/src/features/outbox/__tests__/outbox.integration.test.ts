@@ -292,14 +292,16 @@ describe('Outbox on real Postgres', () => {
       sequence += 1;
       const [category] = await testDb.db
         .insert(categories)
-        .values({ slug: `ob-cat-${sequence}` })
+        .values({ slug: `ob-cat-${sequence}`, localizedName: { en: 'Pens', ar: 'أقلام' } })
         .returning();
       const [product] = await testDb.db
         .insert(products)
         .values({
+          slug: `ob-prod-${sequence}`,
           localizedName: { en: `Pen ${sequence}`, ar: `قلم ${sequence}` },
-          localizedDescription: { en: 'A pen' },
-          localizedLongDescription: { en: 'A very nice pen' },
+          localizedDescription: { en: 'A pen', ar: 'قلم' },
+          localizedLongDescription: { en: 'A very nice pen', ar: 'قلم جيد جدا' },
+          taxCategory: 'standard',
           categoryId: category.id,
         })
         .returning();

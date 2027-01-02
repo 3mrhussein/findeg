@@ -98,15 +98,19 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
     sequence += 1;
     const [category] = await testDb.db
       .insert(categories)
-      .values({ slug: `lifecycle-category-${String(sequence)}` })
+      .values({
+        slug: `lifecycle-category-${String(sequence)}`,
+        localizedName: { en: 'Pens', ar: 'أقلام' },
+      })
       .returning();
     const [product] = await testDb.db
       .insert(products)
       .values({
         slug: `lifecycle-product-${String(sequence)}`,
         localizedName: { en: 'Blue pen', ar: 'قلم أزرق' },
-        localizedDescription: { en: '' },
-        localizedLongDescription: { en: '' },
+        localizedDescription: { en: 'Blue pen desc', ar: 'وصف قلم أزرق' },
+        localizedLongDescription: { en: '', ar: '' },
+        taxCategory: 'standard',
         categoryId: category.id,
         isActive: options.productActive ?? true,
       })
@@ -442,7 +446,7 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
       .insert(attributes)
       .values({
         key: `lifecycle-color-${String(++sequence)}`,
-        dataType: 'text',
+        dataType: 'string',
         localizedLabel: { en: 'Color' },
       })
       .returning();
@@ -451,7 +455,10 @@ describe('Staff School Supply List lifecycle on real Postgres', () => {
       .values({ variantId: defaultVariant.id, attributeId: attribute.id, valueText: 'blue' });
     const [otherCategory] = await testDb.db
       .insert(categories)
-      .values({ slug: `lifecycle-mismatch-${String(sequence)}` })
+      .values({
+        slug: `lifecycle-mismatch-${String(sequence)}`,
+        localizedName: { en: 'Other', ar: 'أخرى' },
+      })
       .returning();
     for (const specification of [
       { categoryId: otherCategory.id, attributes: {} },

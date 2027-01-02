@@ -1,152 +1,145 @@
-/**
- * Category Actions (Dashboard Data Layer)
- *
- * Uses "use server" directive and updateTag() for cache invalidation.
- * Wraps admin service factory calls with proper error handling.
- */
 'use server';
 
 import { revalidatePath, updateTag } from 'next/cache';
-import { createAdministrationServices } from '@/lib/administration';
-import type { CategoryInput } from '@findeg/catalog';
-import { PERMISSION_CODES } from '@findeg/identity/types';
-import { requireStaffAction } from '@lib/auth-guard';
-import { getErrorMessage } from '@lib/type-guards';
+import {
+  checkCategorySlugAvailable,
+  createCategory,
+  deleteCategory,
+  moveCategoryDown,
+  moveCategoryUp,
+  reorderCategories,
+  updateCategory,
+} from '@findeg/catalog';
+import { ok } from '@findeg/domain-errors';
+import { PERMISSION_CODES } from '@findeg/identity';
+import { z } from 'zod';
+import { defineAction } from '../_shared/define-action';
 
-/**
- * Create a new category
- *
- * @param input - Category data (name, slug, parentId, etc.)
- * @returns Success/error result
- */
-export async function createCategoryAction(input: CategoryInput) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_CATEGORIES_WRITE, 'create category');
-    const { categories } = createAdministrationServices();
-    const result = await categories.create(input);
+const TRANSLATION_INPUT_SCHEMA = z.object({
+  language: z.enum(['en', 'ar']),
+  name: z.string(),
+  description: z.string().optional(),
+});
 
-    // Invalidate all category caches
-    updateTag('categories');
-    revalidatePath('/categories');
+const CATEGORY_COMMAND_SCHEMA = z.object({
+  slug: z.string().optional(),
+  parentId: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .optional()
+    .transform((v) => v ?? undefined),
+  icon: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => v ?? undefined),
+  sortOrder: z.number().int().min(0).optional(),
+  isActive: z.boolean().optional(),
+  localizedName: z.object({ en: z.string(), ar: z.string().optional() }).optional(),
+  localizedDescription: z
+    .object({ en: z.string().optional(), ar: z.string().optional() })
+    .optional(),
+  translations: z.array(TRANSLATION_INPUT_SCHEMA).optional(),
+});
 
-    return { success: true, data: result };
-  } catch (error: unknown) {
-    console.error('[createCategoryAction] Error:', error);
-    return { success: false, error: getErrorMessage(error) };
+const UPDATE_CATEGORY_SCHEMA = z.object({
+  id: z.number().int().positive(),
+  input: CATEGORY_COMMAND_SCHEMA,
+});
+
+const CATEGORY_ID_SCHEMA = z.object({
+  id: z.number().int().positive(),
+});
+
+const REORDER_CATEGORIES_SCHEMA = z.object({
+  items: z.array(
+    z.object({
+      id: z.number().int().positive(),
+      sortOrder: z.number().int().min(0),
+    }),
+  ),
+});
+
+const CHECK_CATEGORY_SLUG_SCHEMA = z.object({
+  slug: z.string().trim().min(1),
+  excludeId: z.number().int().positive().optional(),
+});
+
+function revalidateCategoryCaches(id?: number) {
+  updateTag('categories');
+  revalidatePath('/categories');
+  if (id !== undefined) {
+    revalidatePath(`/categories/${String(id)}`);
   }
 }
 
-/**
- * Update an existing category
- *
- * @param id - Category ID
- * @param input - Updated category data
- * @returns Success/error result
- */
-export async function updateCategoryAction(id: number, input: CategoryInput) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_CATEGORIES_WRITE, 'update category');
-    const { categories } = createAdministrationServices();
-    const result = await categories.update(id, input);
+export const createCategoryAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_CATEGORIES_WRITE },
+  input: CATEGORY_COMMAND_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await createCategory({ userId: actor.userId }, input);
+    if (result.ok) revalidateCategoryCaches();
+    return result;
+  },
+});
 
-    // Invalidate category detail and lists
-    updateTag('categories');
-    revalidatePath('/categories');
-    revalidatePath(`/categories/${id}`);
+export const updateCategoryAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_CATEGORIES_WRITE },
+  input: UPDATE_CATEGORY_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await updateCategory({ userId: actor.userId }, input.id, input.input);
+    if (result.ok) revalidateCategoryCaches(input.id);
+    return result;
+  },
+});
 
-    return { success: true, data: result };
-  } catch (error: unknown) {
-    console.error('[updateCategoryAction] Error:', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+export const deleteCategoryAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_CATEGORIES_WRITE },
+  input: CATEGORY_ID_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await deleteCategory({ userId: actor.userId }, input.id);
+    if (result.ok) revalidateCategoryCaches();
+    return result;
+  },
+});
 
-/**
- * Delete a category
- *
- * @param id - Category ID to delete
- * @returns Success/error result
- */
-export async function deleteCategoryAction(id: number) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_CATEGORIES_WRITE, 'delete category');
-    const { categories } = createAdministrationServices();
-    await categories.delete(id);
+export const reorderCategoriesAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_CATEGORIES_WRITE },
+  input: REORDER_CATEGORIES_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await reorderCategories({ userId: actor.userId }, input.items);
+    if (result.ok) revalidateCategoryCaches();
+    return result;
+  },
+});
 
-    // Invalidate all category caches
-    updateTag('categories');
-    revalidatePath('/categories');
+export const moveCategoryUpAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_CATEGORIES_WRITE },
+  input: CATEGORY_ID_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await moveCategoryUp({ userId: actor.userId }, input.id);
+    if (result.ok) revalidateCategoryCaches();
+    return result;
+  },
+});
 
-    return { success: true };
-  } catch (error: unknown) {
-    console.error('[deleteCategoryAction] Error:', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+export const moveCategoryDownAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_CATEGORIES_WRITE },
+  input: CATEGORY_ID_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await moveCategoryDown({ userId: actor.userId }, input.id);
+    if (result.ok) revalidateCategoryCaches();
+    return result;
+  },
+});
 
-/**
- * Reorder categories (bulk sort order update)
- *
- * @param items - Array of {id, sortOrder} pairs
- * @returns Success/error result
- */
-export async function reorderCategoriesAction(items: { id: number; sortOrder: number }[]) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_CATEGORIES_WRITE, 'reorder categories');
-    const { categories } = createAdministrationServices();
-    await categories.reorderCategories(items);
-
-    // Invalidate all category caches
-    updateTag('categories');
-    revalidatePath('/categories');
-
-    return { success: true };
-  } catch (error: unknown) {
-    console.error('[reorderCategoriesAction] Error:', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
-
-/**
- * Move category up/down
- */
-export async function moveCategoryUpAction(id: number) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_CATEGORIES_WRITE, 'move category');
-    const { categories } = createAdministrationServices();
-    await categories.moveCategoryUp(id);
-    updateTag('categories');
-    return { success: true };
-  } catch (error: unknown) {
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
-
-export async function moveCategoryDownAction(id: number) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_CATEGORIES_WRITE, 'move category');
-    const { categories } = createAdministrationServices();
-    await categories.moveCategoryDown(id);
-    updateTag('categories');
-    return { success: true };
-  } catch (error: unknown) {
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
-
-/**
- * Availability checks
- */
-export async function checkCategorySlugAvailableAction(slug: string, excludeId?: number) {
-  try {
-    await requireStaffAction(
-      PERMISSION_CODES.ADMIN_CATEGORIES_READ,
-      'check category slug available',
-    );
-    const { categories } = createAdministrationServices();
-    const available = await categories.checkSlugAvailable(slug, excludeId);
-    return { success: true, available };
-  } catch (error: unknown) {
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+export const checkCategorySlugAvailableAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_CATEGORIES_READ },
+  input: CHECK_CATEGORY_SLUG_SCHEMA,
+  handler: async ({ input }) => {
+    const available = await checkCategorySlugAvailable(input.slug, input.excludeId);
+    return ok({ available });
+  },
+});

@@ -1,0 +1,32 @@
+[
+  {
+    "categoryId": 3,
+    "attributeId": 1,
+    "sortOrder": 1,
+    "isRequired": false
+  },
+  {
+    "categoryId": 3,
+    "attributeId": 3,
+    "sortOrder": 2,
+    "isRequired": false
+  },
+  {
+    "categoryId": 34,
+    "attributeId": 1,
+    "sortOrder": 1,
+    "isRequired": false
+  },
+  {
+    "categoryId": 34,
+    "attributeId": 3,
+    "sortOrder": 2,
+    "isRequired": false
+  },
+  {
+    "categoryId": 37,
+    "attributeId": 2,
+    "sortOrder": 1,
+    "isRequired": false
+  }
+]

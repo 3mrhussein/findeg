@@ -1,6 +1,42 @@
-import type { IAuditLogService } from '@findeg/catalog/types';
-import type { AuditLogCreateInput, AuditLogFilters } from '@findeg/catalog/types';
 import { audit } from '@findeg/platform';
+
+export interface AuditLogEntry {
+  id: number;
+  adminUserId?: number;
+  entityType: string;
+  entityId: string;
+  action: string;
+  oldValues?: Record<string, unknown>;
+  newValues?: Record<string, unknown>;
+  createdAt: Date;
+}
+
+export interface AuditLogCreateInput {
+  adminUserId?: number;
+  entityType: string;
+  entityId: string;
+  action: string;
+  oldValues?: unknown;
+  newValues?: unknown;
+}
+
+export interface AuditLogFilters {
+  entityType?: string;
+  entityId?: string;
+  action?: string;
+  adminUserId?: number;
+  startDate?: Date;
+  endDate?: Date;
+  limit?: number;
+  offset?: number;
+}
+
+export interface IAuditLogService {
+  logAction(entry: AuditLogCreateInput): Promise<void>;
+  getLogs(filters: AuditLogFilters): Promise<{ data: AuditLogEntry[]; total: number }>;
+  getEntityLogs(entityType: string, entityId: string): Promise<AuditLogEntry[]>;
+  getRecentActivity(opts: { limit: number; entityTypes?: string[] }): Promise<AuditLogEntry[]>;
+}
 
 /**
  * Audit Log Service

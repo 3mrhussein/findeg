@@ -106,7 +106,7 @@ describe('resetSyntheticDatabase (Postgres 16)', () => {
       await client.file(initScript);
       await migrate(drizzle(client), { migrationsFolder });
       const before = await listUserTables(client);
-      expect(before.length).toBe(56);
+      expect(before.length).toBe(55);
 
       await expect(
         resetSyntheticDatabase({
@@ -134,7 +134,7 @@ describe('resetSyntheticDatabase (Postgres 16)', () => {
 
       const integrity = await checkDatabaseIntegrity(client);
       expect(integrity.ok, JSON.stringify(integrity.violations)).toBe(true);
-      expect(integrity.actualTableCount).toBe(56);
+      expect(integrity.actualTableCount).toBe(55);
 
       const markers = await drizzle(client).select().from(syntheticDataMarker);
       expect(markers).toHaveLength(1);

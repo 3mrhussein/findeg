@@ -51,11 +51,8 @@ export function ProductCard({ product, view, brand }: ProductCardProps) {
       };
     }
 
-    const inventory = primaryVariant.inventory || [];
-    const availableUnits = inventory
-      .filter((inv) => inv.warehouseActive !== false)
-      .reduce((acc, inv) => acc + Math.max(0, (inv.onHand || 0) - (inv.reserved || 0)), 0);
-    const inStock = availableUnits > 0;
+    const availableUnits = Math.max(0, primaryVariant.availableUnits ?? 0);
+    const inStock = primaryVariant.inStock ?? availableUnits > 0;
     const lowStock = inStock && availableUnits <= 5;
 
     return {

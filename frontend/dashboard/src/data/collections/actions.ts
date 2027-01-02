@@ -1,78 +1,87 @@
 'use server';
 
-import { CollectionInput } from '@findeg/catalog';
 import { updateTag } from 'next/cache';
-import { createAdministrationServices } from '@/lib/administration';
-import { PERMISSION_CODES } from '@findeg/identity/types';
-import { requireStaffAction } from '@lib/auth-guard';
-import { getErrorMessage } from '@lib/type-guards';
+import {
+  checkCollectionSlugAvailable,
+  CollectionInputSchema,
+  createCollection,
+  deleteCollection,
+  reorderCollections,
+  updateCollection,
+} from '@findeg/catalog';
+import { ok } from '@findeg/domain-errors';
+import { PERMISSION_CODES } from '@findeg/identity';
+import { z } from 'zod';
+import { defineAction } from '../_shared/define-action';
 
-/**
- * Admin Collection Actions (Dashboard Data Layer)
- */
+const UPDATE_COLLECTION_SCHEMA = z.object({
+  id: z.number().int().positive(),
+  input: CollectionInputSchema,
+});
 
-export async function createCollectionAction(input: CollectionInput) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_COLLECTIONS_WRITE, 'create collection');
-    const { collections } = createAdministrationServices();
-    const result = await collections.create(input);
-    updateTag('collections');
-    return { success: true, data: result };
-  } catch (error: unknown) {
-    console.error('[createCollectionAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+const COLLECTION_ID_SCHEMA = z.object({
+  id: z.number().int().positive(),
+});
 
-export async function updateCollectionAction(id: number, input: CollectionInput) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_COLLECTIONS_WRITE, 'update collection');
-    const { collections } = createAdministrationServices();
-    const result = await collections.update(id, input);
-    updateTag('collections');
-    return { success: true, data: result };
-  } catch (error: unknown) {
-    console.error('[updateCollectionAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+const REORDER_COLLECTIONS_SCHEMA = z.object({
+  updates: z.array(
+    z.object({
+      id: z.number().int().positive(),
+      sortOrder: z.number().int().min(0),
+    }),
+  ),
+});
 
-export async function deleteCollectionAction(id: number) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_COLLECTIONS_WRITE, 'delete collection');
-    const { collections } = createAdministrationServices();
-    await collections.delete(id);
-    updateTag('collections');
-    return { success: true };
-  } catch (error: unknown) {
-    console.error('[deleteCollectionAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+const CHECK_COLLECTION_SLUG_SCHEMA = z.object({
+  slug: z.string().trim().min(1),
+  excludeId: z.number().int().positive().optional(),
+});
 
-export async function reorderCollectionsAction(updates: Array<{ id: number; sortOrder: number }>) {
-  try {
-    await requireStaffAction(PERMISSION_CODES.ADMIN_COLLECTIONS_WRITE, 'reorder collections');
-    const { collections } = createAdministrationServices();
-    await collections.reorder(updates);
-    updateTag('collections');
-    return { success: true };
-  } catch (error: unknown) {
-    console.error('[reorderCollectionsAction]', error);
-    return { success: false, error: getErrorMessage(error) };
-  }
-}
+export const createCollectionAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_COLLECTIONS_WRITE },
+  input: CollectionInputSchema,
+  handler: async ({ input, actor }) => {
+    const result = await createCollection({ userId: actor.userId }, input);
+    if (result.ok) updateTag('collections');
+    return result;
+  },
+});
 
-export async function checkCollectionSlugAvailableAction(slug: string, excludeId?: number) {
-  try {
-    await requireStaffAction(
-      PERMISSION_CODES.ADMIN_COLLECTIONS_READ,
-      'check collection slug available',
-    );
-    const { collections } = createAdministrationServices();
-    const available = await collections.checkSlugAvailable(slug, excludeId);
-    return { success: true, available };
-  } catch (error: unknown) {
-    return { success: false, error: getErrorMessage(error), available: true };
-  }
-}
+export const updateCollectionAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_COLLECTIONS_WRITE },
+  input: UPDATE_COLLECTION_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await updateCollection({ userId: actor.userId }, input.id, input.input);
+    if (result.ok) updateTag('collections');
+    return result;
+  },
+});
+
+export const deleteCollectionAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_COLLECTIONS_WRITE },
+  input: COLLECTION_ID_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await deleteCollection({ userId: actor.userId }, input.id);
+    if (result.ok) updateTag('collections');
+    return result;
+  },
+});
+
+export const reorderCollectionsAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_COLLECTIONS_WRITE },
+  input: REORDER_COLLECTIONS_SCHEMA,
+  handler: async ({ input, actor }) => {
+    const result = await reorderCollections({ userId: actor.userId }, input.updates);
+    if (result.ok) updateTag('collections');
+    return result;
+  },
+});
+
+export const checkCollectionSlugAvailableAction = defineAction({
+  realm: { realm: 'staff', permission: PERMISSION_CODES.ADMIN_COLLECTIONS_READ },
+  input: CHECK_COLLECTION_SLUG_SCHEMA,
+  handler: async ({ input }) => {
+    const available = await checkCollectionSlugAvailable(input.slug, input.excludeId);
+    return ok({ available });
+  },
+});

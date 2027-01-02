@@ -18,7 +18,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 14,
@@ -39,7 +42,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 15,
@@ -60,7 +66,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 16,
@@ -81,7 +90,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 17,
@@ -102,7 +114,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 18,
@@ -123,7 +138,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 19,
@@ -144,7 +162,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 20,
@@ -165,7 +186,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 21,
@@ -186,7 +210,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 22,
@@ -207,7 +234,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 23,
@@ -228,7 +258,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 24,
@@ -249,7 +282,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 25,
@@ -270,7 +306,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 26,
@@ -291,7 +330,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 27,
@@ -312,7 +354,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 28,
@@ -333,7 +378,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 29,
@@ -354,7 +402,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 30,
@@ -375,7 +426,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 31,
@@ -396,7 +450,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 32,
@@ -417,7 +474,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 33,
@@ -438,7 +498,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 34,
@@ -459,7 +522,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 35,
@@ -480,7 +546,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 36,
@@ -501,7 +570,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 37,
@@ -522,7 +594,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 38,
@@ -543,7 +618,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 39,
@@ -564,7 +642,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 40,
@@ -585,7 +666,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 41,
@@ -606,7 +690,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 42,
@@ -627,7 +714,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 43,
@@ -648,7 +738,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 44,
@@ -669,7 +762,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 45,
@@ -690,7 +786,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 46,
@@ -711,7 +810,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 47,
@@ -732,7 +834,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 48,
@@ -753,7 +858,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 49,
@@ -774,7 +882,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 50,
@@ -795,7 +906,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 51,
@@ -816,7 +930,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 52,
@@ -837,7 +954,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 53,
@@ -858,7 +978,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 54,
@@ -879,7 +1002,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 55,
@@ -900,7 +1026,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 56,
@@ -921,7 +1050,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 57,
@@ -942,7 +1074,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 58,
@@ -963,7 +1098,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 59,
@@ -984,7 +1122,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 60,
@@ -1005,7 +1146,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 61,
@@ -1026,7 +1170,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 62,
@@ -1047,7 +1194,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 63,
@@ -1068,7 +1218,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 64,
@@ -1089,7 +1242,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 65,
@@ -1110,7 +1266,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 66,
@@ -1131,7 +1290,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 67,
@@ -1152,7 +1314,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 68,
@@ -1173,7 +1338,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 69,
@@ -1194,7 +1362,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 70,
@@ -1215,7 +1386,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 71,
@@ -1236,7 +1410,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 72,
@@ -1257,7 +1434,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 73,
@@ -1278,7 +1458,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 74,
@@ -1299,7 +1482,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 75,
@@ -1320,7 +1506,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 76,
@@ -1341,7 +1530,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 77,
@@ -1362,7 +1554,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 78,
@@ -1383,7 +1578,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 79,
@@ -1404,7 +1602,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 80,
@@ -1425,7 +1626,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 81,
@@ -1446,7 +1650,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 82,
@@ -1467,7 +1674,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 83,
@@ -1488,7 +1698,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 84,
@@ -1509,7 +1722,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 85,
@@ -1530,7 +1746,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 86,
@@ -1551,7 +1770,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 87,
@@ -1572,7 +1794,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 88,
@@ -1593,7 +1818,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 89,
@@ -1614,7 +1842,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 90,
@@ -1635,7 +1866,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 91,
@@ -1656,7 +1890,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 92,
@@ -1677,7 +1914,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 93,
@@ -1698,7 +1938,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 94,
@@ -1719,7 +1962,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 95,
@@ -1740,7 +1986,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 96,
@@ -1761,7 +2010,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 97,
@@ -1782,7 +2034,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 98,
@@ -1803,7 +2058,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 99,
@@ -1824,7 +2082,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 100,
@@ -1845,7 +2106,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 101,
@@ -1866,7 +2130,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 102,
@@ -1887,7 +2154,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 103,
@@ -1908,7 +2178,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 104,
@@ -1929,7 +2202,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 105,
@@ -1950,7 +2226,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 106,
@@ -1971,7 +2250,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 107,
@@ -1992,7 +2274,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 108,
@@ -2013,7 +2298,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 109,
@@ -2034,7 +2322,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 110,
@@ -2055,7 +2346,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 111,
@@ -2076,7 +2370,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 112,
@@ -2097,7 +2394,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 113,
@@ -2118,7 +2418,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 114,
@@ -2139,7 +2442,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 115,
@@ -2160,7 +2466,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 116,
@@ -2181,7 +2490,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 117,
@@ -2202,7 +2514,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 118,
@@ -2223,7 +2538,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 119,
@@ -2244,7 +2562,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 120,
@@ -2265,7 +2586,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 121,
@@ -2286,7 +2610,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 122,
@@ -2307,7 +2634,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 123,
@@ -2328,7 +2658,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 124,
@@ -2349,7 +2682,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 125,
@@ -2370,7 +2706,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 126,
@@ -2391,7 +2730,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 127,
@@ -2412,7 +2754,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 128,
@@ -2433,7 +2778,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 129,
@@ -2454,7 +2802,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 130,
@@ -2462,8 +2813,8 @@
     "sku": "BALLPOIN-118",
     "variantKey": "default",
     "localizedLabel": {
-      "en": "Ballpoint Pens 130",
-      "ar": "أقلام حبر جاف 130"
+      "en": "Single Pen",
+      "ar": "قلم فردي"
     },
     "isActive": true,
     "basePrice": 51.4,
@@ -2475,7 +2826,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 131,
@@ -2496,7 +2850,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 132,
@@ -2517,7 +2874,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 133,
@@ -2538,7 +2898,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 134,
@@ -2559,7 +2922,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 135,
@@ -2580,7 +2946,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 136,
@@ -2601,7 +2970,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 137,
@@ -2622,7 +2994,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 138,
@@ -2643,7 +3018,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 139,
@@ -2664,7 +3042,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 140,
@@ -2685,7 +3066,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 141,
@@ -2706,7 +3090,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 142,
@@ -2727,7 +3114,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 143,
@@ -2748,7 +3138,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 144,
@@ -2769,7 +3162,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 145,
@@ -2790,7 +3186,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 146,
@@ -2811,7 +3210,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 147,
@@ -2832,7 +3234,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 148,
@@ -2853,7 +3258,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 149,
@@ -2874,7 +3282,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 150,
@@ -2895,7 +3306,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 151,
@@ -2916,7 +3330,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 152,
@@ -2937,7 +3354,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 153,
@@ -2958,7 +3378,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 154,
@@ -2979,7 +3402,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 155,
@@ -3000,7 +3426,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 156,
@@ -3021,7 +3450,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 157,
@@ -3042,7 +3474,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 158,
@@ -3063,7 +3498,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 159,
@@ -3084,7 +3522,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 160,
@@ -3105,7 +3546,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 161,
@@ -3126,7 +3570,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 162,
@@ -3147,7 +3594,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 163,
@@ -3168,7 +3618,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 164,
@@ -3189,7 +3642,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 165,
@@ -3210,7 +3666,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 166,
@@ -3231,7 +3690,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 167,
@@ -3252,7 +3714,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 168,
@@ -3273,7 +3738,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 169,
@@ -3294,7 +3762,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 170,
@@ -3315,7 +3786,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 171,
@@ -3336,7 +3810,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 172,
@@ -3357,7 +3834,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 173,
@@ -3378,7 +3858,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 174,
@@ -3399,7 +3882,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 175,
@@ -3420,7 +3906,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 176,
@@ -3441,7 +3930,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 177,
@@ -3462,7 +3954,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 178,
@@ -3483,7 +3978,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 179,
@@ -3504,7 +4002,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 180,
@@ -3525,7 +4026,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 181,
@@ -3546,7 +4050,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 182,
@@ -3567,7 +4074,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 183,
@@ -3588,7 +4098,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 184,
@@ -3609,7 +4122,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 185,
@@ -3630,7 +4146,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 186,
@@ -3651,7 +4170,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 187,
@@ -3672,7 +4194,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 188,
@@ -3693,7 +4218,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 189,
@@ -3714,7 +4242,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 190,
@@ -3735,7 +4266,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 191,
@@ -3756,7 +4290,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 192,
@@ -3777,7 +4314,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 193,
@@ -3798,7 +4338,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 194,
@@ -3819,7 +4362,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 195,
@@ -3840,7 +4386,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 196,
@@ -3861,7 +4410,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 197,
@@ -3882,7 +4434,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 198,
@@ -3903,7 +4458,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 199,
@@ -3924,7 +4482,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 200,
@@ -3945,7 +4506,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 201,
@@ -3966,7 +4530,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 202,
@@ -3987,7 +4554,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 203,
@@ -4008,7 +4578,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 204,
@@ -4029,7 +4602,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 205,
@@ -4050,7 +4626,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 206,
@@ -4071,7 +4650,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 207,
@@ -4092,7 +4674,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 208,
@@ -4113,7 +4698,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 209,
@@ -4134,7 +4722,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 210,
@@ -4155,7 +4746,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 211,
@@ -4176,7 +4770,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 212,
@@ -4197,7 +4794,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 213,
@@ -4218,7 +4818,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 214,
@@ -4239,7 +4842,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 215,
@@ -4260,7 +4866,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 216,
@@ -4281,7 +4890,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 217,
@@ -4302,7 +4914,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 218,
@@ -4323,7 +4938,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 219,
@@ -4344,7 +4962,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 220,
@@ -4365,7 +4986,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 221,
@@ -4386,7 +5010,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 222,
@@ -4407,7 +5034,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 223,
@@ -4428,7 +5058,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 224,
@@ -4449,7 +5082,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 225,
@@ -4470,7 +5106,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 226,
@@ -4491,7 +5130,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 227,
@@ -4512,7 +5154,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 228,
@@ -4533,7 +5178,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 229,
@@ -4554,7 +5202,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 230,
@@ -4575,7 +5226,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 231,
@@ -4596,7 +5250,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 232,
@@ -4617,7 +5274,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 233,
@@ -4638,7 +5298,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 234,
@@ -4659,7 +5322,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 235,
@@ -4680,7 +5346,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 236,
@@ -4701,7 +5370,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 237,
@@ -4722,7 +5394,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 238,
@@ -4743,7 +5418,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 239,
@@ -4764,7 +5442,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 240,
@@ -4785,7 +5466,10 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
-    "mediaSet": {}
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
   },
   {
     "id": 241,
@@ -4806,6 +5490,33 @@
     "updatedAt": "2026-02-17 16:04:52.480606",
     "isDefault": true,
     "sortOrder": 1,
+    "mediaSet": {},
+    "baseVariantId": null,
+    "baseUnitQuantity": 1,
+    "firstActivatedAt": "2026-02-17 16:04:52.480606"
+  },
+  {
+    "id": 242,
+    "productId": 130,
+    "sku": "BALLPOIN-118-BOX12",
+    "variantKey": "box-12",
+    "localizedLabel": {
+      "en": "Box of 12",
+      "ar": "علبة 12 قلم"
+    },
+    "isActive": true,
+    "baseVariantId": 130,
+    "baseUnitQuantity": 12,
+    "basePrice": 565.4,
+    "strikePrice": 616.8,
+    "costPrice": null,
+    "weightGrams": null,
+    "barcode": null,
+    "createdAt": "2026-02-17 16:04:52.480606",
+    "updatedAt": "2026-02-17 16:04:52.480606",
+    "firstActivatedAt": "2026-02-17 16:04:52.480606",
+    "isDefault": false,
+    "sortOrder": 2,
     "mediaSet": {}
   }
 ]

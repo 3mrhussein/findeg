@@ -91,9 +91,15 @@ export async function calculateListQuote(
     }
   }
 
+  const defaultVariantIds = [
+    ...new Set(selections.flatMap(({ item }) => (item.variantId !== null ? [item.variantId] : []))),
+  ];
+  const detailVariantIds = [...new Set([...variantIds, ...defaultVariantIds])].sort(
+    (a, b) => a - b,
+  );
   const [candidates, displayDetails] = await Promise.all([
     findVariantCandidatesForCategory({ variantIds }, executor),
-    getVariantDisplayDetails(variantIds, executor),
+    getVariantDisplayDetails(detailVariantIds, executor),
   ]);
   const candidateById = new Map(candidates.map((candidate) => [candidate.variantId, candidate]));
   const detailById = new Map(displayDetails.map((detail) => [detail.variantId, detail]));
@@ -106,12 +112,18 @@ export async function calculateListQuote(
   for (const { line, item } of selections) {
     const candidate = candidateById.get(line.variantId);
     const detail = detailById.get(line.variantId);
+    const defaultDetail = item.variantId !== null ? detailById.get(item.variantId) : undefined;
     if (
       item.variantId === null ||
       !candidate ||
       !detail ||
       eligibleVariants(
-        { variantId: item.variantId, exactItem: item.exactItem, specification: item.specification },
+        {
+          variantId: item.variantId,
+          exactItem: item.exactItem,
+          specification: item.specification,
+          defaultBaseUnitQuantity: defaultDetail?.baseUnitQuantity,
+        },
         [candidate],
       ).length !== 1
     ) {

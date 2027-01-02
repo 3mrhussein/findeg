@@ -72,6 +72,10 @@ const variantSchema = z.object({
   weightGrams: z.number().optional(),
   barcode: z.string().optional(),
 
+  // Pack link (base variant holds stock in base units)
+  baseVariantId: idSchema.nullable().optional(),
+  baseUnitQuantity: z.number().int().positive().optional(),
+
   // Hydrated children (loaded by query layer)
   images: z.array(variantImageSchema).optional(),
   attributes: z.array(variantAttributeValueSchema).optional(),

@@ -2,11 +2,16 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { DomainError, moneyFromDecimal, type ActiveStatus } from '../../common';
 import * as catalog from '@findeg/domain';
 import {
+  availablePackQuantity,
+  canActivateCategory,
+  canActivateProduct,
   defaultVariant,
   discountPercentage,
   isNewArrival,
   productVariant,
   sku,
+  TAX_CATEGORIES,
+  validatePackLink,
   type Attribute,
   type AttributeId,
   type Brand,
@@ -214,5 +219,179 @@ describe('New Arrival', () => {
   it('matches the tag key exactly', () => {
     expect(isNewArrival([tag('campaign', 'campaign:new-arrival')])).toBe(false);
     expect(isNewArrival([tag('campaign', 'New-Arrival')])).toBe(false);
+  });
+});
+
+describe('TAX_CATEGORIES', () => {
+  it('pins standard and exempt tax categories', () => {
+    expect(TAX_CATEGORIES).toEqual(['standard', 'exempt']);
+  });
+});
+
+describe('activation gate (canActivateCategory, canActivateProduct)', () => {
+  it('allows an Active category with both languages and both-or-neither description', () => {
+    expect(
+      canActivateCategory({
+        localizedName: { en: 'Pens', ar: 'أقلام' },
+        localizedDescription: { en: '', ar: '' },
+      }),
+    ).toEqual({ ok: true, missing: [] });
+
+    expect(
+      canActivateCategory({
+        localizedName: { en: 'Pens', ar: 'أقلام' },
+        localizedDescription: { en: 'All pens', ar: 'كل الأقلام' },
+      }),
+    ).toEqual({ ok: true, missing: [] });
+  });
+
+  it('refuses a category missing either language name or with half-filled description', () => {
+    const missingName = canActivateCategory({
+      localizedName: { en: 'Pens', ar: '   ' },
+    });
+    expect(missingName.ok).toBe(false);
+    expect(missingName.missing).toContain('category_name_ar');
+
+    const halfDesc = canActivateCategory({
+      localizedName: { en: 'Pens', ar: 'أقلام' },
+      localizedDescription: { en: 'All pens', ar: '' },
+    });
+    expect(halfDesc.ok).toBe(false);
+    expect(halfDesc.missing).toContain('category_description_pair');
+  });
+
+  const validProduct = {
+    slug: 'pencil-hb',
+    taxCategory: 'standard' as const,
+    localizedName: { en: 'HB Pencil', ar: 'قلم رصاص' },
+    localizedDescription: { en: 'Single HB pencil', ar: 'قلم رصاص فردي' },
+    localizedLongDescription: { en: 'Detailed copy', ar: 'وصف تفصيلي' },
+    categoryStatus: 'active' as const,
+    variants: [
+      {
+        id: 1,
+        isDefault: true,
+        status: 'active' as const,
+        localizedLabel: { en: 'Single', ar: 'فردي' },
+      },
+    ],
+  };
+
+  it('allows a complete product with active category and active default variant', () => {
+    expect(canActivateProduct(validProduct)).toEqual({ ok: true, missing: [] });
+    expect(
+      canActivateProduct({
+        ...validProduct,
+        localizedLongDescription: { en: '', ar: '' },
+        variants: [{ id: 1, isDefault: true, status: 'active', localizedLabel: {} }],
+      }),
+    ).toEqual({ ok: true, missing: [] });
+  });
+
+  it('refuses products missing bilingual fields, slug, taxCategory, active category, active default variant, or multi-variant labels', () => {
+    expect(canActivateProduct({ ...validProduct, slug: '  ' }).missing).toContain('slug');
+    expect(canActivateProduct({ ...validProduct, taxCategory: null }).missing).toContain(
+      'tax_category',
+    );
+    expect(
+      canActivateProduct({ ...validProduct, localizedName: { en: 'HB Pencil', ar: '' } }).missing,
+    ).toContain('name_ar');
+    expect(
+      canActivateProduct({ ...validProduct, localizedDescription: { en: '', ar: 'وصف' } }).missing,
+    ).toContain('description_en');
+    expect(
+      canActivateProduct({
+        ...validProduct,
+        localizedLongDescription: { en: 'Long EN', ar: '' },
+      }).missing,
+    ).toContain('long_description_pair');
+    expect(canActivateProduct({ ...validProduct, categoryStatus: 'inactive' }).missing).toContain(
+      'category_active',
+    );
+    expect(canActivateProduct({ ...validProduct, categoryStatus: null }).missing).toContain(
+      'category_active',
+    );
+    expect(canActivateProduct({ ...validProduct, variants: [] }).missing).toEqual(
+      expect.arrayContaining(['active_variant', 'default_variant_active']),
+    );
+    expect(
+      canActivateProduct({
+        ...validProduct,
+        variants: [
+          { id: 1, isDefault: true, status: 'inactive', localizedLabel: { en: 'S', ar: 'ف' } },
+          { id: 2, isDefault: false, status: 'active', localizedLabel: { en: 'Box', ar: 'علبة' } },
+        ],
+      }).missing,
+    ).toContain('default_variant_active');
+    expect(
+      canActivateProduct({
+        ...validProduct,
+        variants: [
+          { id: 1, isDefault: true, status: 'active', localizedLabel: { en: 'Single', ar: '' } },
+          { id: 2, isDefault: false, status: 'active', localizedLabel: { en: 'Box', ar: 'علبة' } },
+        ],
+      }).missing,
+    ).toContain('variant_labels_bilingual');
+  });
+});
+
+describe('pack and base-variant rules', () => {
+  it('computes available pack quantity as floor(max(0, availableBase) / baseUnitQuantity)', () => {
+    expect(availablePackQuantity(0, 12)).toBe(0);
+    expect(availablePackQuantity(-5, 12)).toBe(0);
+    expect(availablePackQuantity(11, 12)).toBe(0);
+    expect(availablePackQuantity(12, 12)).toBe(1);
+    expect(availablePackQuantity(23, 12)).toBe(1);
+    expect(availablePackQuantity(24, 12)).toBe(2);
+    expect(availablePackQuantity(7, 1)).toBe(7);
+  });
+
+  it('refuses invalid baseUnitQuantity in availablePackQuantity', () => {
+    expect(() => availablePackQuantity(10, 0)).toThrow(RangeError);
+    expect(() => availablePackQuantity(10, 1.5)).toThrow(RangeError);
+  });
+
+  it('validates base and pack links including no chained packs and same product', () => {
+    expect(
+      validatePackLink({ id: 1, productId: 10, baseVariantId: null, baseUnitQuantity: 1 }, null),
+    ).toEqual({ ok: true });
+    expect(
+      validatePackLink(
+        { id: 2, productId: 10, baseVariantId: 1, baseUnitQuantity: 12 },
+        { id: 1, productId: 10, baseVariantId: null, baseUnitQuantity: 1 },
+      ),
+    ).toEqual({ ok: true });
+
+    expect(
+      validatePackLink({ id: 1, productId: 10, baseVariantId: null, baseUnitQuantity: 2 }, null).ok,
+    ).toBe(false);
+    expect(
+      validatePackLink(
+        { id: 2, productId: 10, baseVariantId: 1, baseUnitQuantity: 1 },
+        { id: 1, productId: 10, baseVariantId: null, baseUnitQuantity: 1 },
+      ).ok,
+    ).toBe(false);
+    expect(
+      validatePackLink(
+        { id: 2, productId: 10, baseVariantId: 99, baseUnitQuantity: 12 },
+        { id: 99, productId: 11, baseVariantId: null, baseUnitQuantity: 1 },
+      ).ok,
+    ).toBe(false);
+    expect(
+      validatePackLink(
+        { id: 2, productId: 10, baseVariantId: 2, baseUnitQuantity: 12 },
+        { id: 2, productId: 10, baseVariantId: null, baseUnitQuantity: 1 },
+      ).ok,
+    ).toBe(false);
+    expect(
+      validatePackLink(
+        { id: 3, productId: 10, baseVariantId: 2, baseUnitQuantity: 24 },
+        { id: 2, productId: 10, baseVariantId: 1, baseUnitQuantity: 12 },
+      ),
+    ).toEqual({
+      ok: false,
+      code: 'PACK_BASE_CANNOT_BE_PACK',
+      message: 'A pack base variant cannot itself be a pack',
+    });
   });
 });

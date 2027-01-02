@@ -83,15 +83,16 @@ describe('Partner School directory on real Postgres', () => {
     );
     const [category] = await testDb.db
       .insert(categories)
-      .values({ slug: `${tag}-cat-${String(sequence)}` })
+      .values({ slug: `${tag}-cat-${String(sequence)}`, localizedName: { en: 'Cat', ar: 'فئة' } })
       .returning();
     const [product] = await testDb.db
       .insert(products)
       .values({
         slug: `${tag}-product-${String(sequence)}`,
         localizedName: { en: 'Pen', ar: 'قلم' },
-        localizedDescription: { en: '' },
-        localizedLongDescription: { en: '' },
+        localizedDescription: { en: 'Pen desc', ar: 'وصف قلم' },
+        localizedLongDescription: { en: '', ar: '' },
+        taxCategory: 'standard',
         categoryId: category.id,
       })
       .returning();

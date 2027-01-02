@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import * as platformSchema from '@findeg/db/schema/platform';
-import { audit, flags, notifications, outbox, searchLogs, timers, withTransaction } from '../index';
+import { audit, flags, notifications, outbox, timers, withTransaction } from '../index';
 import { runWorkerTick } from '../features/worker';
 
 const client = postgres(inject('integrationDatabaseUrl'), {
@@ -19,7 +19,6 @@ beforeEach(async () => {
   await db.delete(platformSchema.timers);
   await db.delete(platformSchema.featureFlags);
   await db.delete(platformSchema.notifications);
-  await db.delete(platformSchema.searchLogs);
 });
 
 afterAll(async () => {
@@ -293,37 +292,5 @@ describe('@findeg/platform Postgres integration', () => {
     const [timerRow] = await db.select().from(platformSchema.timers);
     expect(outboxRow.status).toBe('delivered');
     expect(timerRow.status).toBe('completed');
-  });
-
-  it('records and aggregates platform.search_logs analytics', async () => {
-    await searchLogs.record(
-      { query: 'notebook', locale: 'en', resultsCount: 5, userId: 1, sessionId: 's1' },
-      db,
-    );
-    await searchLogs.record({ query: 'unicorn', locale: 'ar', resultsCount: 0 }, db);
-
-    const metrics = await searchLogs.getMetrics(30, db);
-    expect(metrics.totalSearches).toBe(2);
-    expect(metrics.zeroResultsCount).toBe(1);
-    expect(metrics.zeroResultsRate).toBe(50);
-
-    const top = await searchLogs.getTopSearches(30, 10, db);
-    expect(top).toHaveLength(2);
-
-    const zero = await searchLogs.getZeroResultSearches(30, 10, db);
-    expect(zero.map((row) => row.query)).toEqual(['unicorn']);
-
-    const lowCtr = await searchLogs.getLowCTRSearches(30, 10, 1, db);
-    expect(lowCtr.map((row) => row.query).sort()).toEqual(['notebook', 'unicorn']);
-
-    const langs = await searchLogs.getLanguageBreakdown(30, db);
-    expect(
-      langs
-        .map((row) => ({ locale: row.locale, pct: row.percentage }))
-        .sort((a, b) => a.locale.localeCompare(b.locale)),
-    ).toEqual([
-      { locale: 'ar', pct: 50 },
-      { locale: 'en', pct: 50 },
-    ]);
   });
 });

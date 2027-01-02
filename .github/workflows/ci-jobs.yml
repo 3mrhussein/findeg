@@ -272,6 +272,7 @@ jobs:
           DATABASE_URL=postgresql://ci:ci@localhost:5432/findeg_ci
           NEXT_PUBLIC_APP_URL=http://localhost:3000
           NEXT_PUBLIC_SITE_URL=http://localhost:3000
+          REVALIDATE_SECRET=ci-build-revalidate-secret-at-least-32-chars
           NODE_ENV=test
           EOF
       - name: Migrate and seed the database
@@ -375,6 +376,8 @@ jobs:
           DB_SSL=false
           MAIL_ADAPTER=log
           CHECKOUT_QUOTE_SECRET=ci-e2e-checkout-quote-secret-at-least-32-chars
+          REVALIDATE_SECRET=ci-e2e-revalidate-secret-at-least-32-chars
+          STOREFRONT_INTERNAL_URL=http://127.0.0.1:3000
           NEXT_PUBLIC_APP_URL=http://localhost:3000
           NEXT_PUBLIC_SITE_URL=http://localhost:3000
           NODE_ENV=production

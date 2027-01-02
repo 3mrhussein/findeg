@@ -115,19 +115,25 @@ describe('Orders statistics through the public PostgreSQL API', () => {
       .insert(products)
       .values([
         {
-          localizedName: { en: 'First' },
-          localizedDescription: { en: '' },
-          localizedLongDescription: { en: '' },
+          slug: 'orders-stats-first',
+          localizedName: { en: 'First', ar: 'الأول' },
+          localizedDescription: { en: 'First desc', ar: 'وصف الأول' },
+          localizedLongDescription: { en: '', ar: '' },
+          taxCategory: 'standard',
         },
         {
-          localizedName: { en: 'Second' },
-          localizedDescription: { en: '' },
-          localizedLongDescription: { en: '' },
+          slug: 'orders-stats-second',
+          localizedName: { en: 'Second', ar: 'الثاني' },
+          localizedDescription: { en: 'Second desc', ar: 'وصف الثاني' },
+          localizedLongDescription: { en: '', ar: '' },
+          taxCategory: 'standard',
         },
         {
-          localizedName: { en: 'Deleted' },
-          localizedDescription: { en: '' },
-          localizedLongDescription: { en: '' },
+          slug: 'orders-stats-deleted',
+          localizedName: { en: 'Deleted', ar: 'محذوف' },
+          localizedDescription: { en: 'Deleted desc', ar: 'وصف محذوف' },
+          localizedLongDescription: { en: '', ar: '' },
+          taxCategory: 'standard',
         },
       ])
       .returning();
@@ -223,9 +229,11 @@ describe('Orders statistics through the public PostgreSQL API', () => {
     const [product] = await database.db
       .insert(products)
       .values({
-        localizedName: { en: 'Concurrent' },
-        localizedDescription: { en: '' },
-        localizedLongDescription: { en: '' },
+        slug: 'orders-stats-concurrent',
+        localizedName: { en: 'Concurrent', ar: 'متزامن' },
+        localizedDescription: { en: 'Concurrent desc', ar: 'وصف متزامن' },
+        localizedLongDescription: { en: '', ar: '' },
+        taxCategory: 'standard',
       })
       .returning();
     const [row] = await database.db

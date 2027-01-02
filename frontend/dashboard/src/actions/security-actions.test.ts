@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ok } from '@findeg/domain-errors';
 import { PERMISSION_CODES, type SessionPayload } from '@findeg/identity/types';
 
 const {
@@ -6,11 +7,7 @@ const {
   updateTag,
   revalidateTag,
   revalidatePath,
-  productsService,
-  categoriesService,
-  brandsService,
-  collectionsService,
-  tagsService,
+  catalogMocks,
   inventoryService,
   identityRolesService,
   identityUsersService,
@@ -21,38 +18,20 @@ const {
   updateTag: vi.fn(),
   revalidateTag: vi.fn(),
   revalidatePath: vi.fn(),
-  productsService: {
+  catalogMocks: {
     createProduct: vi.fn(),
-    updateProduct: vi.fn(),
     deleteProduct: vi.fn(),
-    getById: vi.fn(),
-  },
-  categoriesService: {
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-    reorderCategories: vi.fn(),
-  },
-  brandsService: {
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-    toggleBrandStatus: vi.fn(),
-  },
-  collectionsService: {
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-    reorder: vi.fn(),
-    checkSlugAvailable: vi.fn(),
-  },
-  tagsService: {
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-    bulkUpdateStatus: vi.fn(),
-    bulkDelete: vi.fn(),
-    toggleTagStatus: vi.fn(),
+    createCategory: vi.fn(),
+    deleteCategory: vi.fn(),
+    createBrand: vi.fn(),
+    deleteBrand: vi.fn(),
+    createCollection: vi.fn(),
+    deleteCollection: vi.fn(),
+    checkCollectionSlugAvailable: vi.fn(),
+    createTag: vi.fn(),
+    deleteTag: vi.fn(),
+    getAdminProductForEdit: vi.fn(),
+    getVariantsByIds: vi.fn(),
   },
   inventoryService: {
     updateStock: vi.fn(),
@@ -87,6 +66,7 @@ vi.mock('next/cache', () => ({ updateTag, revalidateTag, revalidatePath }));
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(),
   redirect: vi.fn(),
+  unstable_rethrow: vi.fn(),
 }));
 vi.mock('@i18n/navigation', () => ({
   redirect: vi.fn(),
@@ -95,24 +75,33 @@ vi.mock('@i18n/navigation', () => ({
 }));
 vi.mock('@/lib/administration', () => ({
   createAdministrationServices: () => ({
-    products: productsService,
-    categories: categoriesService,
-    brands: brandsService,
-    collections: collectionsService,
-    tags: tagsService,
     inventory: inventoryService,
     schoolSupplyLists: schoolSupplyListService,
   }),
 }));
 vi.mock('@findeg/inventory', () => ({
   createAdminInventoryService: () => inventoryService,
+  deleteUnusedVariantBalances: vi.fn(),
+  getVariantIdsWithStockHistory: vi.fn().mockResolvedValue(new Set()),
 }));
-vi.mock('@findeg/identity', () => ({
-  createIdentityServices: () => ({
-    adminRoles: identityRolesService,
-    adminUsers: identityUsersService,
-  }),
-}));
+vi.mock('@findeg/catalog', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@findeg/catalog')>();
+  return {
+    ...actual,
+    ...catalogMocks,
+    getVariantsByIds: catalogMocks.getVariantsByIds.mockResolvedValue([{ id: 1 }]),
+  };
+});
+vi.mock('@findeg/identity', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@findeg/identity')>();
+  return {
+    ...actual,
+    createIdentityServices: () => ({
+      adminRoles: identityRolesService,
+      adminUsers: identityUsersService,
+    }),
+  };
+});
 vi.mock('@findeg/partners', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@findeg/partners')>();
   return {
@@ -193,37 +182,39 @@ describe('Server Action Security Integration Tests', () => {
       getSession.mockResolvedValue(null);
 
       const res = await createProduct({} as unknown as Parameters<typeof createProduct>[0]);
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
-      expect(productsService.createProduct).not.toHaveBeenCalled();
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_UNAUTHENTICATED' } });
+      expect(catalogMocks.createProduct).not.toHaveBeenCalled();
       expect(updateTag).not.toHaveBeenCalled();
     });
 
     it('refuses customer sessions even with permission codes', async () => {
       getSession.mockResolvedValue(customerSession());
 
-      const res = await deleteProduct(123);
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
-      expect(productsService.deleteProduct).not.toHaveBeenCalled();
+      const res = await deleteProduct({ id: 123 });
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_FORBIDDEN' } });
+      expect(catalogMocks.deleteProduct).not.toHaveBeenCalled();
     });
 
     it('refuses staff lacking admin.products.write permission', async () => {
       getSession.mockResolvedValue(staffSession([PERMISSION_CODES.ADMIN_PRODUCTS_READ]));
 
-      const res = await deleteProduct(123);
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
-      expect(productsService.deleteProduct).not.toHaveBeenCalled();
+      const res = await deleteProduct({ id: 123 });
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_FORBIDDEN' } });
+      expect(catalogMocks.deleteProduct).not.toHaveBeenCalled();
     });
 
     it('allows staff with admin.products.write permission', async () => {
       getSession.mockResolvedValue(staffSession([PERMISSION_CODES.ADMIN_PRODUCTS_WRITE]));
-      productsService.deleteProduct.mockResolvedValue(undefined);
+      catalogMocks.getAdminProductForEdit.mockResolvedValueOnce({ variants: [] });
+      catalogMocks.deleteProduct.mockResolvedValueOnce(ok({ productId: 123 }));
 
-      const res = await deleteProduct(123);
-      expect(res.success).toBe(true);
-      expect(productsService.deleteProduct).toHaveBeenCalledWith(123);
+      const res = await deleteProduct({ id: 123 });
+      expect(res).toEqual({ ok: true, data: { productId: 123 } });
+      expect(catalogMocks.deleteProduct).toHaveBeenCalledWith(
+        { userId: 42 },
+        123,
+        expect.any(Object),
+      );
     });
   });
 
@@ -237,27 +228,25 @@ describe('Server Action Security Integration Tests', () => {
         isActive: true,
         translations: [{ language: 'en', name: 'Pens' }],
       });
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
-      expect(categoriesService.create).not.toHaveBeenCalled();
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_UNAUTHENTICATED' } });
+      expect(catalogMocks.createCategory).not.toHaveBeenCalled();
     });
 
     it('refuses staff lacking admin.categories.write', async () => {
       getSession.mockResolvedValue(staffSession([PERMISSION_CODES.ADMIN_CATEGORIES_READ]));
 
-      const res = await deleteCategoryAction(45);
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
-      expect(categoriesService.delete).not.toHaveBeenCalled();
+      const res = await deleteCategoryAction({ id: 45 });
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_FORBIDDEN' } });
+      expect(catalogMocks.deleteCategory).not.toHaveBeenCalled();
     });
 
     it('allows staff with admin.categories.write', async () => {
       getSession.mockResolvedValue(staffSession([PERMISSION_CODES.ADMIN_CATEGORIES_WRITE]));
-      categoriesService.delete.mockResolvedValue(undefined);
+      catalogMocks.deleteCategory.mockResolvedValueOnce(ok({ categoryId: 45 }));
 
-      const res = await deleteCategoryAction(45);
-      expect(res.success).toBe(true);
-      expect(categoriesService.delete).toHaveBeenCalledWith(45);
+      const res = await deleteCategoryAction({ id: 45 });
+      expect(res).toEqual({ ok: true, data: { categoryId: 45 } });
+      expect(catalogMocks.deleteCategory).toHaveBeenCalledWith({ userId: 42 }, 45);
     });
   });
 
@@ -269,29 +258,30 @@ describe('Server Action Security Integration Tests', () => {
         nameEn: 'Brand',
         nameAr: 'علامة',
         slug: 'brand',
+        descriptionEn: '',
+        descriptionAr: '',
+        logoUrl: '',
         isActive: true,
       });
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
-      expect(brandsService.create).not.toHaveBeenCalled();
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_UNAUTHENTICATED' } });
+      expect(catalogMocks.createBrand).not.toHaveBeenCalled();
     });
 
     it('refuses staff lacking admin.brands.write', async () => {
       getSession.mockResolvedValue(staffSession([PERMISSION_CODES.ADMIN_BRANDS_READ]));
 
-      const res = await deleteBrandAction(10);
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
-      expect(brandsService.delete).not.toHaveBeenCalled();
+      const res = await deleteBrandAction({ id: 10 });
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_FORBIDDEN' } });
+      expect(catalogMocks.deleteBrand).not.toHaveBeenCalled();
     });
 
     it('allows staff with admin.brands.write', async () => {
       getSession.mockResolvedValue(staffSession([PERMISSION_CODES.ADMIN_BRANDS_WRITE]));
-      brandsService.delete.mockResolvedValue(undefined);
+      catalogMocks.deleteBrand.mockResolvedValueOnce(ok({ brandId: 10 }));
 
-      const res = await deleteBrandAction(10);
-      expect(res.success).toBe(true);
-      expect(brandsService.delete).toHaveBeenCalledWith(10);
+      const res = await deleteBrandAction({ id: 10 });
+      expect(res).toEqual({ ok: true, data: { brandId: 10 } });
+      expect(catalogMocks.deleteBrand).toHaveBeenCalledWith({ userId: 42 }, 10);
     });
   });
 
@@ -306,46 +296,42 @@ describe('Server Action Security Integration Tests', () => {
         tagIds: [],
         localizedTitle: { en: 'Col' },
       });
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
-      expect(collectionsService.create).not.toHaveBeenCalled();
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_UNAUTHENTICATED' } });
+      expect(catalogMocks.createCollection).not.toHaveBeenCalled();
     });
 
     it('refuses staff lacking admin.collections.write', async () => {
       getSession.mockResolvedValue(staffSession([PERMISSION_CODES.ADMIN_COLLECTIONS_READ]));
 
-      const res = await deleteCollectionAction(8);
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
-      expect(collectionsService.delete).not.toHaveBeenCalled();
+      const res = await deleteCollectionAction({ id: 8 });
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_FORBIDDEN' } });
+      expect(catalogMocks.deleteCollection).not.toHaveBeenCalled();
     });
 
     it('allows staff with admin.collections.write', async () => {
       getSession.mockResolvedValue(staffSession([PERMISSION_CODES.ADMIN_COLLECTIONS_WRITE]));
-      collectionsService.delete.mockResolvedValue(undefined);
+      catalogMocks.deleteCollection.mockResolvedValueOnce(ok({ collectionId: 8 }));
 
-      const res = await deleteCollectionAction(8);
-      expect(res.success).toBe(true);
-      expect(collectionsService.delete).toHaveBeenCalledWith(8);
+      const res = await deleteCollectionAction({ id: 8 });
+      expect(res).toEqual({ ok: true, data: { collectionId: 8 } });
+      expect(catalogMocks.deleteCollection).toHaveBeenCalledWith({ userId: 42 }, 8);
     });
 
     it('refuses checking collection slug when unauthenticated', async () => {
       getSession.mockResolvedValue(null);
 
-      const res = await checkCollectionSlugAvailableAction('new-col');
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
-      expect(collectionsService.checkSlugAvailable).not.toHaveBeenCalled();
+      const res = await checkCollectionSlugAvailableAction({ slug: 'new-col' });
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_UNAUTHENTICATED' } });
+      expect(catalogMocks.checkCollectionSlugAvailable).not.toHaveBeenCalled();
     });
 
     it('allows staff with admin.collections.read to check slug availability', async () => {
       getSession.mockResolvedValue(staffSession([PERMISSION_CODES.ADMIN_COLLECTIONS_READ]));
-      collectionsService.checkSlugAvailable.mockResolvedValue(true);
+      catalogMocks.checkCollectionSlugAvailable.mockResolvedValue(true);
 
-      const res = await checkCollectionSlugAvailableAction('new-col');
-      expect(res.success).toBe(true);
-      expect(res.available).toBe(true);
-      expect(collectionsService.checkSlugAvailable).toHaveBeenCalledWith('new-col', undefined);
+      const res = await checkCollectionSlugAvailableAction({ slug: 'new-col' });
+      expect(res).toEqual({ ok: true, data: { available: true } });
+      expect(catalogMocks.checkCollectionSlugAvailable).toHaveBeenCalledWith('new-col', undefined);
     });
   });
 
@@ -362,27 +348,25 @@ describe('Server Action Security Integration Tests', () => {
         isActive: true,
         scope: 'catalog',
       });
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
-      expect(tagsService.create).not.toHaveBeenCalled();
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_UNAUTHENTICATED' } });
+      expect(catalogMocks.createTag).not.toHaveBeenCalled();
     });
 
     it('refuses staff lacking admin.tags.write', async () => {
       getSession.mockResolvedValue(staffSession([PERMISSION_CODES.ADMIN_TAGS_READ]));
 
-      const res = await deleteTagAction(3);
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
-      expect(tagsService.delete).not.toHaveBeenCalled();
+      const res = await deleteTagAction({ id: 3 });
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_FORBIDDEN' } });
+      expect(catalogMocks.deleteTag).not.toHaveBeenCalled();
     });
 
     it('allows staff with admin.tags.write', async () => {
       getSession.mockResolvedValue(staffSession([PERMISSION_CODES.ADMIN_TAGS_WRITE]));
-      tagsService.delete.mockResolvedValue(undefined);
+      catalogMocks.deleteTag.mockResolvedValueOnce(ok({ tagId: 3 }));
 
-      const res = await deleteTagAction(3);
-      expect(res.success).toBe(true);
-      expect(tagsService.delete).toHaveBeenCalledWith(3);
+      const res = await deleteTagAction({ id: 3 });
+      expect(res).toEqual({ ok: true, data: { tagId: 3 } });
+      expect(catalogMocks.deleteTag).toHaveBeenCalledWith({ userId: 42 }, 3);
     });
   });
 
@@ -391,8 +375,7 @@ describe('Server Action Security Integration Tests', () => {
       getSession.mockResolvedValue(null);
 
       const res = await updateStock({ variantId: 1, quantity: 10 });
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_UNAUTHENTICATED' } });
       expect(inventoryService.updateStock).not.toHaveBeenCalled();
     });
 
@@ -400,8 +383,7 @@ describe('Server Action Security Integration Tests', () => {
       getSession.mockResolvedValue(staffSession([PERMISSION_CODES.ADMIN_INVENTORY_READ]));
 
       const res = await updateStock({ variantId: 1, quantity: 10 });
-      expect(res.success).toBe(false);
-      expect(res.error).toMatch(/Not authorized/i);
+      expect(res).toEqual({ ok: false, error: { code: 'AUTH_FORBIDDEN' } });
       expect(inventoryService.updateStock).not.toHaveBeenCalled();
     });
 
@@ -410,8 +392,11 @@ describe('Server Action Security Integration Tests', () => {
       inventoryService.updateStock.mockResolvedValue(undefined);
 
       const res = await updateStock({ variantId: 1, quantity: 10 });
-      expect(res.success).toBe(true);
-      expect(inventoryService.updateStock).toHaveBeenCalledWith({ variantId: 1, quantity: 10 });
+      expect(res).toEqual({ ok: true, data: { variantId: 1, quantity: 10 } });
+      expect(inventoryService.updateStock).toHaveBeenCalledWith(
+        { variantId: 1, quantity: 10 },
+        { userId: 42 },
+      );
     });
   });
 

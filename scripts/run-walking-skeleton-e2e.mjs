@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, openSync, readFileSync, rmSync, closeSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -194,6 +195,9 @@ async function main() {
     : process.env.STAGING_SEED_STAFF_PASSWORD || 'password123';
   const quoteSecret =
     process.env.CHECKOUT_QUOTE_SECRET || 'local-playwright-checkout-quote-secret-32chars';
+  const revalidateSecret =
+    process.env.REVALIDATE_SECRET || 'local-playwright-revalidate-secret-32chars';
+  const controlToken = randomBytes(16).toString('hex');
 
   const tempDir = mkdtempSync(join(tmpdir(), 'findeg-pw-'));
   const workerLogPath = join(tempDir, 'worker.log');
@@ -201,6 +205,8 @@ async function main() {
 
   const admin = postgres(adminDbUrl, { max: 1, onnotice: () => {} });
   const children = [];
+  let storefrontChild;
+  let controlServer;
 
   try {
     console.log(`Creating ephemeral Postgres database: ${tempDbName} (mode=${appEnv})`);
@@ -214,6 +220,8 @@ async function main() {
       DB_SSL: 'false',
       MAIL_ADAPTER: 'log',
       CHECKOUT_QUOTE_SECRET: quoteSecret,
+      REVALIDATE_SECRET: revalidateSecret,
+      STOREFRONT_INTERNAL_URL: STOREFRONT_URL,
       NEXT_PUBLIC_SITE_URL: STOREFRONT_URL,
       HOSTNAME: '127.0.0.1',
       WORKER_POLL_INTERVAL_MS: '250',
@@ -225,19 +233,25 @@ async function main() {
         : {}),
     };
 
+    const startStorefront = () => {
+      const child = startBackground(
+        process.execPath,
+        [
+          resolve(repoRoot, 'scripts/architecture/start-next-standalone.mjs'),
+          'storefront',
+          String(STOREFRONT_PORT),
+        ],
+        { ...baseServiceEnv, NEXT_PUBLIC_APP_URL: STOREFRONT_URL },
+      );
+      storefrontChild = child;
+      children.push(child);
+      return child;
+    };
+
     console.log(`Resetting synthetic database ${tempDbName}...`);
     await runCommand('pnpm', ['--filter', '@findeg/db', 'db:reset-synthetic'], baseServiceEnv);
 
-    const storefrontChild = startBackground(
-      process.execPath,
-      [
-        resolve(repoRoot, 'scripts/architecture/start-next-standalone.mjs'),
-        'storefront',
-        String(STOREFRONT_PORT),
-      ],
-      { ...baseServiceEnv, NEXT_PUBLIC_APP_URL: STOREFRONT_URL },
-    );
-    children.push(storefrontChild);
+    startStorefront();
 
     const dashboardChild = startBackground(
       process.execPath,
@@ -260,6 +274,35 @@ async function main() {
       waitForWorkerReady(workerLogPath, workerChild),
     ]);
 
+    controlServer = createServer(async (req, res) => {
+      if (req.method === 'POST' && req.url === '/restart-storefront') {
+        if (req.headers['x-control-token'] !== controlToken) {
+          res.writeHead(401, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Unauthorized' }));
+          return;
+        }
+        try {
+          console.log('Restarting standalone storefront for freshness verification...');
+          await stopChild(storefrontChild);
+          startStorefront();
+          await waitForHealth(`${STOREFRONT_URL}/api/health`, 'storefront (restarted)');
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ restarted: true }));
+        } catch (error) {
+          console.error('Failed to restart standalone storefront:', error);
+          res.writeHead(500, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Failed to restart storefront' }));
+        }
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+
+    await new Promise((resolvePromise) => controlServer.listen(0, '127.0.0.1', resolvePromise));
+    const controlAddr = controlServer.address();
+    const controlUrl = `http://127.0.0.1:${controlAddr.port}/restart-storefront`;
+
     const playwrightEnv = {
       ...process.env,
       APP_ENV: appEnv,
@@ -268,6 +311,8 @@ async function main() {
       STAGING_READONLY_DATABASE_URL: tempDbUrl,
       WORKER_LOG_PATH: workerLogPath,
       STAGING_SEED_STAFF_PASSWORD: staffPassword,
+      STOREFRONT_RESTART_URL: controlUrl,
+      STOREFRONT_RESTART_TOKEN: controlToken,
       ...(stagingAuth
         ? {
             STAGING_BASIC_AUTH_PASSWORD: basicAuthPassword,
@@ -284,6 +329,9 @@ async function main() {
       playwrightEnv,
     );
   } finally {
+    if (controlServer) {
+      await new Promise((resolvePromise) => controlServer.close(() => resolvePromise()));
+    }
     await Promise.all(children.map((child) => stopChild(child)));
     if (workerLogFd !== undefined) {
       closeSync(workerLogFd);

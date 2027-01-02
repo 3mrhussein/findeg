@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { usePathname, useRouter } from '@i18n/navigation';
 import { useTranslations } from 'next-intl';
@@ -20,7 +20,7 @@ import { Button } from '@findeg/ui';
 import { IconTooltip } from '@findeg/ui';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@findeg/ui';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@findeg/ui';
-import { FilterPanel, type FilterPanelBrand } from './FilterPanel';
+import { FilterPanel } from './FilterPanel';
 import { ProductCard, type ProductCardBrand } from './ProductCard';
 import type { ShopPlpFilters, ShopPlpSort, ShopPlpViewModel } from '@data/catalog/types';
 import { SHOP_PLP_PAGE_SIZES } from '@data/catalog/plp-query';
@@ -36,13 +36,18 @@ interface ActiveChip {
   onRemove: () => void;
 }
 
-type SortOptionMessageKey = 'SortPopular' | 'SortNewest' | 'SortPriceLowHigh' | 'SortPriceHighLow';
+type SortOptionMessageKey =
+  'SortRelevance' | 'SortNewest' | 'SortPriceLowHigh' | 'SortPriceHighLow';
 
-const SORT_OPTIONS: Array<{ value: ShopPlpSort; key: SortOptionMessageKey }> = [
-  { value: 'popular', key: 'SortPopular' },
+const BASE_SORT_OPTIONS: Array<{ value: ShopPlpSort; key: SortOptionMessageKey }> = [
   { value: 'newest', key: 'SortNewest' },
   { value: 'price-low-high', key: 'SortPriceLowHigh' },
   { value: 'price-high-low', key: 'SortPriceHighLow' },
+];
+
+const SEARCH_SORT_OPTIONS: Array<{ value: ShopPlpSort; key: SortOptionMessageKey }> = [
+  { value: 'relevance', key: 'SortRelevance' },
+  ...BASE_SORT_OPTIONS,
 ];
 
 function getVisiblePages(currentPage: number, totalPages: number): Array<number | 'ellipsis'> {
@@ -66,28 +71,6 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
   const searchParams = useSearchParams();
 
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
-  const [loadedBrands, setLoadedBrands] = useState<FilterPanelBrand[]>([]);
-
-  useEffect(() => {
-    const abort = new AbortController();
-
-    const loadBrands = async () => {
-      try {
-        const response = await fetch('/api/v1/brands?active=true', {
-          signal: abort.signal,
-          cache: 'no-store',
-        });
-        if (!response.ok) return;
-        const data = (await response.json()) as FilterPanelBrand[];
-        setLoadedBrands(data || []);
-      } catch {
-        // Best-effort preload.
-      }
-    };
-
-    void loadBrands();
-    return () => abort.abort();
-  }, []);
 
   const shopRootPath = useMemo(() => {
     const index = pathname.indexOf('/shop');
@@ -97,15 +80,14 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
 
   const brandById = useMemo(() => {
     const map = new Map<number, ProductCardBrand>();
-    for (const brand of loadedBrands) {
-      map.set(brand.id, {
-        id: brand.id,
-        name: brand.name,
-        logoUrl: brand.logoUrl,
-      });
+    for (const option of vm.brandOptions) {
+      const id = Number(option.id);
+      if (Number.isInteger(id)) {
+        map.set(id, { id, name: option.label });
+      }
     }
     return map;
-  }, [loadedBrands]);
+  }, [vm.brandOptions]);
 
   const pushWithMutation = (
     mutate: (params: URLSearchParams) => void,
@@ -131,13 +113,23 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
       }
 
       if (nextFilters.inStockOnly) {
-        params.delete('inStock');
+        params.set('inStock', 'true');
       } else {
-        params.set('inStock', 'false');
+        params.delete('inStock');
       }
 
-      params.delete('discount');
-      nextFilters.discounts.forEach((discount) => params.append('discount', discount));
+      for (const existingKey of [...params.keys()]) {
+        if (existingKey.startsWith('attr:')) {
+          params.delete(existingKey);
+        }
+      }
+      if (nextFilters.attributes) {
+        for (const [attrKey, values] of Object.entries(nextFilters.attributes)) {
+          for (const value of values) {
+            params.append(`attr:${attrKey}`, value);
+          }
+        }
+      }
 
       params.delete('page');
     });
@@ -153,17 +145,14 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
 
   const handleClearAll = () => {
     pushWithMutation((params) => {
-      [
-        'q',
-        'brandId',
-        'minPrice',
-        'maxPrice',
-        'inStock',
-        'sort',
-        'page',
-        'perPage',
-        'discount',
-      ].forEach((key) => params.delete(key));
+      ['q', 'brandId', 'minPrice', 'maxPrice', 'inStock', 'sort', 'page', 'perPage'].forEach(
+        (key) => params.delete(key),
+      );
+      for (const existingKey of [...params.keys()]) {
+        if (existingKey.startsWith('attr:')) {
+          params.delete(existingKey);
+        }
+      }
     }, shopRootPath);
   };
 
@@ -220,30 +209,44 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
     });
   }
 
-  for (const discount of vm.filters.discounts) {
-    const label = discount === 'on-sale' ? t('OnSale') : t('BundleDeals');
+  if (vm.filters.inStockOnly) {
     activeChips.push({
-      id: `discount-${discount}`,
-      label,
+      id: 'availability',
+      label: t('InStockOnly'),
       onRemove: () =>
         handleApplyFilters({
           ...vm.filters,
-          discounts: vm.filters.discounts.filter((entry: string) => entry !== discount),
+          inStockOnly: false,
         }),
     });
   }
 
-  if (!vm.filters.inStockOnly) {
-    activeChips.push({
-      id: 'availability',
-      label: t('IncludeOutOfStock'),
-      onRemove: () =>
-        handleApplyFilters({
-          ...vm.filters,
-          inStockOnly: true,
-        }),
-    });
+  for (const [attrKey, values] of Object.entries(vm.filters.attributes ?? {})) {
+    const attrMeta = vm.filterableAttributes?.find((attr) => attr.key === attrKey);
+    for (const value of values) {
+      const optionLabel = attrMeta?.options.find((opt) => opt.key === value)?.label ?? value;
+      const attrLabel = attrMeta?.label ?? attrKey;
+      activeChips.push({
+        id: `attr-${attrKey}-${value}`,
+        label: `${attrLabel}: ${optionLabel}`,
+        onRemove: () => {
+          const remaining = values.filter((entry) => entry !== value);
+          const nextAttributes = { ...(vm.filters.attributes ?? {}) };
+          if (remaining.length > 0) {
+            nextAttributes[attrKey] = remaining;
+          } else {
+            delete nextAttributes[attrKey];
+          }
+          handleApplyFilters({
+            ...vm.filters,
+            attributes: nextAttributes,
+          });
+        },
+      });
+    }
   }
+
+  const sortOptions = vm.query.trim() ? SEARCH_SORT_OPTIONS : BASE_SORT_OPTIONS;
 
   const visiblePages = useMemo(
     () => getVisiblePages(vm.page, vm.totalPages),
@@ -273,6 +276,9 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
             <FilterPanel
               locale={vm.locale}
               categorySlugPath={vm.categorySlugPath}
+              categoryOptions={vm.categoryOptions}
+              brandOptions={vm.brandOptions}
+              filterableAttributes={vm.filterableAttributes}
               filters={vm.filters}
               minPriceBound={vm.minPriceBound}
               maxPriceBound={vm.maxPriceBound}
@@ -280,7 +286,6 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
               onApplyFilters={handleApplyFilters}
               onClearAll={handleClearAll}
               onCategoryChange={handleCategoryChange}
-              onBrandsLoaded={setLoadedBrands}
               onApplyComplete={() => setIsMobileFilterOpen(false)}
             />
           </SheetContent>
@@ -293,6 +298,9 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
             <FilterPanel
               locale={vm.locale}
               categorySlugPath={vm.categorySlugPath}
+              categoryOptions={vm.categoryOptions}
+              brandOptions={vm.brandOptions}
+              filterableAttributes={vm.filterableAttributes}
               filters={vm.filters}
               minPriceBound={vm.minPriceBound}
               maxPriceBound={vm.maxPriceBound}
@@ -300,7 +308,6 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
               onApplyFilters={handleApplyFilters}
               onClearAll={handleClearAll}
               onCategoryChange={handleCategoryChange}
-              onBrandsLoaded={setLoadedBrands}
             />
           </div>
         </aside>
@@ -327,7 +334,7 @@ export function ShopPlpClient({ vm }: ShopPlpClientProps) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {SORT_OPTIONS.map((option) => (
+                    {sortOptions.map((option) => (
                       <SelectItem key={option.value} value={option.value}>
                         {t(option.key)}
                       </SelectItem>

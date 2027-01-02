@@ -1,134 +1,125 @@
-import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import ErrorBoundaryPage from '../../app/[locale]/error';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Product } from './types';
 
-const services = vi.hoisted(() => ({ balances: vi.fn(), listing: vi.fn(), product: vi.fn() }));
-vi.mock('@i18n/navigation', () => ({
-  Link: ({ href, children }: { href: string; children: React.ReactNode }) =>
-    React.createElement('a', { href }, children),
+const mocks = vi.hoisted(() => ({
+  getAvailableQuantitiesByVariantIds: vi.fn(),
+  getInStockVariantIds: vi.fn(),
+  cacheTag: vi.fn(),
+  cacheLife: vi.fn(),
 }));
-vi.mock('next/cache', () => ({ cacheTag: vi.fn(), cacheLife: vi.fn() }));
+
+vi.mock('next/cache', () => ({
+  cacheTag: mocks.cacheTag,
+  cacheLife: mocks.cacheLife,
+}));
+
 vi.mock('@findeg/inventory', () => ({
-  createInventoryService: () => ({ getWarehouseBalances: services.balances }),
+  getAvailableQuantitiesByVariantIds: mocks.getAvailableQuantitiesByVariantIds,
+  getInStockVariantIds: mocks.getInStockVariantIds,
 }));
-vi.mock('@findeg/catalog', () => ({
-  parse: (locale: string) => locale,
-  createProductService: () => ({
-    getFilteredProducts: services.listing,
-    getBySlug: services.product,
-    getRelatedProducts: async () => [],
-    getPriceBounds: async () => ({ minPrice: 0, maxPrice: 100 }),
-  }),
-  createCategoryService: () => ({ getTree: async () => [] }),
-  createBrandService: () => ({ getAll: async () => [] }),
-}));
-import { getProductPdp, getShopPlpViewModel } from './queries';
 
-const product: Product = {
-  id: 1,
-  slug: 'pencil',
-  name: 'Pencil',
-  description: '',
-  longDescription: '',
-  isActive: true,
-  rating: 0,
-  reviewsCount: 0,
-  variants: [
-    {
-      id: 10,
-      productId: 1,
-      sku: 'P1',
-      variantKey: 'default',
-      sortOrder: 0,
-      isDefault: true,
-      isActive: true,
-      basePrice: '5.00',
-    },
-  ],
-};
+import type { Product } from './types';
+import {
+  loadAvailableBaseByVariantId,
+  mapProductsWithInventory,
+  mapProductsWithLiveInventory,
+} from './inventory';
 
-describe('catalog inventory hydration', () => {
+const FORBIDDEN_KEYS = [
+  'costPrice',
+  'cost_price',
+  'warehouseId',
+  'warehouseCode',
+  'warehouseActive',
+  'warehouses',
+  'warehouseBalances',
+  'onHand',
+  'reserved',
+  'firstActivatedAt',
+  'first_activated_at',
+];
+
+function collectAllKeys(value: unknown, keys = new Set<string>()): Set<string> {
+  if (!value || typeof value !== 'object') return keys;
+  if (Array.isArray(value)) {
+    for (const item of value) collectAllKeys(item, keys);
+    return keys;
+  }
+  for (const [k, v] of Object.entries(value)) {
+    keys.add(k);
+    collectAllKeys(v, keys);
+  }
+  return keys;
+}
+
+describe('storefront slim inventory hydration', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    services.listing.mockResolvedValue({ products: [product], total: 1 });
-    services.product.mockResolvedValue(product);
+    mocks.getAvailableQuantitiesByVariantIds.mockReset();
+    mocks.getInStockVariantIds.mockReset();
+    mocks.cacheTag.mockReset();
+    mocks.cacheLife.mockReset();
   });
-  it('loads listing stock and preserves active and inactive warehouses', async () => {
-    services.balances.mockResolvedValue([
-      {
-        variantId: 10,
-        warehouseId: 1,
-        warehouseCode: 'MAIN',
-        isActive: true,
-        onHand: 8,
-        reserved: 2,
-        available: 6,
-      },
-      {
-        variantId: 10,
-        warehouseId: 2,
-        warehouseCode: 'OLD',
-        isActive: false,
-        onHand: 100,
-        reserved: 0,
-        available: 0,
-      },
+
+  it('computes pack-aware sellable units and strips warehouse balances', async () => {
+    mocks.getAvailableQuantitiesByVariantIds.mockResolvedValue(new Map([[10, 10]]));
+    const product = {
+      id: 1,
+      slug: 'pencil',
+      name: 'Pencil',
+      variants: [
+        { id: 10, sku: 'PEN-1', basePrice: 5, baseVariantId: null, baseUnitQuantity: 1 },
+        { id: 11, sku: 'PEN-12', basePrice: 50, baseVariantId: 10, baseUnitQuantity: 12 },
+        { id: 12, sku: 'PEN-5', basePrice: 22, baseVariantId: 10, baseUnitQuantity: 5 },
+      ],
+    } as unknown as Product;
+
+    const [hydrated] = await mapProductsWithInventory([product], 'en');
+    expect(
+      hydrated.variants?.map((v) => ({
+        id: v.id,
+        availableUnits: v.availableUnits,
+        inStock: v.inStock,
+      })),
+    ).toEqual([
+      { id: 10, availableUnits: 10, inStock: true },
+      { id: 11, availableUnits: 0, inStock: false },
+      { id: 12, availableUnits: 2, inStock: true },
     ]);
-    const listing = await getShopPlpViewModel('en', [], {});
-    const pdp = await getProductPdp('en', 'pencil');
-    expect(services.balances).toHaveBeenCalledWith(10);
-    expect(listing?.products[0]?.variants?.[0]?.inventory).toEqual(
-      pdp?.product.variants?.[0]?.inventory,
-    );
-    expect(pdp?.stockSnapshot).toEqual({ inStock: true, quantity: 6 });
-  });
-  it('treats confirmed empty inventory and inactive-only inventory as out of stock', async () => {
-    services.balances.mockResolvedValue([]);
-    expect((await getProductPdp('en', 'pencil'))?.stockSnapshot.inStock).toBe(false);
-    services.balances.mockResolvedValue([
-      {
-        variantId: 10,
-        warehouseId: 2,
-        warehouseCode: 'OLD',
-        isActive: false,
-        onHand: 100,
-        reserved: 0,
-        available: 0,
-      },
-    ]);
-    expect((await getProductPdp('en', 'pencil'))?.stockSnapshot).toEqual({
-      inStock: false,
-      quantity: 0,
-    });
-  });
-  it('propagates inventory failures instead of misreporting zero stock', async () => {
-    services.balances.mockRejectedValue(new Error('Database offline'));
-    await expect(getShopPlpViewModel('en', [], {})).rejects.toThrow('Database offline');
-  });
-  it('recovers the error UI after retrying a failed listing query', async () => {
-    services.balances.mockRejectedValueOnce(new Error('Database offline')).mockResolvedValue([]);
-    let failure: Error;
-    try {
-      await getShopPlpViewModel('en', [], {});
-      throw new Error('Expected query failure');
-    } catch (error) {
-      failure = error instanceof Error ? error : new Error(String(error));
+
+    const keys = collectAllKeys(JSON.parse(JSON.stringify(hydrated)));
+    for (const forbidden of FORBIDDEN_KEYS) {
+      expect(keys.has(forbidden), `unexpected leaked key: ${forbidden}`).toBe(false);
     }
-    const view = render(
-      React.createElement(ErrorBoundaryPage, {
-        error: failure,
-        retry: () => {
-          void getShopPlpViewModel('en', [], {}).then((listing) => {
-            view.rerender(React.createElement('div', null, listing?.products[0]?.name));
-          });
-        },
-      }),
+    expect(mocks.cacheTag).toHaveBeenCalledWith('catalog:products');
+    expect(mocks.cacheLife).toHaveBeenCalledWith({ stale: 60, revalidate: 60, expire: 300 });
+  });
+
+  it('hydrates live PDP stock without invoking cache helpers', async () => {
+    mocks.getAvailableQuantitiesByVariantIds.mockResolvedValue(new Map([[10, 3]]));
+    const product = {
+      id: 1,
+      slug: 'pencil',
+      name: 'Pencil',
+      variants: [{ id: 10, sku: 'PEN-1', basePrice: 5, baseVariantId: null, baseUnitQuantity: 1 }],
+    } as unknown as Product;
+
+    const [hydrated] = await mapProductsWithLiveInventory([product], 'en');
+    expect(hydrated.variants?.[0]?.availableUnits).toBe(3);
+    expect(hydrated.variants?.[0]?.inStock).toBe(true);
+    expect(mocks.cacheTag).not.toHaveBeenCalled();
+    expect(mocks.cacheLife).not.toHaveBeenCalled();
+  });
+
+  it('loads available base units map for in-stock base variants', async () => {
+    mocks.getInStockVariantIds.mockResolvedValue([10, 20]);
+    mocks.getAvailableQuantitiesByVariantIds.mockResolvedValue(
+      new Map([
+        [10, 10],
+        [20, 4],
+      ]),
     );
-    fireEvent.click(screen.getByTestId('error-retry-button'));
-    await waitFor(() => expect(screen.getByText('Pencil')).toBeInTheDocument());
-    expect(screen.queryByTestId('error-retry-button')).not.toBeInTheDocument();
-    expect(services.listing).toHaveBeenCalledTimes(2);
+
+    const map = await loadAvailableBaseByVariantId();
+    expect(map.get(10)).toBe(10);
+    expect(map.get(20)).toBe(4);
   });
 });

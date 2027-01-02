@@ -153,7 +153,13 @@ export async function SlowDashboardSection({ locale }: DashboardWidgetProps) {
       <div id="outbox-health" className="px-1">
         <OutboxHealthWidget
           exhaustedCount={exhaustedCount}
-          rows={exhaustedOutbox.map(({ id, kind, lastError }) => ({ id, kind, lastError }))}
+          rows={exhaustedOutbox.map(
+            (row: { id: string; kind: string; lastError: string | null }) => ({
+              id: row.id,
+              kind: row.kind,
+              lastError: row.lastError,
+            }),
+          )}
         />
       </div>
 
