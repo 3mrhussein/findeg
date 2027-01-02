@@ -72,11 +72,8 @@ function resolveVariantStock(variant?: Variant) {
     };
   }
 
-  const inventory = variant.inventory || [];
-  const availableUnits = inventory
-    .filter((inv) => inv.warehouseActive !== false)
-    .reduce((acc, inv) => acc + Math.max(0, (inv.onHand || 0) - (inv.reserved || 0)), 0);
-  const inStock = availableUnits > 0;
+  const availableUnits = Math.max(0, variant.availableUnits ?? 0);
+  const inStock = variant.inStock ?? availableUnits > 0;
   const lowStock = inStock && availableUnits <= 5;
 
   return {

@@ -6,7 +6,7 @@ status: accepted
 
 A product is sold through variants. A pack is a variant that points to a base variant of the same product, and stock is held only on base variants, in base units. Each product and category keeps its Arabic and English text in one row, under one shared Latin slug. It becomes Active only when both languages are filled in, and the database enforces this. Bulk import is all-or-nothing, with a dry run first. Search normalises Arabic in the application and requires every query word to match.
 
-This is the target, not today's code.
+Phase 4a (one-row bilingual content, shared Latin slug, base-variant pack links, activation locks, Arabic/English search port, and cross-process cache revalidation) is implemented. Bulk import and image processing ship in Phase 4c.
 
 Sources: [#644](https://github.com/3mrhussein/findeg/issues/644), [#646](https://github.com/3mrhussein/findeg/issues/646), [#647](https://github.com/3mrhussein/findeg/issues/647), [#653](https://github.com/3mrhussein/findeg/issues/653). The bilingual storage in #653 amends #644.
 

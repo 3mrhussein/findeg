@@ -7,10 +7,13 @@ import {
   CATALOG_ERROR_CODES,
   bulkActivateProducts,
   catalogChangedId,
+  createBrand,
   createCategory,
   createProduct,
   deleteProduct,
   setProductStatus,
+  updateBrand,
+  updateCategory,
   updateProduct,
 } from '@findeg/catalog';
 import {
@@ -354,5 +357,104 @@ describe('Catalog commands & activation locks on real Postgres', () => {
       .from(products)
       .where(inArray(products.id, [productId]));
     expect(remaining).toHaveLength(0);
+  });
+
+  it('refreshes search_name and search_text transactionally when product, brand, or category changes', async () => {
+    const catResult = await createCategory(
+      nextActor(),
+      {
+        slug: `cmd-int-search-cat-${String(++seq)}`,
+        localizedName: { en: 'Writing Tools', ar: 'أدوات الكتابة' },
+        isActive: true,
+      },
+      { executor: testDb.db },
+    );
+    expect(catResult.ok).toBe(true);
+    if (!catResult.ok) return;
+    const cat = catResult.data;
+
+    const brandResult = await createBrand(
+      nextActor(),
+      {
+        slug: `cmd-int-search-brand-${String(++seq)}`,
+        nameEn: 'AlphaBrand',
+        nameAr: 'الفا',
+        descriptionEn: '',
+        descriptionAr: '',
+        isActive: true,
+      },
+      { executor: testDb.db },
+    );
+    expect(brandResult.ok).toBe(true);
+    if (!brandResult.ok) return;
+    const brand = brandResult.data;
+
+    const sku = `CMD-SRCH-${String(++seq)}`;
+    const prodResult = await createProduct(
+      nextActor(),
+      {
+        localizedName: { en: 'Gel Roller', ar: 'قلم جل' },
+        localizedDescription: { en: 'Smooth ink', ar: 'حبر ناعم' },
+        slug: `cmd-int-search-prod-${String(seq)}`,
+        taxCategory: 'standard',
+        categoryId: cat.id,
+        brandId: brand.id,
+        isActive: false,
+        pricingMode: 'per-variant',
+        variants: [
+          {
+            sku,
+            localizedLabel: { en: 'Blue', ar: 'أزرق' },
+            isDefault: true,
+            isActive: true,
+            basePrice: 12,
+          },
+        ],
+      },
+      { executor: testDb.db },
+    );
+    expect(prodResult.ok).toBe(true);
+    if (!prodResult.ok) return;
+    const productId = prodResult.data.productId;
+
+    const [afterCreate] = await testDb.db
+      .select({ searchName: products.searchName, searchText: products.searchText })
+      .from(products)
+      .where(eq(products.id, productId));
+    expect(afterCreate.searchName).toContain('gel roller');
+    expect(afterCreate.searchText).toContain(sku.toLowerCase());
+    expect(afterCreate.searchText).toContain('alphabrand');
+    expect(afterCreate.searchText).toContain('writing tools');
+
+    await updateProduct(
+      nextActor(),
+      productId,
+      { localizedName: { en: 'Fineliner Pro', ar: 'قلم تحديد' } },
+      { executor: testDb.db },
+    );
+    const [afterProdUpdate] = await testDb.db
+      .select({ searchName: products.searchName })
+      .from(products)
+      .where(eq(products.id, productId));
+    expect(afterProdUpdate.searchName).toContain('fineliner pro');
+
+    await updateBrand(nextActor(), brand.id, { nameEn: 'BetaBrand' }, { executor: testDb.db });
+    const [afterBrandUpdate] = await testDb.db
+      .select({ searchText: products.searchText })
+      .from(products)
+      .where(eq(products.id, productId));
+    expect(afterBrandUpdate.searchText).toContain('betabrand');
+
+    await updateCategory(
+      nextActor(),
+      cat.id,
+      { localizedName: { en: 'Fine Stationery', ar: 'قرطاسية فاخرة' } },
+      { executor: testDb.db },
+    );
+    const [afterCatUpdate] = await testDb.db
+      .select({ searchText: products.searchText })
+      .from(products)
+      .where(eq(products.id, productId));
+    expect(afterCatUpdate.searchText).toContain('fine stationery');
   });
 });

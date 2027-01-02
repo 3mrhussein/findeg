@@ -4,6 +4,7 @@ import { canActivateCategory } from '@findeg/domain';
 import { assertInvariant, err, ok, type Result } from '@findeg/domain-errors';
 import { withCatalogTransaction, type CatalogTransaction } from '../../../../helpers/database';
 import { recordCatalogMutation, type CatalogActor } from '../../../events';
+import { refreshSearchForCategory } from '../../../search';
 import { CATALOG_ERROR_CODES } from '../../constants';
 import type { CatalogCommandOptions, CatalogErrorCode, CategoryCommandInput } from '../../types';
 import { commandNow, toCategoryAuditSnapshot, type CategoryRow } from '../shared';
@@ -248,6 +249,8 @@ export async function updateCategory(
       .returning();
     const updated = updatedRows.at(0);
     assertInvariant(updated, `Category ${String(id)} disappeared during update`);
+
+    await refreshSearchForCategory(id, tx);
 
     await recordCatalogMutation(tx, {
       actor,

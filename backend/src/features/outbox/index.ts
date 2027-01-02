@@ -10,6 +10,8 @@ export {
 export type { OutboxOptions } from './application/factory';
 export type { OutboxService, SweepResult } from './application/OutboxService';
 export {
+  CATALOG_CHANGED_KIND,
+  catalogChangedId,
   GUEST_ACCESS_KIND,
   guestAccessId,
   ORDER_ACCEPTED_KIND,
@@ -42,3 +44,5 @@ export type {
   StructuredLogWriter,
 } from './infrastructure/EmailProvider';
 export { createOrderConfirmedHandler } from './infrastructure/order-confirmed-handler';
+export { createCatalogChangedHandler } from './infrastructure/catalog-changed-handler';
+export type { CatalogChangedHandlerOptions } from './infrastructure/catalog-changed-handler';

@@ -19,6 +19,8 @@ describe('backend environment', () => {
     expect(env.STAGING_SEED_STAFF_PASSWORD).toBeUndefined();
     expect(env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY).toBeUndefined();
     expect(env.SERVER_ACTIONS_ALLOWED_ORIGINS).toBeUndefined();
+    expect(env.STOREFRONT_INTERNAL_URL).toBeUndefined();
+    expect(env.REVALIDATE_SECRET.length).toBeGreaterThanOrEqual(32);
   });
 
   it('rejects unsupported APP_ENV values', async () => {
@@ -37,6 +39,7 @@ describe('backend environment', () => {
       ...publicUrls,
       APP_ENV: 'staging',
       CHECKOUT_QUOTE_SECRET: 'q'.repeat(32),
+      REVALIDATE_SECRET: 'r'.repeat(32),
     });
 
     await expect(import('../backend')).rejects.toThrow(/STAGING_BASIC_AUTH_PASSWORD/);
@@ -48,6 +51,7 @@ describe('backend environment', () => {
       ...publicUrls,
       APP_ENV: 'production',
       CHECKOUT_QUOTE_SECRET: 'q'.repeat(32),
+      REVALIDATE_SECRET: 'r'.repeat(32),
     });
 
     const { env } = await import('../backend');
@@ -128,11 +132,14 @@ describe('backend environment', () => {
 
   it('accepts CHECKOUT_QUOTE_SECRET at minimum length in staging', async () => {
     const secret = 'q'.repeat(32);
+    const revalidateSecret = 'r'.repeat(32);
     setEnvironment({
       DATABASE_URL: backendOnlyDatabase,
       ...publicUrls,
       APP_ENV: 'staging',
       CHECKOUT_QUOTE_SECRET: secret,
+      REVALIDATE_SECRET: revalidateSecret,
+      STOREFRONT_INTERNAL_URL: 'http://127.0.0.1:3000',
       STAGING_BASIC_AUTH_PASSWORD: 'staging-password',
       STAGING_SEED_STAFF_PASSWORD: 'staff-password',
       NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: 'encryption-key',
@@ -142,10 +149,47 @@ describe('backend environment', () => {
     const { env } = await import('../backend');
 
     expect(env.CHECKOUT_QUOTE_SECRET).toBe(secret);
+    expect(env.REVALIDATE_SECRET).toBe(revalidateSecret);
+    expect(env.STOREFRONT_INTERNAL_URL).toBe('http://127.0.0.1:3000');
     expect(env.STAGING_BASIC_AUTH_PASSWORD).toBe('staging-password');
     expect(env.STAGING_SEED_STAFF_PASSWORD).toBe('staff-password');
     expect(env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY).toBe('encryption-key');
     expect(env.SERVER_ACTIONS_ALLOWED_ORIGINS).toBe('storefront.example.com,dashboard.example.com');
+  });
+
+  it.each(['staging', 'production'] as const)(
+    'rejects missing REVALIDATE_SECRET when APP_ENV is %s',
+    async (appEnv) => {
+      setEnvironment({
+        DATABASE_URL: backendOnlyDatabase,
+        ...publicUrls,
+        APP_ENV: appEnv,
+        CHECKOUT_QUOTE_SECRET: 'q'.repeat(32),
+        STAGING_BASIC_AUTH_PASSWORD: 'staging-password',
+      });
+
+      await expect(import('../backend')).rejects.toThrow(/REVALIDATE_SECRET/);
+    },
+  );
+
+  it('rejects REVALIDATE_SECRET shorter than 32 characters', async () => {
+    setEnvironment({
+      DATABASE_URL: backendOnlyDatabase,
+      ...publicUrls,
+      REVALIDATE_SECRET: 'too-short',
+    });
+
+    await expect(import('../backend')).rejects.toThrow(/REVALIDATE_SECRET/);
+  });
+
+  it('rejects invalid STOREFRONT_INTERNAL_URL', async () => {
+    setEnvironment({
+      DATABASE_URL: backendOnlyDatabase,
+      ...publicUrls,
+      STOREFRONT_INTERNAL_URL: 'not-a-url',
+    });
+
+    await expect(import('../backend')).rejects.toThrow(/STOREFRONT_INTERNAL_URL/);
   });
 
   it('accepts MAIL_ADAPTER values resend or log and omits OUTBOX_SWEEPER_SECRET', async () => {

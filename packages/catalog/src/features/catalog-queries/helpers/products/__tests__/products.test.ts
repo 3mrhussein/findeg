@@ -14,6 +14,7 @@ import {
   getByIdWithBrandAndCategory,
   getBySlug,
   getFeatured,
+  getFilterableAttributesForCategory,
   getFiltered,
   getLowStockProducts,
   getPriceBounds,
@@ -25,6 +26,10 @@ import {
   getProductTagsByProductIds,
   getVariantsByIds,
   getVariantsByProductIds,
+  isVariantInStockForBase,
+  listActiveVariantPackRefs,
+  resolveInStockProductIdsForMap,
+  resolveInStockVariantIdsForMap,
   search,
   update,
 } from '../index';
@@ -201,5 +206,109 @@ describe('catalog product queries', () => {
       ),
     ).toEqual(product);
     expect(await update(1, { isActive: false }, exec)).toEqual(product);
+  });
+
+  it('covers pack-aware availability helpers and attribute filter branches', async () => {
+    const refs = [
+      { id: 10, productId: 1, baseVariantId: null, baseUnitQuantity: 1 },
+      { id: 11, productId: 2, baseVariantId: 10, baseUnitQuantity: 12 },
+      { id: 12, productId: 3, baseVariantId: 10, baseUnitQuantity: 5 },
+      { id: 13, productId: 4, baseVariantId: 99, baseUnitQuantity: 1 },
+    ];
+
+    expect(isVariantInStockForBase(refs[0], { '10': 10 })).toBe(true);
+    expect(isVariantInStockForBase(refs[1], { '10': 10 })).toBe(false);
+    expect(isVariantInStockForBase(refs[2], { '10': 10 })).toBe(true);
+    expect(isVariantInStockForBase(refs[3], { '10': 10 })).toBe(false);
+    expect(resolveInStockVariantIdsForMap(refs, new Map([[10, 10]]))).toEqual([10, 12]);
+    expect(resolveInStockProductIdsForMap(refs, { '10': 10 })).toEqual([1, 3]);
+
+    const emptyExec = {
+      select: vi.fn(() => chain([])),
+      selectDistinctOn: vi.fn(() => chain([])),
+    } as unknown as CatalogExecutor;
+
+    expect(await getFiltered({ isActive: true, inStockOnly: true }, emptyExec)).toEqual({
+      products: [],
+      total: 0,
+    });
+
+    expect(
+      await getFiltered(
+        {
+          isActive: true,
+          inStockOnly: true,
+          availableBaseByVariantId: new Map([[10, 10]]),
+        },
+        emptyExec,
+      ),
+    ).toEqual({ products: [], total: 0 });
+
+    const attrExec = {
+      select: vi.fn(() => chain([{ count: 0 }])),
+      selectDistinctOn: vi.fn(() => chain([])),
+    } as unknown as CatalogExecutor;
+    expect(
+      await getFiltered(
+        {
+          isActive: true,
+          attributeFilters: [
+            { attributeKey: 'size', operator: 'in', value: [] },
+            { attributeKey: 'color', operator: 'eq', value: 'blue' },
+          ],
+        },
+        attrExec,
+      ),
+    ).toEqual({ products: [], total: 0 });
+
+    expect(await listActiveVariantPackRefs(emptyExec)).toEqual([]);
+    expect(await getFilterableAttributesForCategory(99, emptyExec)).toEqual([]);
+
+    const enumCatExec = {
+      select: vi
+        .fn()
+        .mockImplementationOnce(() => chain([{ id: 5, path: '/1/' }]))
+        .mockImplementationOnce(() =>
+          chain([
+            {
+              id: 10,
+              key: 'color',
+              dataType: 'enum',
+              unit: null,
+              localizedLabel: { en: 'Color', ar: 'اللون' },
+              sortOrder: 0,
+            },
+            {
+              id: 10,
+              key: 'color',
+              dataType: 'enum',
+              unit: null,
+              localizedLabel: { en: 'Color', ar: 'اللون' },
+              sortOrder: 0,
+            },
+          ]),
+        )
+        .mockImplementationOnce(() =>
+          chain([
+            {
+              id: 1,
+              attributeId: 10,
+              key: 'red',
+              localizedLabel: { en: 'Red', ar: 'أحمر' },
+              sortOrder: 0,
+            },
+            {
+              id: 2,
+              attributeId: 10,
+              key: 'blue',
+              localizedLabel: { en: 'Blue', ar: 'أزرق' },
+              sortOrder: 1,
+            },
+          ]),
+        ),
+    } as unknown as CatalogExecutor;
+    const attrs = await getFilterableAttributesForCategory(5, enumCatExec);
+    expect(attrs).toHaveLength(1);
+    expect(attrs[0]?.options).toHaveLength(2);
   });
 });

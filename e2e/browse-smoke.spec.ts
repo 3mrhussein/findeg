@@ -49,6 +49,55 @@ test('bilingual browse smoke: home, shop/category listing, and product detail lo
   expect(pageErrors, `unexpected uncaught page errors: ${pageErrors.join('\n')}`).toEqual([]);
 });
 
+test('bilingual search smoke: Arabic and English search queries and in-stock filter return 200 without errors', async ({
+  page,
+}) => {
+  const storefrontUrl = resolveStorefrontUrl();
+  const db = openReadOnlyDb();
+  let sampleEnWord = '';
+  let sampleArWord = '';
+
+  try {
+    const rows = await db<{ [key: string]: unknown; name_en: string; name_ar: string }>`
+      select
+        localized_name->>'en' as name_en,
+        localized_name->>'ar' as name_ar
+      from catalog.products
+      where is_active = true
+        and coalesce(localized_name->>'en', '') <> ''
+        and coalesce(localized_name->>'ar', '') <> ''
+      order by id asc
+      limit 1
+    `;
+    expect(rows.length, 'expected at least one bilingual active product').toBe(1);
+    sampleEnWord = String(rows[0]!.name_en).split(/\s+/)[0]!;
+    sampleArWord = String(rows[0]!.name_ar).split(/\s+/)[0]!;
+  } finally {
+    await db.end({ timeout: 5 });
+  }
+
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => {
+    pageErrors.push(`${page.url()}: ${error.message}`);
+  });
+
+  for (const [locale, query] of [
+    ['en', sampleEnWord],
+    ['ar', sampleArWord],
+  ] as const) {
+    const searchUrl = `${storefrontUrl}/${locale}/search?q=${encodeURIComponent(query)}&inStock=true`;
+    const response = await page.goto(searchUrl, { waitUntil: 'domcontentloaded' });
+    expect(response?.status(), `expected HTTP 200 for ${searchUrl}`).toBe(200);
+    await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
+  }
+
+  const shopInStockUrl = `${storefrontUrl}/en/shop?inStock=true`;
+  const shopResponse = await page.goto(shopInStockUrl, { waitUntil: 'domcontentloaded' });
+  expect(shopResponse?.status(), `expected HTTP 200 for ${shopInStockUrl}`).toBe(200);
+
+  expect(pageErrors, `unexpected uncaught page errors: ${pageErrors.join('\n')}`).toEqual([]);
+});
+
 test('staging access controls: 401 without Basic Auth, /api/health exempt, X-Robots-Tag noindex, and staging banner visible', async ({
   page,
 }) => {

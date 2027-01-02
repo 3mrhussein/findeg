@@ -12,6 +12,18 @@ _Avoid_: Item (ambiguous with list items), Draft product
 One buyable version of a Product, such as a colour or size, with its own SKU, price, optional Compare-at Price and attribute values. It is Active or Inactive.
 _Avoid_: Variation, option, SKU (the SKU is its code, not the variant)
 
+**Base Variant**:
+The single-unit Product Variant on which Inventory holds stock in base units (`base_variant_id` is null and `base_unit_quantity` is `1`). A sealed set that cannot be split is its own Base Variant.
+_Avoid_: Parent variant, root SKU
+
+**Pack**:
+A Product Variant pointing to a Base Variant of the same Product (`base_variant_id`) with a `base_unit_quantity` of `2` or more. Selling a Pack draws down its Base Variant's stock in base units; a Pack is in stock when `floor(availableBase / base_unit_quantity) > 0`.
+_Avoid_: Bundle (separate concept), multipack SKU without base link
+
+**Tax Category**:
+The tax classification assigned to a Product (required for activation) that governs VAT calculation during pricing.
+_Avoid_: Tax rate, VAT class
+
 **Default Variant**:
 The variant shown first for a Product: the one flagged as default, otherwise the first in display order.
 _Avoid_: Main variant, primary variant
@@ -41,7 +53,7 @@ A marketing grouping with its own page, filled by the products that carry any of
 _Avoid_: Gift guide (as a separate concept), curated list
 
 **Attribute**:
-A named, typed property such as colour or paper weight, whose values sit on variants. Attributes drive storefront filters and School Supply List Specifications.
+A named, typed property (`string`, `number`, `boolean`, or `enum`) bound to a Category via `category_attributes` and inherited by subcategories. Enum options carry stable keys with bilingual labels and are deactivated rather than deleted once used. Attribute values sit on variants and drive storefront filters and School Supply List Specifications.
 _Avoid_: Property, feature, option
 
 **Active / Inactive** (catalogue status):

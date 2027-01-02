@@ -25,7 +25,7 @@ What a non-exact list item asks for: one category plus attribute values. It is f
 _Avoid_: Requirement, criteria
 
 **Allowed Alternative**:
-An active variant of an active product in exactly the Specification's category, carrying every specified attribute value, computed when the Customer chooses rather than pre-picked by Staff.
+An active variant of an active product in exactly the Specification's category, carrying every specified attribute value and the **same `base_unit_quantity` (pack size)** as the item's default variant, computed when the Customer chooses rather than pre-picked by Staff. A Pack is never offered as a substitute for a single unit (or a differently sized Pack).
 _Avoid_: Curated alternative
 
 **Substitute**:
